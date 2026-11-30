@@ -27,12 +27,9 @@ class WidgetTaskActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val model = (application as DccApplication).workspace
-        val add = intent.action == TodayTasksWidget.ADD
         val owner = intent.getStringExtra("owner")
         val date = intent.getStringExtra("date")
-        val actionKey = intent.getStringExtra("key")
-        val revision = intent.getIntExtra("revision", -1)
-        if (owner == null || date == null || (!add && (intent.action != TodayTasksWidget.COMPLETE || actionKey == null))) {
+        if (intent.action != TodayTasksWidget.ADD || owner == null || date == null) {
             finish()
             return
         }
@@ -40,7 +37,7 @@ class WidgetTaskActivity : ComponentActivity() {
             DccTheme {
                 val state by model.state.collectAsStateWithLifecycle()
                 var title by rememberSaveable { mutableStateOf("") }
-                var target by rememberSaveable { mutableStateOf(actionKey) }
+                var taskId by rememberSaveable { mutableStateOf<String?>(null) }
                 var receipt by rememberSaveable { mutableStateOf<String?>(null) }
                 var error by rememberSaveable { mutableStateOf("") }
                 var waitingTooLong by rememberSaveable { mutableStateOf(false) }
@@ -52,19 +49,13 @@ class WidgetTaskActivity : ComponentActivity() {
                 fun submit() {
                     if (receipt != null || !ready) return
                     try {
-                        if (add) {
-                            val clean = title.trim()
-                            if (clean.isEmpty()) return
-                            val id = UUID.randomUUID().toString()
-                            target = "task:$id"
-                            receipt = model.saveManualTask(null, normalizeTask(JSONObject()
-                                .put("id", id).put("title", clean).put("date", date)
-                                .put("notes", "").put("completed", false)))
-                        } else {
-                            val row = widgetTasks(state, date).firstOrNull { it.key == actionKey && it.revision == revision }
-                                ?: error("This task changed. Check the updated widget.")
-                            receipt = model.completeWidgetTask(row, owner, date)
-                        }
+                        val clean = title.trim()
+                        if (clean.isEmpty()) return
+                        val id = UUID.randomUUID().toString()
+                        taskId = id
+                        receipt = model.saveManualTask(null, normalizeTask(JSONObject()
+                            .put("id", id).put("title", clean).put("date", date)
+                            .put("notes", "").put("completed", false)))
                         keyboard?.hide()
                         error = ""
                     } catch (failure: Exception) {
@@ -74,11 +65,7 @@ class WidgetTaskActivity : ComponentActivity() {
 
                 LaunchedEffect(ready, valid) {
                     if (state.restoring) return@LaunchedEffect
-                    if (!add && receipt == null && error.isEmpty()) {
-                        if (ready) submit()
-                        else error = if (!valid) "The widget is out of date. Open DCC and try again." else "Connect to save this task."
-                    }
-                    if (add && ready && receipt == null) {
+                    if (ready && receipt == null) {
                         focus.requestFocus()
                         keyboard?.show()
                     }
@@ -92,25 +79,19 @@ class WidgetTaskActivity : ComponentActivity() {
                 }
                 LaunchedEffect(state.snapshots, receipt, valid) {
                     if (receipt != null && valid) {
-                        val key = target.orEmpty()
-                        val id = key.substringAfter(':')
-                        val saved = if (key.startsWith("planner:")) {
-                            state.snapshots["planner"]?.let(::JSONObject)?.optJSONArray("actions").objects()
-                                .any { it.optJSONObject("data")?.let { data -> data.optString("id") == id && data.optBoolean("completed") } == true }
-                        } else {
-                            state.snapshots["task"]?.let(::JSONObject)?.optJSONObject("data")?.optJSONArray("tasks").objects()
-                                .any { it.optString("id") == id && (add || it.optBoolean("completed")) }
-                        }
+                        val saved = state.snapshots["task"]?.let(::JSONObject)
+                            ?.optJSONObject("data")?.optJSONArray("tasks").objects()
+                            .any { it.optString("id") == taskId }
                         if (saved) finish()
                     }
                 }
 
                 AlertDialog(
                     onDismissRequest = { finish() },
-                    title = { Text(if (add) "Add a task for today" else "Complete task") },
+                    title = { Text("Add a task for today") },
                     text = {
                         Column {
-                            if (add && receipt == null) OutlinedTextField(
+                            if (receipt == null) OutlinedTextField(
                                 value = title,
                                 onValueChange = { title = it.take(240) },
                                 modifier = Modifier.focusRequester(focus),
@@ -135,7 +116,7 @@ class WidgetTaskActivity : ComponentActivity() {
                         }
                     },
                     confirmButton = {
-                        if (add && receipt == null) TextButton(
+                        if (receipt == null) TextButton(
                             onClick = ::submit,
                             enabled = ready && title.isNotBlank(),
                         ) { Text("Add task") }
