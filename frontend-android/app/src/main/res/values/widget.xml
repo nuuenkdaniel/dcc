@@ -1,0 +1,9 @@
+<resources>
+    <string name="task_widget_title">Today’s tasks</string>
+    <string name="task_widget_add">+ Add</string>
+    <string name="task_widget_description">View, add and complete today’s DCC tasks from your home screen.</string>
+    <style name="Theme.Dcc.Widget" parent="Theme.Dcc">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

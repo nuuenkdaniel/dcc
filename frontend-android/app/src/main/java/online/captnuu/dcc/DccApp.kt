@@ -49,7 +49,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
  val dark=preference=="dark"||(preference=="system"&&androidx.compose.foundation.isSystemInDarkTheme())
  MaterialTheme(colorScheme=if(dark)darkColorScheme(primary=Color(0xFFB4A5F5),background=Color(0xFF10111D),surface=Color(0xFF191A2A),onSurface=Color(0xFFE7E8F1)) else lightColorScheme(primary=Color(0xFF6750A4)),content=content)
 }
-@Composable fun DccApp(model:WorkspaceModel=viewModel()) {
+@Composable fun DccApp(model:WorkspaceModel=viewModel(),showTasks:Boolean=false) {
  val state by model.state.collectAsStateWithLifecycle()
  val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
  DisposableEffect(lifecycle,model){
@@ -60,9 +60,9 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   lifecycle.addObserver(observer)
   onDispose{lifecycle.removeObserver(observer);model.setWorkspaceForeground(false)}
  }
- Workspace(state,model::signIn,model::refresh,model::signOut,model::complete,model::feedback,projectModel=model)
+ Workspace(state,model::signIn,model::refresh,model::signOut,model::complete,model::feedback,projectModel=model,initialTasksVisible=showTasks)
 }
-@Composable fun Workspace(state:WorkspaceState,onLogin:(String,String)->Unit,onRefresh:()->Unit,onLogout:()->Unit,onComplete:(JSONObject,Boolean)->Unit,onFeedback:(String,Boolean)->Unit,initialDestination:Destination=Destination.Today,projectModel:WorkspaceModel?=null,hermesContent:(@Composable (Modifier)->Unit)?=null) {
+@Composable fun Workspace(state:WorkspaceState,onLogin:(String,String)->Unit,onRefresh:()->Unit,onLogout:()->Unit,onComplete:(JSONObject,Boolean)->Unit,onFeedback:(String,Boolean)->Unit,initialDestination:Destination=Destination.Today,projectModel:WorkspaceModel?=null,hermesContent:(@Composable (Modifier)->Unit)?=null,initialTasksVisible:Boolean=false) {
  var selected by rememberSaveable { mutableStateOf(initialDestination.name) }
  var settings by rememberSaveable { mutableStateOf(false) }
  var local by rememberSaveable { mutableStateOf(false) }
@@ -122,7 +122,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     LoginForm(state.busy,onLogin);TextButton(onClick={local=true}) { Text("Continue locally") }
    } else pages.SaveableStateProvider(destination.name) { when(destination) {
     Destination.Focus->FocusScreen(onRefresh=onRefresh,onSettings={settings=true})
-    Destination.Today->TodayScreen(state,onComplete,projectModel,onRefresh=onRefresh,onSettings={settings=true})
+    Destination.Today->TodayScreen(state,onComplete,projectModel,onRefresh=onRefresh,onSettings={settings=true},initialTasksVisible=initialTasksVisible)
     Destination.Inbox->InboxScreen(state,onFeedback,projectModel,onRefresh=onRefresh,onSettings={settings=true},onMailModal={open->mailModalOpen=open;if(open)modalOwnsIme=true})
     Destination.Projects->ProjectPage(state,projectModel,onRefresh,onComplete,onSettings={settings=true})
    } }
@@ -150,9 +150,9 @@ private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,n
 @Composable private fun InfoCard(title:String,body:String,extra:@Composable ColumnScope.()->Unit={}) {
  OutlinedCard(Modifier.fillMaxWidth().padding(vertical=6.dp)) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { Text(title,style=MaterialTheme.typography.titleMedium);if(body.isNotBlank())Text(body);extra() } }
 }
-@Composable private fun TodayScreen(state:WorkspaceState,onComplete:(JSONObject,Boolean)->Unit,model:WorkspaceModel?,onRefresh:()->Unit={},onSettings:()->Unit={}) {
+@Composable private fun TodayScreen(state:WorkspaceState,onComplete:(JSONObject,Boolean)->Unit,model:WorkspaceModel?,onRefresh:()->Unit={},onSettings:()->Unit={},initialTasksVisible:Boolean=false) {
  var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
- var tasksVisible by rememberSaveable { mutableStateOf(false) }
+ var tasksVisible by rememberSaveable { mutableStateOf(initialTasksVisible) }
  var month by rememberSaveable { mutableStateOf(java.time.YearMonth.now().toString()) }
  val planner=snapshot(state,"planner")
  val actions=planner.optJSONArray("actions").objects().filter { it.getJSONObject("data").optString("date")==date&&!it.getJSONObject("data").optBoolean("dismissed") }
