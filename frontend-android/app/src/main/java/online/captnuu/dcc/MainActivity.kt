@@ -9,6 +9,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { DccTheme { DccApp() } }
+        val model = (application as DccApplication).workspace
+        val showTasks = intent.action == TodayTasksWidget.OPEN_TASKS
+        setContent { DccTheme { DccApp(model, showTasks) } }
     }
 }

@@ -330,7 +330,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
             mutable.value=mutable.value.copy(legacyDrafts=withContext(Dispatchers.IO){queue.list().map(JSONObject::toString)})
         }
     }
-    private fun submitWorkspaceWrite(path:String,body:JSONObject){
+    private fun submitWorkspaceWrite(path:String,body:JSONObject):String {
         check(mutable.value.signedIn&&connected()){ "Connect to make changes" }
         val fence=hermes.ownerFence()?:error("Sign in to make changes")
         check(receiptOwner==fence.owner)
@@ -363,6 +363,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
             catch(_:Exception){if(hermes.isCurrent(fence))mutable.value=mutable.value.copy(notice="Save not confirmed yet. Checking automatically.")}
             finally{activeWrites.remove(id)}
         }
+        return id
     }
     private fun checkWorkspaceWrites(){
         val fence=hermes.ownerFence()?:return
@@ -456,8 +457,22 @@ class WorkspaceModel internal constructor(application:Application,private val de
     suspend fun mutate(path:String,body:JSONObject){
         submitWorkspaceWrite(path,body)
     }
-    fun saveManualTask(expected:JSONObject?,task:JSONObject){
+    fun saveManualTask(expected:JSONObject?,task:JSONObject):String =
         submitWorkspaceWrite("/api/v1/planner/manual-tasks",JSONObject().put("expected",expected?:JSONObject.NULL).put("task",task))
+
+    internal fun widgetOwner():String? {
+        if(!sessions.hasSession())return null
+        return receiptOwner ?: if(mutable.value.restorePending)readMailReadAuthority() else null
+    }
+
+    internal fun completeWidgetTask(row:WidgetTask,owner:String,date:String):String {
+        check(widgetOwner()==owner&&date==java.time.LocalDate.now().toString()){ "The widget is out of date. Open DCC and try again." }
+        val current=widgetTasks(mutable.value,date).firstOrNull{it.key==row.key&&it.revision==row.revision}
+            ?:error("This task has changed. Check the updated list.")
+        val data=JSONObject(current.data.toString()).put("completed",true)
+        if(!current.project)return saveManualTask(current.data,normalizeTask(data))
+        val patch=JSONObject().put("kind","action").put("version",current.revision).put("data",data)
+        return submitWorkspaceWrite("/api/v1/planner/entity",patch)
     }
     private suspend fun refreshAll()=refreshLock.withLock {
         lastRead=System.currentTimeMillis()
