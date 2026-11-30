@@ -25,6 +25,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 
 private const val ORIGIN = "https://dcc.home.captnuu.online"
 internal const val MAIL_MAX_DECODED_BYTES = 2 * 1024 * 1024
@@ -465,14 +466,23 @@ class WorkspaceModel internal constructor(application:Application,private val de
         return receiptOwner ?: if(mutable.value.restorePending)readMailReadAuthority() else null
     }
 
-    internal fun completeWidgetTask(row:WidgetTask,owner:String,date:String):String {
+    internal fun widgetPendingKeys():Set<String> = writes.values.map { it.getString("key") }.toSet()
+
+    internal suspend fun completeWidgetTask(key:String,revision:Int,owner:String,date:String):String {
+        state.first { it.online || (!it.restoring && !it.busy) }
         check(widgetOwner()==owner&&date==java.time.LocalDate.now().toString()){ "The widget is out of date. Open DCC and try again." }
-        val current=widgetTasks(mutable.value,date).firstOrNull{it.key==row.key&&it.revision==row.revision}
+        val current=widgetTasks(mutable.value,date).firstOrNull{it.key==key&&it.revision==revision}
             ?:error("This task has changed. Check the updated list.")
         val data=JSONObject(current.data.toString()).put("completed",true)
         if(!current.project)return saveManualTask(current.data,normalizeTask(data))
         val patch=JSONObject().put("kind","action").put("version",current.revision).put("data",data)
         return submitWorkspaceWrite("/api/v1/planner/entity",patch)
+    }
+
+    internal suspend fun awaitWidgetWrite(id:String,owner:String) {
+        val resolved = state.first { widgetOwner()!=owner || id !in writes }
+        check(widgetOwner()==owner){ "Workspace changed. Check DCC for the result." }
+        check(resolved.failedWrite?.let(::JSONObject)?.optString("id")!=id){ "Couldn’t save. Refresh DCC and try again." }
     }
     private suspend fun refreshAll()=refreshLock.withLock {
         lastRead=System.currentTimeMillis()
