@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
@@ -102,10 +103,12 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
      Text("${highlights.size} important",style=fig(13,600),color=c.ac)
     }
     androidx.compose.animation.AnimatedVisibility(brief,enter=androidx.compose.animation.expandVertically(Motion.move()),exit=androidx.compose.animation.shrinkVertically(Motion.leave())){
-     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+     Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
       if(highlights.isEmpty())Text("No important email loaded for today.",style=fig(14),color=c.mu)
-      highlights.forEach{m->val msg=mailMessage(m)
-       Column(Modifier.fillMaxWidth().dccPress(card){read(msg.id)}){
+      highlights.forEachIndexed{index,m->
+       if(index>0)HorizontalDivider(thickness=1.dp,color=c.ln)
+       val msg=mailMessage(m)
+       Column(Modifier.fillMaxWidth().dccPress(RectangleShape){read(msg.id)}){
         Text(msg.summary.ifBlank{msg.subject},style=fig(15),color=c.ink)
         Text(msg.sender,style=fig(13,600),color=c.mu)
        }
