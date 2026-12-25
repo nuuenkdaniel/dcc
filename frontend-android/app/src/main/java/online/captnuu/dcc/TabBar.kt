@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -36,11 +37,14 @@ internal fun TabBar(
     inset: Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     dock: @Composable () -> Unit
 ) {
+    // Workspace excludes keyboards owned by the Hermes and mail dialogs.
+    // Keep the draft selection, but leave no dock or tap target above other fields.
+    val dockState = rememberSaveableStateHolder()
+    if (keyboardVisible) return
     val c = LocalDccColors.current
-    Column(Modifier.fillMaxWidth().background(c.sf, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-        ) {
-        dock()
-        if (!keyboardVisible) Row(Modifier.fillMaxWidth().testTag("main-navigation").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,bottom=maxOf(inset,20.dp))) {
+    Column(Modifier.fillMaxWidth().background(c.sf, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))) {
+        dockState.SaveableStateProvider("dock") { dock() }
+        Row(Modifier.fillMaxWidth().testTag("main-navigation").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,bottom=maxOf(inset,20.dp))) {
             Destination.entries.forEach { tab ->
                 val active = destination == tab
                 val icon = when (tab) {

@@ -102,8 +102,8 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
    Box(Modifier.fillMaxSize().windowInsetsPadding(if(modalOwnsIme)WindowInsets(0,0,0,0) else workspaceIme)) {
  val showTabs = (!state.restoring || state.snapshots.isNotEmpty()) && (state.signedIn || local || destination == Destination.Focus || state.snapshots.isNotEmpty())
  Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={if(showTabs)TabBar(destination,{selected=it.name},keyboardVisible) {
-  if(!keyboardVisible) UpdateControl(compact=true)
-  if(state.signedIn&&(projectModel!=null||hermesContent!=null))Box(modifier=Modifier.fillMaxWidth().testTag("hermes-dock").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,top=6.dp,bottom=if(keyboardVisible)0.dp else 2.dp)) {
+  UpdateControl(compact=true)
+  if(state.signedIn&&(projectModel!=null||hermesContent!=null))Box(modifier=Modifier.fillMaxWidth().testTag("hermes-dock").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,top=6.dp,bottom=2.dp)) {
     val dockModifier=Modifier.fillMaxWidth()
     CompositionLocalProvider(LocalHermesModalVisibility provides modalVisibility){
    if(hermesContent!=null)hermesContent(dockModifier)

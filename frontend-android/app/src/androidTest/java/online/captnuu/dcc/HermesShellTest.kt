@@ -795,6 +795,32 @@ class HermesShellTest {
             client.dispatcher.executorService.shutdownNow();client.connectionPool.evictAll()
         }
     }
+    @Test fun workspaceTypingHidesHermesAndRestoresDraftAfterKeyboardDismissal() {
+        val draft = "Unsent Hermes draft"
+        compose.setContent { Shell(HermesState(available=true, draft=draft)) }
+        fun typeIn(tag: String) {
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+            compose.waitUntil(5000) {
+                compose.onAllNodesWithTag("main-navigation").fetchSemanticsNodes().isEmpty()
+            }
+            compose.onNodeWithTag("hermes-dock").assertDoesNotExist()
+            compose.onNodeWithTag("hermes-editor").assertDoesNotExist()
+            compose.onNodeWithTag(tag).performTextInput("booking")
+            compose.onNodeWithTag(tag).assertIsFocused().assertTextContains("booking")
+            dismissKeyboard()
+            compose.onNodeWithTag("hermes-editor").assertTextContains(draft)
+            compose.onNodeWithTag(tag).assertTextContains("booking")
+        }
+        typeIn("mail-search")
+        compose.onNodeWithText("Today", useUnmergedTree=true).performClick()
+        compose.onNodeWithTag("today-list").performScrollToNode(hasTestTag("task-tools"))
+        compose.onNodeWithTag("task-tools").performScrollTo().performClick()
+        typeIn("task-find")
+        openChat()
+        compose.onNodeWithTag("hermes-chat-editor").assertTextContains(draft)
+        closeChat()
+    }
+
     @Test fun lowerDockSurvivesNavigationWithoutLosingDraftOrInboxQuery(){
         var hermes by mutableStateOf(HermesState(available=true))
         compose.setContent{Shell(hermes,{hermes=hermes.copy(draft=it)})}
