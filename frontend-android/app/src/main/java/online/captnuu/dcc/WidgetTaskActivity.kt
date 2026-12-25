@@ -3,7 +3,9 @@ package online.captnuu.dcc
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -78,28 +80,6 @@ class WidgetTaskActivity : ComponentActivity() {
                     }
                 }
 
-                AlertDialog(
-                    onDismissRequest = { finish() },
-                    title = { Text("Add a task for today") },
-                    text = {
-                        Column {
-                            if (receipt == null) {
-                                // The dialog attaches its field in a separate composition.
-                                val focus = remember { FocusRequester() }
-                                OutlinedTextField(
-                                    value = title,
-                                    onValueChange = { title = it.take(240) },
-                                    modifier = Modifier.focusRequester(focus),
-                                    label = { Text("Task title") },
-                                    singleLine = true,
-                                    enabled = ready,
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                                )
-                                LaunchedEffect(ready, state.restoring) {
-                                    if (ready && !state.restoring) focus.requestFocus()
-                                }
-                            }
                             val status = when {
                                 failed -> "Couldn’t save. Open DCC to review the change."
                                 receipt != null && !valid -> "Workspace changed. Open DCC to check the save."
@@ -111,18 +91,33 @@ class WidgetTaskActivity : ComponentActivity() {
                                 !ready -> "Connect to DCC to add a task."
                                 else -> ""
                             }
-                            if (status.isNotEmpty()) Text(status)
-                        }
-                    },
-                    confirmButton = {
-                        if (receipt == null) TextButton(
-                            onClick = ::submit,
-                            enabled = ready && title.isNotBlank(),
-                        ) { Text("Add task") }
-                    },
-                    dismissButton = { TextButton(onClick = { finish() }) { Text(if (receipt == null) "Cancel" else "Close") } },
-                )
+                EditorOverlay(true, title.isNotBlank() && receipt == null, { finish() }) { close ->
+                    WidgetAdd(title,ready,receipt==null,status,close,{title=it.take(240)},::submit)
+                }
             }
         }
     }
+}
+
+@Composable internal fun WidgetAdd(title:String,ready:Boolean,editing:Boolean,status:String,close:()->Unit,
+ change:(String)->Unit,submit:()->Unit,requestFocus:Boolean=true){
+ val c=LocalDccColors.current
+ SheetBody("Add to today",close){
+  if(editing){
+   val focus=remember{FocusRequester()}
+   androidx.compose.foundation.text.BasicTextField(title,change,Modifier.fillMaxWidth()
+    .background(c.sf2,androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).focusRequester(focus),
+    enabled=ready,singleLine=true,textStyle=fig(16).copy(color=c.ink),
+    cursorBrush=androidx.compose.ui.graphics.SolidColor(c.ac),
+    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={submit()}),
+    decorationBox={editor->Box(Modifier.heightIn(min=52.dp).padding(horizontal=14.dp),androidx.compose.ui.Alignment.CenterStart){
+     if(title.isEmpty())Text("Task title",color=c.mu,style=fig(16))
+     editor()
+    }})
+   LaunchedEffect(ready){if(ready&&requestFocus)focus.requestFocus()}
+  }
+  if(status.isNotEmpty())Label(status)
+  if(editing)ActionButton("Add task",Modifier.fillMaxWidth(),enabled=ready&&title.isNotBlank(),click=submit)
+  else ActionButton("Close",Modifier.fillMaxWidth(),false,click=close)
+ }
 }

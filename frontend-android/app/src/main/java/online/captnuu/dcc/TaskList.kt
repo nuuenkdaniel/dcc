@@ -81,9 +81,10 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
     }
     if(offline && !finding && all.groups.isEmpty()) {
         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text("Tasks",Modifier.testTag("task-tools").dccPress(CircleShape,label="Find a task"){finding=true}.lineBox(fig(17,700),17f),c.ink,style=fig(17,700))
+            Text("Tasks",Modifier.lineBox(fig(17,700),17f),c.ink,style=fig(17,700))
             tasks.forEach { task -> key(task.key) { CheckRow(task,false,check,edit) } }
             Text("Connect to add or change tasks.",Modifier.padding(top=8.dp).lineBox(fig(14),14f),c.mu,style=fig(14))
+            FindTask { finding=true }
         }
         return
     }

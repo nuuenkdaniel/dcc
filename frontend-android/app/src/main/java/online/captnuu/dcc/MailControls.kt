@@ -19,15 +19,15 @@ import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.json.JSONObject
 
-@Composable fun MailControls(state:WorkspaceState,model:WorkspaceModel?) {
+@Composable fun MailControls(state:WorkspaceState,model:WorkspaceModel?,settings:Boolean=false) {
   // Observe binding changes even when signedIn remains true during account restore.
   val fence=if(state.signedIn)model?.hermes?.state?.collectAsStateWithLifecycle()?.value?.let{model?.hermes?.ownerFence()} else null
   val api:(suspend (String,JSONObject?)->JSONObject)?=if(model!=null&&fence!=null){path,body->model.mailSettingsApi(path,body,fence)} else null
-  MailSettingsControls(state,fence?.owner,{fence!=null&&model?.hermes?.isCurrent(fence)==true},api)
+  MailSettingsControls(state,fence?.owner,{fence!=null&&model?.hermes?.isCurrent(fence)==true},api,settings)
 }
 // Small UI-local draft, not a mail store/outbox. Injectable API is also used by
 // synthetic lazy-header regressions; production still uses authenticated readback.
-@Composable internal fun MailSettingsControls(state:WorkspaceState,owner:String?,isCurrent:()->Boolean,api:(suspend (String,JSONObject?)->JSONObject)?) {
+@Composable internal fun MailSettingsControls(state:WorkspaceState,owner:String?,isCurrent:()->Boolean,api:(suspend (String,JSONObject?)->JSONObject)?,settings:Boolean=false) {
   key(owner) {
   var draftOwner by rememberSaveable{mutableStateOf(owner)}
   var open by rememberSaveable{mutableStateOf(false)};var rules by rememberSaveable{mutableStateOf("")}
@@ -39,7 +39,7 @@ import org.json.JSONObject
   val attached=remember{booleanArrayOf(true)}
   DisposableEffect(Unit){onDispose{attached[0]=false}}
   fun current()=attached[0]&&draftOwner==owner&&isCurrent()
-  TextButton(onClick={open=true;if(!loaded&&!dirty&&api!=null&&!busy&&current()){
+  val openRules:()->Unit={open=true;if(!loaded&&!dirty&&api!=null&&!busy&&current()){
     val started=revision;busy=true
     scope.launch{try{
       val fetched=api("/api/v1/mail/preferences",null).getString("rules")
@@ -47,7 +47,8 @@ import org.json.JSONObject
     }catch(e:CancellationException){throw e}
     catch(e:Exception){if(current())message=e.message.orEmpty()}
     finally{if(attached[0]&&draftOwner==owner)busy=false}}
-  }}){Text("Mail rules",style=fig(14,600),color=LocalDccColors.current.ac)}
+  }}
+  if(settings)SettingsRow(R.drawable.dcc_mail,"Mail rules","What counts as important",click=openRules) else TextButton(onClick=openRules){Text("Mail rules",style=fig(14,600),color=LocalDccColors.current.ac)}
  if(open)EditorOverlay(true,false,{open=false},busy){close->
   MailRules(state,rules,loaded&&!busy,message,loaded&&!busy&&state.signedIn&&api!=null,close,
    {rules=it.take(4000);dirty=true;revision++}){

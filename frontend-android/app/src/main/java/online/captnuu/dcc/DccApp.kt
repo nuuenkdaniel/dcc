@@ -83,8 +83,8 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   }
   val keyboardVisible=!modalOwnsIme&&imeBottom>0
    Box(Modifier.fillMaxSize().windowInsetsPadding(if(modalOwnsIme)WindowInsets(0,0,0,0) else workspaceIme)) {
- val showTabs = !state.restoring && (state.signedIn || local || destination == Destination.Focus)
- Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={TabBar(destination,{selected=it.name},keyboardVisible) {
+ val showTabs = (!state.restoring || state.snapshots.isNotEmpty()) && (state.signedIn || local || destination == Destination.Focus || state.snapshots.isNotEmpty())
+ Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={if(showTabs)TabBar(destination,{selected=it.name},keyboardVisible) {
   if(state.signedIn&&(projectModel!=null||hermesContent!=null))Box(modifier=Modifier.fillMaxWidth().testTag("hermes-dock").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,top=12.dp,bottom=if(keyboardVisible)0.dp else 6.dp)) {
     val dockModifier=Modifier.fillMaxWidth()
     CompositionLocalProvider(LocalHermesModalVisibility provides modalVisibility){
@@ -103,19 +103,13 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     val inset = if (content.height == 0) 0 else topInset.roundToPx()
     layout(content.width, content.height + inset) { content.placeRelative(0, inset) }
    }) {
-   if(!keyboardVisible&&!androidx.compose.ui.platform.LocalInspectionMode.current)UpdateControl(compact=true)
-   if(state.notice.isNotBlank() && state.notice!="Workspace refreshed" && state.notice!="Signed in") Text(state.notice,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   if(state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=8.dp))
+   if(showTabs&&!keyboardVisible&&!androidx.compose.ui.platform.LocalInspectionMode.current)UpdateControl(compact=true)
+   if(showTabs && state.notice.isNotBlank() && state.notice!="Workspace refreshed" && state.notice!="Signed in") Text(state.notice,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   if(state.busy&&state.snapshots.isEmpty()&&showTabs) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=8.dp))
    if(selected=="Prices")Text("Price tracker retired; stored history is preserved.",style=MaterialTheme.typography.bodySmall)
    }
-   if(state.restoring) {
-    Text("Checking saved sign-in…")
-   } else if(state.restorePending&&state.snapshots.isEmpty()&&!local&&!state.signedIn) {
-    Button(onClick=onRefresh,enabled=!state.busy){Text("Retry connection")}
-    TextButton(onClick=onLogout,enabled=!state.busy){Text("Forget saved sign-in")}
-    TextButton(onClick={local=true}){Text("Continue locally")}
-   } else if(!state.signedIn&&!state.restorePending&&!local&&destination!=Destination.Focus) {
-    LoginForm(state.busy,onLogin);TextButton(onClick={local=true}) { Text("Continue locally") }
+   if(!showTabs){
+    AccessPage(state,onLogin,onRefresh,onLogout){local=true}
    } else TabBody(destination) { tab -> pages.SaveableStateProvider(tab.name) { when(tab) {
     Destination.Focus->FocusScreen(onRefresh=onRefresh,onSettings={settings=true})
     Destination.Today->TodayScreen(state,onComplete,projectModel,onRefresh=onRefresh,onSettings={settings=true},initialTasksVisible=initialTasksVisible)
@@ -125,26 +119,12 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   }
  }
  }
-  if(settings) AlertDialog(onDismissRequest={settings=false},title={Text("Settings")},text={LazyColumn(Modifier.heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-   item{Text("Server: dcc.home.captnuu.online")}
-   item{Text("The session, confirmed workspace cache, mail bodies, and save receipts are encrypted on this phone. Previous device tasks and exported task backups may be plaintext.")}
-   item{AppearanceControl()}
-   item{TaskBackup()}
-   item{UpdateControl()}
-   if(state.legacyDrafts.isNotEmpty())item{PendingEdits(state,projectModel)}
-  }},confirmButton={TextButton(onClick={settings=false}){Text("Done")}},dismissButton={TextButton(onClick={if(state.signedIn||state.restorePending)onLogout();local=false;settings=false}){Text(if(state.signedIn)"Sign out" else "Sign in")}})
-}
-@Composable private fun LoginForm(busy:Boolean,onLogin:(String,String)->Unit) {
- var username by rememberSaveable { mutableStateOf("") };var password by remember { mutableStateOf("") }
- Column(verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(vertical=20.dp)) {
-  OutlinedTextField(username,{username=it},label={Text("Username")},singleLine=true,modifier=Modifier.fillMaxWidth())
-  OutlinedTextField(password,{password=it},label={Text("Password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
-  Button(onClick={onLogin(username,password);password=""},enabled=!busy&&username.isNotBlank()&&password.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text("Sign in")}
- }
-}
-private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,name)
-@Composable private fun InfoCard(title:String,body:String,extra:@Composable ColumnScope.()->Unit={}) {
- OutlinedCard(Modifier.fillMaxWidth().padding(vertical=6.dp)) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { Text(title,style=MaterialTheme.typography.titleMedium);if(body.isNotBlank())Text(body);extra() } }
+  if(settings) EditorOverlay(false,false,{settings=false}){close->
+   SettingsPage(state,projectModel,close){
+    if(state.signedIn||state.restorePending)onLogout();selected=Destination.Today.name
+    local=false;settings=false
+   }
+  }
 }
 @Composable private fun FocusScreen(model:TimerModel?=if(androidx.compose.ui.platform.LocalInspectionMode.current)null else viewModel(),onRefresh:()->Unit={},onSettings:()->Unit={}) {
  val timer = model?.state?.collectAsStateWithLifecycle()?.value ?: TimerState()

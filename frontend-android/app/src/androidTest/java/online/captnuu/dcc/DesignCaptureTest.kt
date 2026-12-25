@@ -21,6 +21,50 @@ import org.junit.Rule
 import org.junit.Test
 
 class DesignCaptureTest {
+    @Test fun remainingScreens(){
+        val frames=mapOf("SignIn" to 844,"Reconnect" to 844,"Settings" to 1010,"Drafts" to 844,"Widget" to 844,"WidgetAdd" to 844)
+        var frame by mutableStateOf("SignIn")
+        var dark by mutableStateOf(true)
+        val drafts=listOf("""{"key":"a","body":{"kind":"task","title":"Renew the student pass","date":"Oct 14"}}""",
+            """{"key":"b","body":{"kind":"project","data":{"title":"Portfolio site"}},"error":"couldn’t save, it changed elsewhere"}""")
+        val rows=listOf("Email the registrar about my transcript","Pick up the package","Diagonalization notes","Past paper, questions 1–4","Read notes","Write exercises").mapIndexed{i,title->
+            WidgetTask(i>1,1,org.json.JSONObject().put("id","$i").put("title",title).put("important",i==0))
+        }
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3f,1f)){
+                DccTheme(dark){key(frame,dark){
+                    val c=LocalDccColors.current
+                    val widget=frame.startsWith("Widget")
+                    Box(Modifier.requiredSize(390.dp,frames.getValue(frame).dp).background(if(widget)c.ln else c.bg).testTag("capture"),contentAlignment=androidx.compose.ui.Alignment.BottomCenter){
+                        when(frame){
+                            "Settings"->SettingsPage(WorkspaceState(signedIn=true,online=true,legacyDrafts=drafts),null,{},TimerAlerts(true,false),if(dark)"dark" else "light",{
+                                UpdateAvailable("Version 0.3.6 is ready"){}
+                                ActionButton("Check for updates",Modifier.fillMaxWidth(),false,icon=R.drawable.dcc_refresh){}
+                            }){}
+                            "Drafts"->DraftList(drafts,"",{},{})
+                            "SignIn","Reconnect"->Box(Modifier.fillMaxSize().padding(horizontal=20.dp)){
+                                AccessPage(WorkspaceState(restorePending=frame=="Reconnect"),{_,_->},{},{},{})
+                            }
+                            else->{
+                                androidx.compose.ui.viewinterop.AndroidView(modifier=Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top=239.dp).size(350.dp,330.dp),
+                                 factory={ctx->TodayTasksWidget.layout(ctx,c,java.time.LocalDate.parse("2026-12-03"),rows,4,emptySet(),true,"2 more in dcc",true).apply(ctx,android.widget.FrameLayout(ctx))})
+                                if(frame=="WidgetAdd"){
+                                    Box(Modifier.fillMaxSize().background(c.scrim))
+                                    WidgetAdd("Book dentist appointment",true,true,"",{},{},{},false)
+                                }
+                            }
+                        }
+                    }
+                }}
+            }
+        }
+        for(name in frames.keys)for(night in listOf(true,false)){
+            compose.runOnIdle{frame=name;dark=night}
+            compose.waitForIdle()
+            capture(name+if(night)"" else "Light")
+        }
+    }
     @Test fun chatDesign(){
         val frames=mapOf("Hermes" to 900,"HermesNew" to 844,"HermesThinking" to 844,"HermesMenu" to 844,"HermesClear" to 844,"HermesLog" to 844)
         var frame by mutableStateOf("Hermes")
@@ -336,14 +380,16 @@ class DesignCaptureTest {
 
     @Test fun backMidEntryProtectsDirtyDraft() {
         var open by mutableStateOf(true)
+        lateinit var dispatcher:androidx.activity.OnBackPressedDispatcher
         compose.mainClock.autoAdvance=false
         compose.setContent { DccTheme(true) {
             if(open)EditorOverlay(true,true,{open=false}) { close ->
+                dispatcher=checkNotNull(androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
                 SheetBody("Edit task",close){androidx.compose.material3.Text("Draft")}
             }
         } }
         compose.mainClock.advanceTimeBy(Motion.Fast.toLong())
-        compose.onNodeWithContentDescription("Close").performClick()
+        compose.runOnUiThread { dispatcher.onBackPressed() }
         compose.mainClock.advanceTimeBy(Motion.Enter.toLong())
         compose.onNodeWithText("Keep editing").performClick()
         compose.mainClock.advanceTimeBy(Motion.Enter.toLong())

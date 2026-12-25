@@ -44,7 +44,7 @@ data class DccColors(
     val scrim: Color,
 )
 
-private val darkPalette = DccColors(
+internal val darkPalette = DccColors(
     dark = true,
     bg = Color(0xFF10111D),
     sf = Color(0xFF1A1B2C),
@@ -64,7 +64,7 @@ private val darkPalette = DccColors(
     scrim = Color(0xFF06060E).copy(alpha = .66f),
 )
 
-private val lightPalette = DccColors(
+internal val lightPalette = DccColors(
     dark = false,
     bg = Color(0xFFF5F4FA),
     sf = Color(0xFFFFFFFF),

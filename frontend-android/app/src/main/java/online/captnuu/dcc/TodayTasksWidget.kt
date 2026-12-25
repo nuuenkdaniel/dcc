@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import androidx.compose.ui.graphics.toArgb
 import android.widget.RemoteViews
 import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
@@ -111,7 +112,6 @@ class TodayTasksWidget : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int, model: WorkspaceModel) {
-            val views = RemoteViews(context.packageName, R.layout.today_tasks_widget)
             val state = model.state.value
             val owner = model.widgetOwner()
             val date = LocalDate.now().toString()
@@ -131,40 +131,62 @@ class TodayTasksWidget : AppWidgetProvider() {
                 return if (row == null) PendingIntent.getActivity(context, 0, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
                 else PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
             }
-            views.setOnClickPendingIntent(R.id.widget_title, open)
-            views.setOnClickPendingIntent(R.id.widget_status, open)
-            views.setOnClickPendingIntent(R.id.widget_add, if (canWrite) action() else open)
-            views.removeAllViews(R.id.widget_rows)
-            // ponytail: fixed-height rows keep click intents immutable; open DCC for overflow.
             val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 168)
-            val capacity = ((height - 96) / 48).coerceIn(0, 10)
-            val pending = model.widgetPendingKeys()
-            rows.take(capacity).forEach { row ->
-                val view = RemoteViews(context.packageName, R.layout.today_task_widget_row)
-                val saving = row.key in pending
-                view.setTextViewText(R.id.widget_task_title, row.title)
-                view.setTextViewText(R.id.widget_check, if (saving) "…" else "☐")
-                view.setContentDescription(R.id.widget_check, when {
-                    saving -> "Saving ${row.title}"
-                    !canWrite -> "Connect to complete ${row.title}"
-                    else -> "Complete ${row.title}"
-                })
-                if (canWrite && !saving) view.setOnClickPendingIntent(R.id.widget_check, action(row))
-                view.setOnClickPendingIntent(R.id.widget_task_title, open)
-                views.addView(R.id.widget_rows, view)
-            }
+            val capacity = ((height - 104) / 52).coerceIn(0, 10)
             val status = when {
                 state.restoring -> "Loading tasks…"
                 owner == null -> "Open DCC to sign in"
                 !state.online -> "Offline · last synced"
                 "task" !in state.snapshots || "planner" !in state.snapshots -> "Open DCC to refresh tasks"
                 rows.isEmpty() -> "No unfinished tasks today"
-                rows.size > capacity -> "${rows.size - capacity} more · Open DCC"
+                rows.size > capacity -> "${rows.size - capacity} more in dcc"
                 else -> ""
             }
-            views.setTextViewText(R.id.widget_status, status)
-            views.setViewVisibility(R.id.widget_status, if (status.isEmpty()) View.GONE else View.VISIBLE)
+            val isDark = when(context.getSharedPreferences("dcc-preferences",0).getString("theme","dark")){
+                "system" -> context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                "light" -> false
+                else -> true
+            }
+            val views=layout(context,if(isDark)darkPalette else lightPalette,LocalDate.parse(date),rows,capacity,
+                model.widgetPendingKeys(),canWrite,status,owner!=null&&"task" in state.snapshots&&"planner" in state.snapshots,open,::action)
             manager.updateAppWidget(id, views)
+        }
+
+        internal fun layout(context:Context,c:DccColors,date:LocalDate,rows:List<WidgetTask>,capacity:Int,pending:Set<String>,
+            canWrite:Boolean,status:String,loaded:Boolean,open:PendingIntent?=null,action:(WidgetTask?)->PendingIntent?={null}):RemoteViews {
+            val views=RemoteViews(context.packageName,R.layout.today_tasks_widget)
+            views.setInt(R.id.widget_surface,"setBackgroundResource",if(c.dark)R.drawable.task_widget_background else R.drawable.task_widget_light)
+            views.setInt(R.id.widget_add,"setBackgroundResource",if(c.dark)R.drawable.task_widget_add_dark else R.drawable.task_widget_add_light)
+            views.setTextColor(R.id.widget_add,c.onac.toArgb())
+            views.setTextColor(R.id.widget_title,c.ink.toArgb())
+            views.setTextColor(R.id.widget_count,c.mu.toArgb())
+            views.setTextColor(R.id.widget_status,c.mu.toArgb())
+            views.setTextViewText(R.id.widget_title,date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d")))
+            views.setTextViewText(R.id.widget_count,if(loaded)"${rows.size} left today" else "")
+            views.setTextViewText(R.id.widget_status,status)
+            views.setViewVisibility(R.id.widget_status,if(status.isEmpty())View.GONE else View.VISIBLE)
+            listOf(R.id.widget_title,R.id.widget_count,R.id.widget_status).forEach{views.setOnClickPendingIntent(it,open)}
+            views.setOnClickPendingIntent(R.id.widget_add,if(canWrite)action(null) else open)
+            views.removeAllViews(R.id.widget_rows)
+            rows.take(capacity).forEach { row ->
+                val view=RemoteViews(context.packageName,R.layout.today_task_widget_row)
+                val saving=row.key in pending
+                view.setTextColor(R.id.widget_task_title,c.ink.toArgb())
+                view.setTextColor(R.id.widget_check,c.mu.toArgb())
+                view.setTextColor(R.id.widget_star,c.work.toArgb())
+                view.setViewVisibility(R.id.widget_star,if(row.data.optBoolean("important"))View.VISIBLE else View.GONE)
+                view.setTextViewText(R.id.widget_task_title,row.title)
+                view.setTextViewText(R.id.widget_check,if(saving)"…" else "◯")
+                view.setContentDescription(R.id.widget_check,when {
+                    saving -> "Saving ${row.title}"
+                    !canWrite -> "Connect to complete ${row.title}"
+                    else -> "Complete ${row.title}"
+                })
+                if(canWrite&&!saving)view.setOnClickPendingIntent(R.id.widget_check,action(row))
+                view.setOnClickPendingIntent(R.id.widget_task_title,open)
+                views.addView(R.id.widget_rows,view)
+            }
+            return views
         }
     }
 }

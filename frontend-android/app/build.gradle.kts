@@ -30,7 +30,16 @@ android {
             keyPassword = releaseSecrets.getProperty("keyPassword")
         }
     }
-    buildTypes { getByName("release") { if (releaseFile.isFile) signingConfig = signingConfigs.getByName("release") } }
+    buildTypes {
+        getByName("release") { if (releaseFile.isFile) signingConfig = signingConfigs.getByName("release") }
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".benchmark"
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

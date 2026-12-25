@@ -1,4 +1,6 @@
 package online.captnuu.dcc
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,7 +29,11 @@ fun newerRelease(tag:String,current:String):Boolean {val a=releaseVersion(tag)?:
   prefs.edit().putLong("checked",System.currentTimeMillis()).putString("message",message).putString("link",link).apply()
  }catch(_:Exception){message="Could not check updates. Try again when connected."}finally{busy=false}}
  LaunchedEffect(Unit){message=prefs.getString("message","").orEmpty();link=prefs.getString("link","").orEmpty();if(System.currentTimeMillis()-prefs.getLong("checked",0)>24*60*60*1000L)check()}
- if(!compact)TextButton(onClick={scope.launch{check()}},enabled=!busy){Text(if(busy)"Checking…" else "Check for updates")}
- if(message.isNotBlank()&&(!compact||link.isNotBlank()))Text(message,style=MaterialTheme.typography.bodySmall)
- if(link.startsWith("https://github.com/nuuenkdaniel/dcc/releases/tag/"))TextButton(onClick={uri.openUri(link)}){Text("Open release & download APK")}
+ if(!compact)ActionButton(if(busy)"Checking…" else "Check for updates",Modifier.fillMaxWidth(),false,!busy,icon=R.drawable.dcc_refresh){scope.launch{check()}}
+ if(link.startsWith("https://github.com/nuuenkdaniel/dcc/releases/tag/")){
+  UpdateAvailable(message){uri.openUri(link)}
+ }else if(!compact&&message.isNotBlank())Label(message)
+}
+@Composable internal fun UpdateAvailable(message:String,get:()->Unit){
+ SettingsRow(R.drawable.dcc_down,message,"Get it",click=get)
 }
