@@ -21,6 +21,59 @@ import org.junit.Rule
 import org.junit.Test
 
 class DesignCaptureTest {
+    private fun focusSample()=TimerState(steps=listOf(FocusStep("Eigenvalues practice",30),FocusStep("Diagonalization notes",25),FocusStep("Past paper, questions 1–4",20)),remaining=1800)
+    @Test fun focusInterrupt(){
+        var timer by mutableStateOf(focusSample())
+        compose.setContent{DccTheme(true){FocusBody(timer,TimerAlerts(true,false),{},{timer=timer.copy(running=!timer.running)},{},{},{})}}
+        compose.mainClock.autoAdvance=false
+        compose.onNodeWithText("Start").performClick()
+        compose.mainClock.advanceTimeBy(64)
+        compose.onNodeWithText("Pause").performClick()
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithText("Start").assertExists()
+        compose.onNodeWithText("Pause").assertDoesNotExist()
+        compose.mainClock.autoAdvance=true
+    }
+    @Test fun focus(){
+        val frames=mapOf("Focus" to 960,"FocusRunning" to 960,"FocusBreak" to 960,"TimerSettings" to 844,"TimerAlerts" to 844)
+        var frame by mutableStateOf("Focus")
+        var dark by mutableStateOf(true)
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3f,1f)){
+                DccTheme(dark){key(frame,dark){
+                    val c=LocalDccColors.current
+                    val timer=when(frame){
+                        "FocusRunning"->focusSample().copy(index=1,remaining=864,running=true)
+                        "FocusBreak"->focusSample().copy(index=2,remaining=221,running=true,onBreak=true)
+                        else->focusSample()
+                    }
+                    val alerts=TimerAlerts(true,false)
+                    Box(Modifier.requiredSize(390.dp,frames.getValue(frame).dp).background(c.bg).testTag("capture"),contentAlignment=androidx.compose.ui.Alignment.BottomCenter){
+                        Column{
+                            Box(Modifier.weight(1f).padding(horizontal=20.dp)){
+                                FocusBody(timer,alerts,{},{},{},{},{},top=0.dp)
+                            }
+                            TabBar(Destination.Focus,{},inset=0.dp){
+                                Box(Modifier.padding(start=14.dp,end=14.dp,top=12.dp,bottom=6.dp)){
+                                    HermesPill(androidx.compose.ui.text.input.TextFieldValue(),{},{},{},Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                        if(frame.startsWith("Timer")){
+                            Box(Modifier.fillMaxSize().background(c.scrim))
+                            if(frame=="TimerSettings")TimerSetup(timer,{},{}){_,_,_->} else TimerPermissions(alerts){}
+                        }
+                    }
+                }}
+            }
+        }
+        for(name in frames.keys)for(night in listOf(true,false)){
+            compose.runOnIdle{frame=name;dark=night}
+            compose.waitForIdle()
+            capture(name+if(night)"" else "Light")
+        }
+    }
     @Test fun inbox(){
         val frames=mapOf("Inbox" to 1206,"InboxSearch" to 844,"Message" to 844,"MailSettings" to 844)
         var frame by mutableStateOf("Inbox")

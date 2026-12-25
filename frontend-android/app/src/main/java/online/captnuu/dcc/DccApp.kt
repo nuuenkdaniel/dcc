@@ -151,40 +151,22 @@ private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,n
  val timerLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
  LaunchedEffect(model,timerLifecycle){timerLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED){if(model!=null)while(true){model.refreshDisplay();delay(1000)}}}
  var setup by rememberSaveable {mutableStateOf(false)};var permissions by rememberSaveable {mutableStateOf(false)}
- Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=16.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-  val minutes=timer.steps.sumOf{it.minutes}.takeIf{it>0}?:timer.focus
-  TabHeader("Focus","$minutes minutes",onSettings)
-  if(timer.onBreak||timer.steps.isNotEmpty())Text(timer.label,style=MaterialTheme.typography.titleLarge)
-  Text(String.format(Locale.US,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge)
-  if(timer.steps.isNotEmpty()&&!timer.onBreak)Text("${timer.index+1} of ${timer.steps.size}",style=MaterialTheme.typography.labelMedium)
-  Button(onClick={model?.toggle()},modifier=Modifier.defaultMinSize(minWidth=160.dp,minHeight=48.dp)){Text(if(timer.running)"Pause" else "Start")}
-  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-   TextButton(onClick={model?.reset()}){Text("Reset")}
-   TextButton(onClick={if(timer.running)model?.toggle();setup=true}){Text("Timer settings")}
-  }
-  if(timer.steps.isNotEmpty())Column(Modifier.fillMaxWidth()) {timer.steps.withIndex().forEach{(i,step)->ListItem(headlineContent={Text(step.name)},supportingContent={Text("${step.minutes} min")},trailingContent={Text(if(!timer.onBreak&&i==timer.index)"Current" else if(timer.onBreak||i<timer.index)"Done" else "")})}}
-  TextButton(onClick={permissions=!permissions}){Text(if(permissions)"Hide timer permissions" else "Timer permissions & alerts")}
-  if(permissions)TimerPermissions()
+ val alerts=timerAlertState()
+ model?.notice?.collectAsStateWithLifecycle()?.value?.let{Text(it,color=LocalDccColors.current.bad,style=fig(14))}
+ val view=androidx.compose.ui.platform.LocalView.current
+ var last by remember{mutableStateOf(timer)}
+ LaunchedEffect(timer){
+  if(last.running&&(last.onBreak!=timer.onBreak||last.index!=timer.index)&&timer.running)view.lightTick()
+  last=timer
  }
- if(setup)TimerSetup(timer,{setup=false},{f,b,steps->model?.configure(f,b,steps);setup=false})
-}
-@Composable private fun TimerSetup(timer:TimerState,dismiss:()->Unit,save:(Int,Int,List<FocusStep>)->Unit) {
- var focus by remember {mutableStateOf(timer.focus.toString())};var rest by remember {mutableStateOf(timer.rest.toString())}
- var steps by remember {mutableStateOf(timer.steps)};var name by remember {mutableStateOf("")};var minutes by remember {mutableStateOf("15")}
- AlertDialog(onDismissRequest=dismiss,title={Text("Timer settings")},text={
-  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-   item {OutlinedTextField(focus,{focus=it},label={Text("Focus minutes (1–180)")},singleLine=true)}
-   item {OutlinedTextField(rest,{rest=it},label={Text("Break minutes (1–60)")},singleLine=true)}
-   item {Text("Optional focus sequence",style=MaterialTheme.typography.titleSmall)}
-   items(steps.withIndex().toList()){(i,step)->Column {
-    Text("${step.name} · ${step.minutes} min")
-    Row {TextButton(onClick={steps=steps.toMutableList().apply{add(i-1,removeAt(i))}},enabled=i>0){Text("Up")};TextButton(onClick={steps=steps.toMutableList().apply{add(i+1,removeAt(i))}},enabled=i<steps.lastIndex){Text("Down")};TextButton(onClick={steps=steps.filterIndexed{n,_->n!=i}}){Text("Remove")}}
-   }}
-   item {OutlinedTextField(name,{name=it},label={Text("Mini timer name")},singleLine=true)}
-   item {OutlinedTextField(minutes,{minutes=it},label={Text("Minutes (1–120)")},singleLine=true)}
-   item {TextButton(onClick={steps=steps+FocusStep(name.trim(),minutes.toInt());name=""},enabled=name.isNotBlank()&&minutes.toIntOrNull() in 1..120&&steps.size<20){Text("Add mini timer")}}
+ FocusBody(timer,alerts,onSettings,{model?.toggle()},{model?.reset()},{if(timer.running)model?.toggle();setup=true},{permissions=true})
+ if(setup){
+  var dirty by remember{mutableStateOf(false)}
+  EditorOverlay(true,dirty,{setup=false}){close->
+   TimerSetup(timer,close,{dirty=it}){f,b,steps->model?.configure(f,b,steps);setup=false}
   }
- },confirmButton={TextButton(onClick={save(focus.toInt(),rest.toInt(),steps)},enabled=focus.toIntOrNull() in 1..180&&rest.toIntOrNull() in 1..60){Text("Save & reset")}},dismissButton={TextButton(onClick=dismiss){Text("Cancel")}})
+ }
+ if(permissions)EditorOverlay(true,false,{permissions=false}){close->TimerPermissions(alerts,close)}
 }
 @Preview(showBackground=true,widthDp=393,heightDp=852)
 @Composable private fun PhonePreview(){DccTheme { Workspace(WorkspaceState(),{_,_->},{},{},{_,_->},{_,_->}) }}
