@@ -51,7 +51,7 @@ internal fun calendarSources(state:WorkspaceState)=state.snapshots["calendar"]?.
  if(edit&&!readOnly)EventEditor(state,event.optString("start").take(10),event,model!!){edit=false}
  if(prepare)StudyEditor(state,event,model!!){prepare=false}
 }
-@Composable private fun EventEditor(state:WorkspaceState,date:String,event:JSONObject?,model:WorkspaceModel,draft:JSONObject?=null,dismiss:()->Unit){
+@Composable internal fun EventEditor(state:WorkspaceState,date:String,event:JSONObject?,model:WorkspaceModel,draft:JSONObject?=null,dismiss:()->Unit){
  val calendars=calendarSources(state).filterNot{it.optBoolean("readOnly")}
  var title by rememberSaveable{mutableStateOf((draft?:event)?.optString("title")?:"")};var description by rememberSaveable{mutableStateOf((draft?:event)?.optString("description")?:"")};var location by rememberSaveable{mutableStateOf((draft?:event)?.optString("location")?:"")}
  var allDay by rememberSaveable{mutableStateOf((draft?:event)?.optBoolean("allDay")?:false)}

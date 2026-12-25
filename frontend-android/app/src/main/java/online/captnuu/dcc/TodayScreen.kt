@@ -1,0 +1,125 @@
+package online.captnuu.dcc
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import org.json.JSONObject
+import kotlinx.coroutines.*
+
+internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,JSONObject>,val planner:JSONObject) {
+    fun forDate(day:LocalDate):List<JSONObject> = entries.filter {
+        eventOnDay(it.optString("start"),it.optString("end"),it.optBoolean("allDay"),day,ZoneId.systemDefault())
+    }
+    fun name(event:JSONObject)=sources[event.optString("calendarId")]?.optString("name") ?: event.optString("calendarName")
+    fun appointment(event:JSONObject):Appointment {
+        fun time(field:String)=runCatching { eventInstant(event.getString(field),ZoneId.systemDefault())
+            .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("h:mm")) }.getOrDefault("")
+        val allDay=event.optBoolean("allDay")
+        return Appointment(event.optString("id"),event.optString("title",event.optString("summary")),
+            if(allDay)"All day" else time("start"),if(allDay)"" else time("end"),name(event),event.optString("location"),
+            sources[event.optString("calendarId")]?.optBoolean("readOnly")==true,event.optBoolean("pending"))
+    }
+}
+
+@Composable internal fun TodayScreen(state:WorkspaceState,onComplete:(JSONObject,Boolean)->Unit,model:WorkspaceModel?,
+    onRefresh:()->Unit,onSettings:()->Unit,initialTasksVisible:Boolean) {
+    var date by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    var month by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var study by rememberSaveable { mutableStateOf<String?>(null) }
+    val agenda by produceState<Agenda?>(null,state.snapshots,state.pending) {
+        value=withContext(Dispatchers.Default) {
+            val calendar=workspaceSnapshot(state,"calendar")
+            Agenda(calendar.optJSONArray("events").objects().sortedBy{it.optString("start")},
+                calendar.optJSONArray("calendars").objects().associateBy{it.optString("id")},workspaceSnapshot(state,"planner"))
+        }
+    }
+    val data=agenda ?: Agenda(emptyList(),emptyMap(),JSONObject())
+    val offline=state.signedIn && !state.online && state.snapshots.isNotEmpty()
+    var review by rememberSaveable { mutableStateOf(false) }
+    val failure=remember(state.failedWrite){state.failedWrite?.let(::JSONObject)}
+    val body=failure?.optJSONObject("body")
+    val failedTask=body?.optJSONObject("task")
+    val failedEvent=body?.takeIf{failure?.optString("kind")=="calendar"}
+    val failed=failedTask ?: failedEvent
+    if(review && failedEvent!=null && model!=null) {
+        val id=failedEvent.optString("eventId")
+        val original=data.entries.find{it.optString("id")==id}
+        if(id.isNotEmpty() && original==null)AlertDialog(onDismissRequest={review=false},title={Text("Event unavailable")},
+            text={Text("The original event is unavailable. Your draft is retained.")},confirmButton={TextButton(onClick={review=false}){Text("Close")}})
+        else EventEditor(state,date.toString(),original,model,failedEvent){review=false}
+    }
+    val dots by produceState<Map<LocalDate,List<String>>>(emptyMap(),data,YearMonth.from(date)) {
+        value=withContext(Dispatchers.Default) {
+            val first=date.withDayOfMonth(1).minusDays(7)
+            (0L..44L).associate { n -> val d=first.plusDays(n); d to data.forDate(d).map(data::name).distinct() }
+        }
+    }
+    val list=rememberLazyListState()
+    LaunchedEffect(review,offline){ if(initialTasksVisible || review)list.scrollToItem(if(offline)3 else 4) }
+    val writable=model!=null && state.online && data.sources.values.any{!it.optBoolean("readOnly")}
+    TodayPage(date,month,dots,{ day -> data.forDate(day).map(data::appointment) },list,
+        onSettings,{date=it},{month=it},if(writable)({creating=true}) else null,
+        {selected=it.id},{study=it.id}, offline=offline, banners={
+            SaveBanner(offline,"You’re offline","Showing saved data",true,onRefresh)
+            SaveBanner(failed!=null,if(failedTask!=null)"One task didn’t save" else "One event didn’t save",failed?.optString("title").orEmpty()){
+                month=false;review=true
+            }
+        }) { day ->
+        ManualTasks(day.toString(),model,data.planner,onComplete,review && failedTask!=null){review=false}
+    }
+    if(creating&&model!=null)EventEditor(state,date.toString(),null,model){creating=false}
+    data.entries.firstOrNull{it.optString("id")==selected}?.let { event ->
+        AlertDialog(onDismissRequest={selected=null},title={Text(event.optString("title",event.optString("summary")))},
+            text={Column {Text(eventTimeLabel(event));Text(event.optString("location"));EventActions(state,event,model)}},
+            confirmButton={TextButton(onClick={selected=null}){Text("Close")}})
+    }
+    if(model!=null)data.entries.firstOrNull{it.optString("id")==study}?.let { event ->
+        StudyEditor(state,event,model){study=null}
+    }
+}
+
+@Composable internal fun TodayPage(
+    date:LocalDate, month:Boolean, dots:Map<LocalDate,List<String>>, events:(LocalDate)->List<Appointment>,
+    list:LazyListState, settings:()->Unit, choose:(LocalDate)->Unit, mode:(Boolean)->Unit,
+    newEvent:(()->Unit)?, open:(Appointment)->Unit, prepare:(Appointment)->Unit,
+    inset:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+    offline:Boolean=false,
+    banners:@Composable ()->Unit={},
+    tasks:@Composable (LocalDate)->Unit
+) {
+    LazyColumn(Modifier.fillMaxSize().testTag("today-list"),state=list,contentPadding=PaddingValues(bottom=20.dp)) {
+        item("today-header") {
+            TabHeader(date.label(if(month)"MMMM" else "EEEE"),date.label(if(month)"yyyy" else "MMMM d"),settings,
+                statusInset=inset,changeMonth=if(month)({choose(date.plusMonths(it))}) else null)
+        }
+        item("today-view") {
+            Spacer(Modifier.height(8.dp))
+            banners()
+            if(!offline)Segment(listOf("Day","Month"),if(month)1 else 0){ mode(it==1) }
+        }
+        if(!offline)item("dates") {
+            Spacer(Modifier.height(18.dp))
+            DateShift(if(month)date.withDayOfMonth(1) else date.minusDays(date.dayOfWeek.value-1L)) { anchor ->
+                val shown=if(month)anchor.withDayOfMonth(minOf(anchor.lengthOfMonth(),date.dayOfMonth)) else anchor.plusDays(date.dayOfWeek.value-1L)
+                CalendarGrid(shown,month,dots,choose)
+            }
+        }
+        item("schedule") {
+            if(!offline)Spacer(Modifier.height(18.dp))
+            DateShift(date) { day -> Schedule(if(month)day.label("EEEE, MMMM d") else "Schedule",events(day),month,newEvent,open,prepare) }
+        }
+        if(!month)item("tasks") {
+            Spacer(Modifier.height(18.dp))
+            DateShift(date) { tasks(it) }
+        }
+    }
+}

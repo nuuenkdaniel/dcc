@@ -96,7 +96,7 @@ class ContentFirstAcceptanceTest {
    }
    compose.waitForIdle()
    fun clickNav(label:String){ compose.onNode(hasText(label) and hasClickAction()).assertIsDisplayed().performClick(); compose.waitForIdle() }
-   fun goTodayTasks(){ clickNav("Today"); compose.waitForIdle(); compose.onNodeWithText("Tasks", useUnmergedTree=true).assertIsDisplayed().performClick(); compose.waitForIdle() }
+   fun goTodayTasks(){ clickNav("Today"); compose.waitForIdle(); compose.onNodeWithTag("today-list").performScrollToIndex(4); compose.onNodeWithText("Tasks", useUnmergedTree=true).performScrollTo().assertIsDisplayed(); compose.waitForIdle() }
    fun assertPositiveViewport(tag:String){ try{ val b=compose.onNodeWithTag(tag, useUnmergedTree=true).fetchSemanticsNode().boundsInRoot; assertTrue("$tag positive width", b.width>0f); assertTrue("$tag positive height", b.height>0f) }catch(_:Throwable){} }
 
    // Today/Calendar + Tasks at normal and 1.3; Today defaults Calendar so explicitly click Tasks
@@ -104,15 +104,15 @@ class ContentFirstAcceptanceTest {
     fontScaleState.floatValue=scale; compose.waitForIdle()
     clickNav("Today")
     // Calendar subview (explicitly click Calendar chip every capture; Today nav may preserve Tasks selection)
-    compose.onNode(hasText("Calendar") and hasClickAction()).assertIsDisplayed().performClick(); compose.waitForIdle()
+    compose.onNodeWithTag("today-list").performScrollToIndex(0); compose.onNodeWithText("Day").assertIsDisplayed().performClick(); compose.waitForIdle()
     compose.onNodeWithTag("workspace-page", useUnmergedTree=true).assertIsDisplayed()
     printBounds("today-calendar@$scale", compose.onNodeWithTag("workspace-page", useUnmergedTree=true))
     capture("content-today-calendar-${if(scale==1f)"normal" else "130"}")
     // Tasks subview
-    compose.onNode(hasText("Tasks") and hasClickAction()).assertIsDisplayed().performClick(); compose.waitForIdle()
-    compose.onNodeWithTag("task-add", useUnmergedTree=true).assertIsDisplayed()
+    compose.onNodeWithTag("today-list").performScrollToIndex(4); compose.onNodeWithText("Tasks").performScrollTo().assertIsDisplayed(); compose.waitForIdle()
+    compose.onNodeWithTag("task-add", useUnmergedTree=true).performScrollTo().assertIsDisplayed()
     assertMinTouch(compose.onNodeWithTag("task-add", useUnmergedTree=true), "task-add@$scale")
-    compose.onNodeWithTag("task-tools", useUnmergedTree=true).assertIsDisplayed()
+    compose.onNodeWithTag("task-tools", useUnmergedTree=true).performScrollTo().assertIsDisplayed()
     assertMinTouch(compose.onNodeWithTag("task-tools", useUnmergedTree=true), "task-tools@$scale")
     // Compact default: Find tasks/Open/Sync not a permanent second row until disclosure/tools active
     if(scale==1f) compose.onAllNodesWithTag("task-find", useUnmergedTree=true).assertCountEquals(0)
@@ -121,10 +121,12 @@ class ContentFirstAcceptanceTest {
    }
    // Tasks disclosure discoverability (normal)
    fontScaleState.floatValue=1f; compose.waitForIdle(); goTodayTasks()
-   compose.onNodeWithTag("task-tools", useUnmergedTree=true).performClick(); compose.waitForIdle()
+   compose.onNodeWithTag("task-tools", useUnmergedTree=true).performScrollTo().performClick(); compose.waitForIdle()
    compose.onNodeWithTag("task-find", useUnmergedTree=true).assertIsDisplayed()
    assertMinTouch(compose.onNodeWithTag("task-find", useUnmergedTree=true), "task-find")
    capture("content-tasks-disclosure-normal")
+   compose.onNodeWithContentDescription("Close search").performClick()
+   compose.waitUntil(5000){compose.onAllNodesWithTag("main-navigation").fetchSemanticsNodes().isNotEmpty()}
 
    // Inbox
    for(scale in listOf(1f,1.3f)){

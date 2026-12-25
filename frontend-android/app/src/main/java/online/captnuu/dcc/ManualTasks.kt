@@ -6,27 +6,38 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-@Composable fun ManualTasks(date:String,model:WorkspaceModel?=null) {
+@Composable internal fun ManualTasks(date:String,model:WorkspaceModel?,planner:JSONObject,onComplete:(JSONObject,Boolean)->Unit,reviewFailed:Boolean,reviewed:()->Unit) {
  val context=LocalContext.current
- val preferences=remember { context.getSharedPreferences("dcc-local-tasks",0) }
  val state=model?.state?.collectAsStateWithLifecycle()?.value?:WorkspaceState()
- val confirmed=state.snapshots["task"]?.let{JSONObject(it).optJSONObject("data")?.optJSONArray("tasks").objects()}.orEmpty()
- val pending=state.pending.mapNotNull{raw->JSONObject(raw).takeIf{it.optString("kind")=="task"}?.optJSONObject("body")?.optJSONObject("task")}
- val tasks=(confirmed+pending).associateBy{it.optString("id")}.values.toList()
- val pendingIds=pending.map{it.optString("id")}.toSet()
+ val prefs=remember(context){context.getSharedPreferences("dcc-local-tasks",0)}
+ var revision by remember { mutableIntStateOf(0) }
+ DisposableEffect(prefs) {
+    val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,_ -> revision++ }
+    prefs.registerOnSharedPreferenceChangeListener(listener)
+    onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+ }
+ val records by produceState(TaskRecords(),revision,state.snapshots["task"],state.pending,state.failedWrite) {
+    value=withContext(Dispatchers.IO) {
+        val old=prefs.all
+        readTasks(state,old["sync-base"] as? String,old["tasks"] as? String,old["sync-base-version"] as? Long)
+    }
+ }
+ val confirmed=records.confirmed
+ val tasks=records.rows
+ val pendingIds=records.pending
  val online=state.online&&state.snapshots.containsKey("task")&&model!=null
  var title by rememberSaveable(date){mutableStateOf("")}
  var error by rememberSaveable{mutableStateOf("")}
  var editing by rememberSaveable{mutableStateOf<String?>(null)}
- var search by rememberSaveable{mutableStateOf("")}
- var onlyOpen by rememberSaveable{mutableStateOf(false)}
+
  fun find(id:String)=confirmed.find{it.optString("id")==id}
  fun save(task:JSONObject):Boolean{
   return try{
@@ -42,38 +53,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
   val task=JSONObject().put("id",UUID.randomUUID().toString()).put("title",clean.take(240)).put("notes","").put("date",date).put("completed",false)
   if(save(task))title=""
  }
- val previous=remember(preferences){
-  val base=runCatching{JSONArray(preferences.getString("sync-base","[]")?:"[]").objects()}.getOrDefault(emptyList()).associateBy{it.optString("id")}
-  runCatching{JSONArray(preferences.getString("tasks","[]")?:"[]").objects()}.getOrDefault(emptyList()).filter{task->
-   !task.optBoolean("deleted")&&task.toString()!=base[task.optString("id")]?.toString()
-  }
- }
  var review by rememberSaveable{mutableStateOf(false)}
- val legacy=previous.filter{task->val remote=find(task.optString("id"));remote==null||!containsSubmitted(remote,task)}
- val failed=state.failedWrite?.let{JSONObject(it)}?.takeIf{it.optString("kind")=="task"}?.optJSONObject("body")?.optJSONObject("task")
-  var toolsOpen by rememberSaveable { mutableStateOf(false) }
-  val toolsActive=search.isNotBlank()||onlyOpen
-  Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-  OutlinedTextField(title,{title=it},label={Text("Add a task")},modifier=Modifier.fillMaxWidth().testTag("task-add"),singleLine=true,enabled=online,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Done),keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={addTask()}),trailingIcon={if(title.isNotBlank())TextButton(onClick={addTask()},enabled=online){Text("Add")} })
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-   TextButton(onClick={toolsOpen=!toolsOpen},modifier=Modifier.testTag("task-tools").defaultMinSize(minWidth=48.dp,minHeight=48.dp)){Text(if(toolsOpen||toolsActive)"Task tools · hide" else "Task tools")}
+ val legacy=records.legacy
+ val failed=records.failed
+ val day=remember(date,records,planner) {
+    dayTasks(java.time.LocalDate.parse(date),tasks,pendingIds,planner)
+ }
+ var stepId by rememberSaveable { mutableStateOf<String?>(null) }
+ val actions=planner.optJSONArray("actions").objects().associateBy { it.getJSONObject("data").optString("id") }
+ Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+  TaskList(day,title,{title=it},{addTask()},online,toggle={ row ->
+    if(row.planned) actions[row.id]?.let { onComplete(it,!row.completed) }
+    else find(row.id)?.let { save(JSONObject(it.toString()).put("completed",!row.completed)) }
+  },edit={row ->
+    if(row.planned) stepId=row.id else if(online)editing=find(row.id)?.toString()
+  },offline=state.signedIn&&!state.online&&state.snapshots.isNotEmpty())
+  stepId?.let { actions[it] }?.let { entry ->
+   val data=entry.getJSONObject("data")
+   AlertDialog(onDismissRequest={stepId=null},title={Text(data.optString("title"))},text={
+    Column { Text(data.optString("notes"));ActionControls(entry,model) }
+   },confirmButton={TextButton(onClick={stepId=null}) { Text("Close") }})
   }
-  if(toolsOpen||toolsActive){
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-    OutlinedTextField(search,{search=it},label={Text("Find tasks")},modifier=Modifier.weight(1f).testTag("task-find"),singleLine=true)
-    FilterChip(onlyOpen,{onlyOpen=!onlyOpen},label={Text("Open")},modifier=Modifier.defaultMinSize(minHeight=48.dp))
-   }
-  }
-  tasks.filter{manualTaskVisible(it,date,search,onlyOpen)}.sortedByDescending{it.optBoolean("important")}.forEach { task ->
-   Row(Modifier.fillMaxWidth().defaultMinSize(minHeight=48.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-    Checkbox(task.optBoolean("completed"),{done->save(JSONObject(task.toString()).put("completed",done))},enabled=online&&task.optString("id") !in pendingIds)
-    TextButton(onClick={editing=task.toString()},modifier=Modifier.weight(1f),enabled=online&&task.optString("id") !in pendingIds,contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp)){Text((if(task.optBoolean("important"))"★ " else "")+task.optString("title")+(if(task.optString("id") in pendingIds)" · Saving…" else ""),style=MaterialTheme.typography.bodyMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Start,modifier=Modifier.fillMaxWidth())}
-   }
-  }
-  if(!online)Text("Connect to make changes",style=MaterialTheme.typography.bodySmall)
-  if(failed!=null)TextButton(onClick={editing=failed.toString()},enabled=online){Text("Edit failed task")}
-  if(legacy.isNotEmpty()){
+  if(!online&&!state.signedIn)Text("Connect to make changes",style=MaterialTheme.typography.bodySmall)
+  LaunchedEffect(reviewFailed,failed?.optString("id")){if(reviewFailed && failed!=null){editing=failed.toString();reviewed()}}
+  if(legacy.isNotEmpty()||records.localDeletes>0){
    TextButton(onClick={review=!review}){Text("Review previous device tasks")}
+   if(review && records.localDeletes>0) Text("${records.localDeletes} deleted on this device. Server copies are unchanged.")
    if(review)legacy.forEach{task->
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
      Text(task.optString("title"),modifier=Modifier.weight(1f))
@@ -91,4 +96,39 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
    }},confirmButton={TextButton(onClick={if(save(draft))editing=null},enabled=online&&draft.optString("title").isNotBlank()&&runCatching{java.time.LocalDate.parse(draft.optString("date"))}.isSuccess){Text("Save")}},dismissButton={Row{TextButton(onClick={if(save(draft.put("deleted",true)))editing=null},enabled=online){Text("Delete")};TextButton(onClick={editing=null}){Text("Cancel")}}})
   }
  }
+}
+
+private data class TaskRecords(
+ val confirmed:List<JSONObject> = emptyList(), val rows:List<JSONObject> = emptyList(),
+ val pending:Set<String> = emptySet(), val legacy:List<JSONObject> = emptyList(),
+ val localDeletes:Int = 0, val failed:JSONObject? = null
+)
+
+private fun readTasks(state:WorkspaceState, baseRaw:String?, localRaw:String?, revision:Long?):TaskRecords {
+ val snapshot=state.snapshots["task"]?.let(::JSONObject)
+ val confirmed=snapshot?.optJSONObject("data")?.optJSONArray("tasks").objects()
+ val pending=state.pending.mapNotNull{raw->JSONObject(raw).takeIf{it.optString("kind")=="task"}?.optJSONObject("body")?.optJSONObject("task")}
+ val pendingIds=pending.map{it.optString("id")}.toSet()
+ val remote=confirmed.associateBy{it.optString("id")}
+ fun parse(raw:String?)=runCatching { JSONArray(raw?:"[]").objects() }.getOrDefault(emptyList())
+ val base=parse(baseRaw).associateBy{it.optString("id")}
+ val local=parse(localRaw)
+ // Only suppress a row when all three records agree except for the local deletion.
+ // Do not send deletes, alter the server snapshot or replace the stored drafts.
+ val hidden=local.filter { it.optBoolean("deleted") && revision!=null && revision==snapshot?.optLong("version") }
+    .filter { task ->
+        val id=task.optString("id")
+        val original=base[id] ?: return@filter false
+        val current=remote[id] ?: return@filter false
+        val restored=JSONObject(task.toString()).put("deleted",false)
+        id !in pendingIds && containsSubmitted(original,restored) && containsSubmitted(restored,original) &&
+            containsSubmitted(original,current) && containsSubmitted(current,original)
+    }.map{it.optString("id")}.toSet()
+ val legacy=local.filter { task ->
+    val id=task.optString("id")
+    !task.optBoolean("deleted") && task.toString()!=base[id]?.toString() && !containsSubmitted(remote[id],task)
+ }
+ val rows=(confirmed+pending).associateBy{it.optString("id")}.filterKeys{it !in hidden}.values.toList()
+ val failed=state.failedWrite?.let(::JSONObject)?.takeIf{it.optString("kind")=="task"}?.optJSONObject("body")?.optJSONObject("task")
+ return TaskRecords(confirmed,rows,pendingIds,legacy,hidden.size,failed)
 }

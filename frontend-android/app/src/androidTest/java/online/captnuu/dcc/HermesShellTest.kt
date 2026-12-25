@@ -263,7 +263,7 @@ class HermesShellTest {
         compose.onNodeWithText("View").assertDoesNotExist()
         compose.onNodeWithTag("main-navigation").assertIsDisplayed()
         compose.onNode(hasText("Today") and hasAnyAncestor(hasTestTag("main-navigation"))).performClick()
-        compose.onNodeWithText("Tasks",useUnmergedTree=true).performClick()
+        compose.onNodeWithText("Tasks",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         }
         trace.stage("capture full-window-closed-tasks"){captureFullWindow("full-window-closed-tasks",expectIme=false)}
         trace.stage("assert no extra API operations"){assertEquals(listOf("start","answer"),requests.map{it.getString("op")})}
@@ -676,10 +676,10 @@ class HermesShellTest {
             }
             if(mountedOldServer){
                 assertEquals(0,model.hermes.state.value.displaySyncVersion)
-                compose.onNodeWithText("Tasks",useUnmergedTree=true).performClick()
-                compose.onNodeWithTag("task-tools").assertIsDisplayed().performClick()
+                compose.onNodeWithText("Tasks",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
+                compose.onNodeWithTag("task-tools").performScrollTo().assertIsDisplayed().performClick()
                 compose.onNodeWithText("Sync tasks").assertDoesNotExist()
-                compose.onNodeWithText("Review previous device tasks").performClick()
+                compose.onNodeWithText("Review previous device tasks").performScrollTo().performClick()
                 compose.onNodeWithText("Unsent phone edit").assertExists()
                 assertEquals(local,preferences.getString("tasks",null))
                 assertEquals(1,requests.count{it=="GET /api/v1/planner/manual-tasks"})
@@ -777,7 +777,7 @@ class HermesShellTest {
             // Now inspect the real renderer, not a callback count or a test merge.
             if(!mountedOldServer){
                 compose.onNodeWithText("Today",useUnmergedTree=true).performClick()
-                compose.onNodeWithText("Tasks",useUnmergedTree=true).performClick()
+                compose.onNodeWithText("Tasks",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
             }
             for(i in 1..12)compose.onNodeWithText("Synthetic created task $i").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Review previous device tasks").performScrollTo().performClick()

@@ -37,7 +37,8 @@ internal fun TabHeader(
     onSettings: () -> Unit,
     newProject: (() -> Unit)? = null,
     canCreate: Boolean = true,
-    statusInset: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    statusInset: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+    changeMonth: ((Long) -> Unit)? = null
 ) {
     val c = LocalDccColors.current
     Row(
@@ -56,6 +57,10 @@ internal fun TabHeader(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (changeMonth != null) {
+                RoundAction(R.drawable.dcc_back, "Previous month") { changeMonth(-1) }
+                RoundAction(R.drawable.dcc_next, "Next month") { changeMonth(1) }
+            }
             if (newProject != null) RoundAction(R.drawable.dcc_plus, "New project", canCreate, newProject)
             RoundAction(R.drawable.dcc_gear, "Settings", onClick = onSettings)
         }
