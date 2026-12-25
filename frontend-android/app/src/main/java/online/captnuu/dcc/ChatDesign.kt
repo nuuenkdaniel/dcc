@@ -86,25 +86,46 @@ private fun targetDetail(target:JSONObject):String{
  return "$day, "+start.format(clock)+if(end==null)"" else "–"+end.format(if(end.toLocalDate()==start.toLocalDate())clock else DateTimeFormatter.ofPattern("MMM d, h:mm a"))
 }
 
+// Provider acceptance is final even if the local calendar cache is behind.
+// A stored snapshot_pending flag is not a running network request.
+internal fun JSONObject.calendarSaved()=optString("kind")=="calendar-mutation" &&
+ optString("state")=="saved" && optString("verification")=="snapshot_pending"
+
+internal fun JSONObject.chatTargetStatus():String=when{
+ calendarSaved()->"Saved"
+ optString("state")=="applied"&&optString("verification")=="verified"->
+  if(optString("action").contains("delete",ignoreCase=true))"Deleted" else "Saved"
+ optString("state")=="ok"&&optString("action")=="read"&&optString("verification")=="verified"->""
+ optString("state") in setOf("conflict","rejected")->"Not saved"
+ else->"Not confirmed"
+}
+
+internal fun chatCheckMessage(check:HermesReceiptCheck,receipt:JSONObject?):String {
+ val targets=receipt?.optJSONArray("targets").objects()
+ if(check==HermesReceiptCheck.PARTIAL && targets.isNotEmpty() && targets.all{it.chatTargetStatus() in setOf("Saved","Deleted")})
+  return "The changes shown were saved."
+ if(check==HermesReceiptCheck.UNCONFIRMED && targets.isNotEmpty() && targets.all{it.calendarSaved()})
+  return "Calendar changes shown were saved. Refresh Calendar to see the latest events."
+ return check.message
+}
+
 @Composable internal fun ChatTarget(target:JSONObject,log:Boolean=false){
  val c=LocalDccColors.current
- val verified=target.optString("verification")=="verified"&&target.optString("state")=="applied"
+ val status=target.chatTargetStatus()
  val deleted=target.optString("action").lowercase().contains("delete")
- val pending=target.optString("verification")=="snapshot_pending"
  val kind=target.optString("kind")
  val before=target.optJSONObject("before")
  val after=target.optJSONObject("after")
  Column(Modifier.fillMaxWidth().background(c.sf,RoundedCornerShape(16.dp)).padding(12.dp),Arrangement.spacedBy(8.dp)){
   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
    Box(Modifier.size(40.dp).background(c.sf2,RoundedCornerShape(14.dp)),Alignment.Center){
-    Glyph(when{deleted->R.drawable.dcc_trash;kind.contains("event")->R.drawable.dcc_cal;kind.contains("project")->R.drawable.dcc_folder;else->R.drawable.dcc_check},20,c.mu)
+    Glyph(when{deleted->R.drawable.dcc_trash;kind.contains("event")||kind=="calendar-mutation"->R.drawable.dcc_cal;kind.contains("project")->R.drawable.dcc_folder;else->R.drawable.dcc_check},20,c.mu)
    }
    Column(Modifier.weight(1f)){
-    Text(target.optString("title").ifBlank{kind},style=fig(15,600),color=c.ink)
-    if(!log&&targetDetail(target).isNotBlank())Text(targetDetail(target),style=fig(13),color=c.mu)
+    Text(if(target.calendarSaved())"Calendar change" else target.optString("title").ifBlank{kind},style=fig(15,600),color=c.ink)
+    if(!log&&!target.calendarSaved()&&targetDetail(target).isNotBlank())Text(targetDetail(target),style=fig(13),color=c.mu)
    }
-   Text(when{verified&&deleted->"Deleted";verified->"Saved";pending&&!log->"Checking…";else->"Not confirmed"},
-    style=fig(13,600),color=if(verified)c.personal else c.mu)
+   if(status.isNotEmpty())Text(status,style=fig(13,600),color=if(status=="Saved"||status=="Deleted")c.personal else c.mu)
   }
   if(log){
    val fields=(before?.keys()?.asSequence()?.toList().orEmpty()+after?.keys()?.asSequence()?.toList().orEmpty()).distinct()

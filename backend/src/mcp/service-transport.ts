@@ -96,7 +96,13 @@ export class ServiceTransport implements Transport {
       if(!detail)return base // Older receipts remain valid, never fabricate history.
       const before=projectReceiptFields(detail.before),after=projectReceiptFields(detail.after)
       const current=lastForTarget?await this.localFields(this.options.pool,command):after
-      const verified=result.state==='applied'&&current!==undefined&&canonicalJson(current)===canonicalJson(after)
+      // Completing a task after a date-only move does not undo the move.
+      // Keep the bound receipt, identity, date and every other field check.
+      const dateOnly=tool==='update_task'&&typeof after.date==='string'&&after.date===command.args.date&&
+        Object.keys(command.args).every(k=>['id','expectedVersion','operationKey','date'].includes(k))
+      const comparable=dateOnly&&current&&typeof current.completed==='boolean'&&typeof after.completed==='boolean'
+        ?{...current,completed:after.completed}:current
+      const verified=result.state==='applied'&&comparable!==undefined&&canonicalJson(comparable)===canonicalJson(after)
       const title=String(after.title??before.title??'Record details unavailable')
       const date=after.date??before.date
       return {...base,title,...(typeof date==='string'?{date}:{}),before,after,verification:verified?'verified':'unavailable'}

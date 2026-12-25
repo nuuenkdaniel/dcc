@@ -26,3 +26,27 @@ test('actual service receipts retain create/edit/status/delete fields and tombst
   assert.equal(validActionReceipt(receipt),true)
   assert.equal(validActionReceipt({...receipt,outcome:'complete',expected:3}),false)
 })
+
+test('checking two moves after completing one verifies both dates, but catches a later reschedule or deletion',async()=>{
+  const db=new ServicePool(),transport=new ServiceTransport({pool:db.pool,actorId:'synthetic-A'})
+  const ids=['synthetic-first','synthetic-second']
+  let version=0
+  async function apply(tool:Command['tool'],id:string,fields:Record<string,string|boolean>){
+    const command:Command={tool,args:{operationKey:'receipt_batch_move_'+version,id,expectedVersion:version,...fields}}
+    const result=await transport.execute(command,context)
+    assert.equal(result.state,'applied')
+    version++
+    return ()=>transport.inspect(command,result,true)
+  }
+  for(const id of ids)await apply('create_task',id,{title:id,date:'2026-12-24'})
+  const first=await apply('update_task',ids[0]!,{date:'2026-12-25'})
+  const second=await apply('update_task',ids[1]!,{date:'2026-12-25'})
+  await apply('set_task_completed',ids[0]!,{completed:true})
+  const checked=await Promise.all([first(),second()])
+  assert.deepEqual(checked.map(t=>t.verification),['verified','verified'])
+  assert.equal(checked[0]!.after!.completed,false,'preserve the historical receipt')
+  await apply('update_task',ids[0]!,{date:'2026-12-26'})
+  await apply('remove_task',ids[1]!,{})
+  assert.equal((await first()).verification,'unavailable')
+  assert.equal((await second()).verification,'unavailable')
+})

@@ -327,7 +327,7 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                                 MotionTextButton(onClick={onEdit(recent.text)},modifier=Modifier.padding(horizontal=8.dp)){Text("Restore message")}
                         }
                     }
-                    if(state.receiptCheck!=HermesReceiptCheck.IDLE)Text(state.receiptCheck.message,Modifier.fillMaxWidth().padding(horizontal=8.dp).testTag("hermes-receipt-feedback"),style=MaterialTheme.typography.bodySmall,maxLines=if(shortViewport)1 else 2,overflow=TextOverflow.Ellipsis)
+                    if(state.receiptCheck!=HermesReceiptCheck.IDLE)Text(chatCheckMessage(state.receiptCheck,recentReceipt),Modifier.fillMaxWidth().padding(horizontal=8.dp).testTag("hermes-receipt-feedback"),style=MaterialTheme.typography.bodySmall,maxLines=if(shortViewport)1 else 2,overflow=TextOverflow.Ellipsis)
                     Row(Modifier.fillMaxWidth().padding(horizontal=if(shortViewport)4.dp else 8.dp,vertical=if(shortViewport)0.dp else 8.dp).testTag("hermes-chat-composer"),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         val editorModifier=Modifier.weight(1f).heightIn(min=48.dp).focusRequester(focus).onGloballyPositioned{
                             editorLayoutIme=imeInsets.getBottom(density)
@@ -457,7 +457,7 @@ internal fun formatHermesReply(text: String): AnnotatedString = buildAnnotatedSt
                 if(entry.id.startsWith("reply:") && receipt!=null){
                     val targets=receipt.getJSONArray("targets").objects()
                     if(state.conversationFirst)targets.forEach{ChatTarget(it)}
-                    if(targets.any{it.optString("verification")=="unavailable"||it.optString("state")=="uncertain"}){
+                    if(targets.any{it.chatTargetStatus()=="Not confirmed"}){
                         Text("I couldn’t verify every change. Check DCC before trying again.",style=MaterialTheme.typography.bodySmall)
                     }
                 }
