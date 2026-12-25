@@ -40,22 +40,22 @@ class MailSettingsTest {
             if(body!=null&&allowSave)server=body.getString("rules")
             JSONObject().put("rules",server)
         }}
-        compose.onNodeWithText("Mail settings").performClick()
-        compose.onNodeWithText("Importance rules").assertTextContains(server)
-        compose.onNodeWithText("Importance rules").performTextReplacement("Unsaved synthetic draft")
-        compose.onNodeWithText("Close",useUnmergedTree=true).performClick()
+        compose.onNodeWithText("Mail rules").performClick()
+        compose.onNodeWithContentDescription("Your rules, in plain words").assertTextContains(server)
+        compose.onNodeWithContentDescription("Your rules, in plain words").performTextReplacement("Unsaved synthetic draft")
+        compose.onNodeWithContentDescription("Close").performClick()
         compose.onNodeWithTag("mail-settings-list").performScrollToIndex(30)
-        compose.onNodeWithText("Mail settings").assertDoesNotExist()
+        compose.onNodeWithText("Mail rules").assertDoesNotExist()
         compose.onNodeWithTag("mail-settings-list").performScrollToIndex(0)
-        compose.onNodeWithText("Mail settings").performClick()
-        compose.onNodeWithText("Importance rules").assertTextContains("Unsaved synthetic draft")
+        compose.onNodeWithText("Mail rules").performClick()
+        compose.onNodeWithContentDescription("Your rules, in plain words").assertTextContains("Unsaved synthetic draft")
         compose.runOnIdle{assertEquals(listOf(Pair("GET",null)),requests)}
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("Importance rules").assertTextContains("Unsaved synthetic draft")
+        compose.onNodeWithContentDescription("Your rules, in plain words").assertTextContains("Unsaved synthetic draft")
         compose.onNodeWithText("Save rules").performClick()
         compose.onNodeWithText("Could not confirm rules").assertIsDisplayed()
         compose.onNodeWithText("Rules saved.").assertDoesNotExist()
-        compose.onNodeWithText("Importance rules").assertTextContains("Unsaved synthetic draft")
+        compose.onNodeWithContentDescription("Your rules, in plain words").assertTextContains("Unsaved synthetic draft")
         compose.runOnIdle{allowSave=true}
         compose.onNodeWithText("Save rules").performClick()
         compose.onNodeWithText("Rules saved.").assertIsDisplayed()
@@ -76,12 +76,12 @@ class MailSettingsTest {
                 else JSONObject().put("rules","Owner B rules")
             }
         }
-        compose.onNodeWithText("Mail settings").performClick()
+        compose.onNodeWithText("Mail rules").performClick()
         compose.runOnIdle{owner="owner-b"}
-        compose.onNodeWithText("Mail settings").performClick()
-        compose.onNodeWithText("Importance rules").assertTextContains("Owner B rules")
+        compose.onNodeWithText("Mail rules").performClick()
+        compose.onNodeWithContentDescription("Your rules, in plain words").assertTextContains("Owner B rules")
         compose.runOnIdle{oldRead.complete(JSONObject().put("rules","Late owner A rules"))}
-        compose.onNodeWithText("Importance rules").assertTextContains("Owner B rules")
+        compose.onNodeWithContentDescription("Your rules, in plain words").assertTextContains("Owner B rules")
         compose.onNodeWithText("Late owner A rules").assertDoesNotExist()
         compose.runOnIdle{assertEquals(listOf("owner-a","owner-b"),requests)}
     }
@@ -96,13 +96,13 @@ class MailSettingsTest {
                 else JSONObject().put("rules","Current session rules")
             }
         }
-        compose.onNodeWithText("Mail settings").performClick()
+        compose.onNodeWithText("Mail rules").performClick()
         compose.runOnIdle{session=2;oldRead.complete(JSONObject().put("rules","Stale session rules"))}
-        assertEquals("",compose.onNodeWithText("Importance rules").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        assertEquals("",compose.onNodeWithContentDescription("Your rules, in plain words").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         compose.onNodeWithText("Stale session rules").assertDoesNotExist()
-        compose.onNodeWithText("Close",useUnmergedTree=true).performClick()
-        compose.onNodeWithText("Mail settings").performClick()
-        compose.onNodeWithText("Importance rules").assertTextContains("Current session rules")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("Mail rules").performClick()
+        compose.onNodeWithContentDescription("Your rules, in plain words").assertTextContains("Current session rules")
         compose.runOnIdle{assertEquals(2,reads)}
     }
 }

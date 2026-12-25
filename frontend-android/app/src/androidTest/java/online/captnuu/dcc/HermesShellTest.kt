@@ -798,10 +798,10 @@ class HermesShellTest {
     @Test fun lowerDockSurvivesNavigationWithoutLosingDraftOrInboxQuery(){
         var hermes by mutableStateOf(HermesState(available=true))
         compose.setContent{Shell(hermes,{hermes=hermes.copy(draft=it)})}
-        assertReservedGeometry();compose.onNodeWithText("Search email").performScrollTo().performTextInput("Synthetic")
+        assertReservedGeometry();compose.onNodeWithTag("mail-search").performScrollTo().performTextInput("Synthetic")
         dismissKeyboard()
-        compose.onNodeWithText("Filters").performScrollTo().performClick()
-        compose.onNodeWithText("personal").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Filters").performScrollTo().performClick();compose.onNodeWithContentDescription("Filters").performClick()
+        compose.onNodeWithTag("mail-account-personal").performScrollTo().performClick()
         compose.onNodeWithText("Important only").performScrollTo().performClick()
         compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Synthetic message 29"))
         openChat();compose.onNodeWithTag("hermes-chat-editor").performTextInput("Draft stays in the thumb band")
@@ -811,10 +811,10 @@ class HermesShellTest {
             compose.onNodeWithText("Draft stays in the thumb band").assertExists();assertReservedGeometry()
         }
         compose.onNodeWithText("Synthetic message 29").assertIsDisplayed()
-        compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Search email"))
-        compose.onNodeWithText("Search email").assertTextContains("Synthetic")
-        compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("personal"))
-        compose.onNodeWithText("personal").assertIsSelected()
+        compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("mail-search"))
+        compose.onNodeWithTag("mail-search").assertTextContains("Synthetic")
+        compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("mail-account-personal"))
+        compose.onNodeWithTag("mail-account-personal").assertIsSelected()
         compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Important only"))
         compose.onNodeWithText("Important only").assertIsOn()
         compose.onNodeWithText("Prices",useUnmergedTree=true).assertDoesNotExist();compose.onNodeWithText("Archived item must not render").assertDoesNotExist()
@@ -822,11 +822,12 @@ class HermesShellTest {
     @Test fun allInboxControlsScrollAwayWhileMessagesAndDockRemainReachable(){
         var hermes by mutableStateOf(HermesState(available=true))
         compose.setContent{Shell(hermes)}
-        compose.onNodeWithText("Filters").performScrollTo().performClick()
-        compose.onNodeWithText("Mail settings").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Filters").performScrollTo().performClick();compose.onNodeWithContentDescription("Filters").performClick()
+        compose.onNodeWithText("Mail rules").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Synthetic message 29"))
         compose.onNodeWithText("Synthetic message 29").assertIsDisplayed()
-        for(label in listOf("Search email","personal","Important only","Search all mail","Mail settings","Daily brief",))compose.onNodeWithText(label,substring=label=="Daily brief").assertDoesNotExist()
+        for(label in listOf("Search email","Important only","Search all mail","Mail rules","Today’s brief",))compose.onNodeWithText(label,substring=label=="Today’s brief").assertDoesNotExist()
+        compose.onNodeWithTag("mail-account-personal").assertDoesNotExist()
         compose.onNodeWithText("Ask Hermes to plan, move or add…").assertIsDisplayed();assertReservedGeometry()
         val scrollBefore=compose.onNodeWithTag("inbox-list").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         val q=fixtures().getJSONObject("question")
@@ -864,7 +865,7 @@ class HermesShellTest {
         assertEquals("Closing chat restores the same Inbox scroll",scrollBeforeOpen,afterClose.scroll,0f)
         compose.runOnIdle{hermes=HermesState(available=true)}
         compose.onNodeWithTag("inbox-list").performScrollToIndex(0)
-        compose.onNodeWithText("Search email").assertIsDisplayed()
+        compose.onNodeWithTag("mail-search").assertIsDisplayed()
     }
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test @SdkSuppress(minSdkVersion=30)

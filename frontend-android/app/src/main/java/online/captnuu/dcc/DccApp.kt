@@ -146,64 +146,6 @@ private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,n
 @Composable private fun InfoCard(title:String,body:String,extra:@Composable ColumnScope.()->Unit={}) {
  OutlinedCard(Modifier.fillMaxWidth().padding(vertical=6.dp)) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { Text(title,style=MaterialTheme.typography.titleMedium);if(body.isNotBlank())Text(body);extra() } }
 }
-@Composable private fun InboxScreen(state:WorkspaceState,onFeedback:(String,Boolean)->Unit,model:WorkspaceModel?,onRefresh:()->Unit={},onSettings:()->Unit={},onMailModal:(Boolean)->Unit={}) {
- var search by rememberSaveable { mutableStateOf("") };var account by rememberSaveable { mutableStateOf("all") };var important by rememberSaveable { mutableStateOf(false) }
- var filtersOpen by rememberSaveable { mutableStateOf(false) };var briefOpen by rememberSaveable { mutableStateOf(false) }
- var reading by rememberSaveable { mutableStateOf<String?>(null) }
- val listState=androidx.compose.foundation.lazy.rememberLazyListState()
- val messages=snapshot(state,"mail").optJSONArray("messages").objects().filter { m -> val d=m.getJSONObject("data");(account=="all"||d.optString("account")==account)&&(d.optString("subject")+d.optString("sender")).contains(search,true)&&(!important||if(!m.isNull("override"))m.optBoolean("override") else m.optJSONObject("analysis")?.optBoolean("important")==true) }
- val activeFilters=account!="all"||important
- reading?.let{id-> val entry=snapshot(state,"mail").optJSONArray("messages").objects().firstOrNull{it.getJSONObject("data").optString("id")==id} ?: snapshot(state,"mail").optJSONArray("briefing").objects().firstOrNull{it.getJSONObject("data").optString("id")==id}; if(entry!=null) MailReader(mailMessage(entry),model,busy=state.busy,onFeedback=onFeedback){reading=null; onMailModal(false)} else {reading=null; onMailModal(false)} }
- LazyColumn(Modifier.fillMaxSize().testTag("inbox-list"),state=listState) {
-  item(key="inbox-header") {
-   val mail=snapshot(state,"mail")
-   val count=mail.optJSONArray("messages")?.length()?:0
-   TabHeader("Inbox",if(mail.has("total"))"$count of ${mail.optInt("total")} messages on this phone" else "$count messages on this phone",onSettings)
-  }
-  item(key="mail-search") {
-   OutlinedTextField(search,{search=it},label={Text("Search email")},modifier=Modifier.fillMaxWidth().testTag("mail-search"),singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={model?.loadMoreMail(search,account,important)}),trailingIcon={if(search.isNotBlank()||activeFilters)TextButton(onClick={model?.loadMoreMail(search,account,important)},enabled=state.signedIn&&!state.busy){Text("Search all")}else null})
-  }
-  item(key="mail-filter-toggle") {
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-    FilterChip(selected=filtersOpen||activeFilters,onClick={filtersOpen=!filtersOpen},label={Text(if(activeFilters)"Filters · active" else "Filters")})
-    if(activeFilters||search.isNotBlank())TextButton(onClick={search="";account="all";important=false;filtersOpen=false;model?.loadMoreMail("","all",false)}){Text("Reset")}
-    Spacer(Modifier.weight(1f))
-
-   }
-  }
-  if(filtersOpen) item(key="mail-filters") {
-   Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-     listOf("all","personal","school","work").forEach { a ->
-      TextButton(onClick={account=a},modifier=Modifier.weight(1f).semantics { selected = a==account },shape=androidx.compose.foundation.shape.CircleShape,contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp),colors=ButtonDefaults.textButtonColors(containerColor=if(a==account)MaterialTheme.colorScheme.primary else Color.Transparent,contentColor=if(a==account)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)){Text(a)}
-     }
-    }
-    Row(modifier=Modifier.fillMaxWidth().toggleable(value=important,onValueChange={important=it},role=androidx.compose.ui.semantics.Role.Checkbox).padding(vertical=2.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-     Checkbox(checked=important,onCheckedChange=null,modifier=Modifier.size(48.dp))
-     Text("Important only",modifier=Modifier.weight(1f))
-    }
-    MailControls(state,model)
-   }
-  }
-  item(key="mail-brief-header") { TextButton(onClick={briefOpen=!briefOpen},contentPadding=PaddingValues(0.dp)){Text(if(briefOpen)"Daily brief · hide" else "Daily brief · today",style=MaterialTheme.typography.titleMedium)} }
-  if(briefOpen) {
-   val brief=(snapshot(state,"mail").optJSONArray("briefing")?:snapshot(state,"mail").optJSONArray("messages")).objects().filter { m -> receivedEasternToday(m.getJSONObject("data").optString("receivedAt")) && (if(!m.isNull("override"))m.optBoolean("override") else m.optJSONObject("analysis")?.optBoolean("important")==true) }
-   if(brief.isEmpty()) item(key="mail-brief-empty") { Text("No important email loaded for today.",style=MaterialTheme.typography.bodySmall) }
-   items(brief,key={"brief-"+it.getJSONObject("data").getString("id")}) { m -> val msg=mailMessage(m)
-    OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp).clickable{onMailModal(true);reading=msg.id}) { Column(Modifier.padding(12.dp)) { Text(msg.subject,style=MaterialTheme.typography.titleSmall);Text(msg.account,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(m.optJSONObject("analysis")?.optString("summary")?.takeIf{it.isNotBlank()}?:"Marked important.",style=MaterialTheme.typography.bodySmall,maxLines=2) } }
-   }
-  }
-   item { Text("Messages",style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(top=8.dp)) }
-   item{Text("${snapshot(state,"mail").optJSONArray("messages")?.length()?:0} cached of ${snapshot(state,"mail").optInt("total")}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-   if(messages.isEmpty())item { Text("No matching cached messages. Use Search all mail when online.",style=MaterialTheme.typography.bodySmall) }
-   if(!snapshot(state,"mail").isNull("nextCursor"))item{TextButton(onClick={model?.loadMoreMail()},enabled=state.signedIn&&!state.busy){Text("Load older messages")}}
-   items(messages,key={it.getJSONObject("data").getString("id")}) { m -> val msg=mailMessage(m)
-    OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp).clickable{onMailModal(true);reading=msg.id}.testTag("mail-row-${msg.id}")) {
-     Column(Modifier.padding(12.dp)) { Text(msg.subject,style=MaterialTheme.typography.titleMedium);Text(listOf(msg.account,msg.sender).filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-   }
-  }
-}
 @Composable private fun FocusScreen(model:TimerModel?=if(androidx.compose.ui.platform.LocalInspectionMode.current)null else viewModel(),onRefresh:()->Unit={},onSettings:()->Unit={}) {
  val timer = model?.state?.collectAsStateWithLifecycle()?.value ?: TimerState()
  val timerLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle

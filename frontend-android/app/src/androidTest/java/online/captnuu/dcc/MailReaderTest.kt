@@ -144,9 +144,9 @@ class MailReaderTest {
    compose.waitUntil(5000){model.hermes.ownerFence()!=null}
    compose.setContent{val state by model.state.collectAsStateWithLifecycle(); CompositionLocalProvider(LocalInspectionMode provides true,LocalContext provides uiContext){DccTheme{Workspace(state,model::signIn,model::refresh,model::signOut,model::complete,model::feedback,initialDestination=Destination.Inbox,projectModel=model)}}}
    // Open filters, select account, collapse filters before scrolling/anchor capture.
-   compose.onNodeWithText("Filters").performScrollTo().performClick()
-   compose.onNodeWithText("personal").performScrollTo().performClick()
-   compose.onNodeWithText("Filters · active").performScrollTo().performClick() // collapse
+   compose.onNodeWithContentDescription("Filters").performScrollTo().performClick();compose.onNodeWithContentDescription("Filters").performClick()
+   compose.onNodeWithTag("mail-account-personal").performScrollTo().performClick()
+   compose.onNodeWithContentDescription("Filters · active").performScrollTo().performClick() // collapse
    // Materialize lazy children, enter shared query matching all messages.
    compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("mail-search"))
    compose.onNodeWithTag("mail-search").performScrollTo().performTextInput("Synthetic")
@@ -190,10 +190,10 @@ class MailReaderTest {
    // Verify retained query/filter by scrolling to controls (may change anchor; acceptable after anchor assertion).
    compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("mail-search"))
    compose.onNodeWithTag("mail-search").assertTextContains("Synthetic")
-   compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Filters · active"))
-   compose.onNodeWithText("Filters · active").performClick()
-   compose.onNodeWithText("personal").assertIsSelected()
-   compose.onNodeWithText("Filters · active").performClick() // collapse
+   compose.onNodeWithTag("inbox-list").performScrollToNode(hasContentDescription("Filters · active"))
+   compose.onNodeWithContentDescription("Filters · active").performClick()
+   compose.onNodeWithTag("mail-account-personal").assertIsSelected()
+   compose.onNodeWithContentDescription("Filters · active").performClick() // collapse
    assertEquals("Close must not resend formatted HTML",htmlGetsBefore+1,requests.count{it=="GET /api/v1/mail/html/$targetId"})
    assertEquals("Unexpected requests: $requests",0,unexpectedRequests.get())
    // Reopen and close via Android Back, preserving state.

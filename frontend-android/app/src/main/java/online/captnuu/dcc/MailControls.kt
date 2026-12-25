@@ -3,6 +3,9 @@ package online.captnuu.dcc
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,12 +47,11 @@ import org.json.JSONObject
     }catch(e:CancellationException){throw e}
     catch(e:Exception){if(current())message=e.message.orEmpty()}
     finally{if(attached[0]&&draftOwner==owner)busy=false}}
-  }}){Text("Mail settings")}
- if(open)AlertDialog(onDismissRequest={if(!busy)open=false},title={Text("Mail settings")},text={Column {
-  state.snapshots["mail"]?.let{JSONObject(it).optJSONArray("accounts").objects().forEach{a->Text("${a.optString("account")} · ${if(!a.isNull("error"))a.optString("error") else a.optString("last_success","Not synced")}",style=MaterialTheme.typography.bodySmall)}}
-   OutlinedTextField(rules,{rules=it.take(4000);dirty=true;revision++},label={Text("Importance rules")},enabled=loaded&&!busy,minLines=3,maxLines=7)
-  if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
-  }},confirmButton={TextButton(onClick={if(api!=null&&current()){
+  }}){Text("Mail rules",style=fig(14,600),color=LocalDccColors.current.ac)}
+ if(open)EditorOverlay(true,false,{open=false},busy){close->
+  MailRules(state,rules,loaded&&!busy,message,loaded&&!busy&&state.signedIn&&api!=null,close,
+   {rules=it.take(4000);dirty=true;revision++}){
+   if(api!=null&&current()){
     val submitted=rules;val started=revision;busy=true
     scope.launch{try{
       api("/api/v1/mail/preferences",JSONObject().put("rules",submitted))
@@ -59,12 +61,50 @@ import org.json.JSONObject
     }catch(e:CancellationException){throw e}
     catch(e:Exception){if(current())message=e.message.orEmpty()}
     finally{if(attached[0]&&draftOwner==owner)busy=false}}
-  }},enabled=loaded&&!busy&&state.signedIn&&api!=null){Text("Save rules")}},dismissButton={TextButton(onClick={open=false},enabled=!busy){Text("Close")}})
+   }
+   }
   }
+ }
+}
+
+@Composable internal fun MailRules(state:WorkspaceState,rules:String,enabled:Boolean,message:String,canSave:Boolean,
+ close:()->Unit,edit:(String)->Unit,save:()->Unit){
+ val c=LocalDccColors.current
+ SheetBody("What counts as important?",close,"Used for the brief and the star"){
+  DccField("Your rules, in plain words",rules,lines=4,enabled=enabled,change=edit)
+  val accounts=remember(state.snapshots["mail"]){workspaceSnapshot(state,"mail").optJSONArray("accounts").objects()}
+  if(accounts.isNotEmpty())Column(verticalArrangement=Arrangement.spacedBy(18.dp)){
+   Text("Accounts",color=c.ink,style=fig(17,700))
+   accounts.forEach{a->
+    val name=a.optString("account")
+    val last=a.optString("last_success","Not synced")
+    val detail=if(!a.isNull("error"))a.optString("error") else mailTime(last)?.format(java.time.format.DateTimeFormatter.ofPattern("'Synced' h:mm a"))?:last
+    Row(Modifier.fillMaxWidth().heightIn(min=28.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+     Text(name.replaceFirstChar{it.uppercase()},Modifier.weight(1f),color=c.area(name),style=fig(15,600))
+     Text(detail,Modifier.weight(2f),color=if(a.isNull("error"))c.mu else c.bad,style=fig(13))
+    }
+   }
+  }
+  if(message.isNotBlank())Text(message,color=c.mu,style=fig(13))
+  ActionButton("Save rules",Modifier.fillMaxWidth(),enabled=canSave,click=save)
+ }
 }
 @Composable fun MailAttachments(message:JSONObject,model:WorkspaceModel?) {
  val context=LocalContext.current;val scope=rememberCoroutineScope();var part by rememberSaveable{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var notice by remember{mutableStateOf("")}
  val picker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->if(uri!=null&&model!=null){busy=true;scope.launch{try{val bytes=model.attachment(message.getString("id"),part);withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri)?.use{it.write(bytes)}?:error("Cannot write selected file")};notice="Attachment saved."}catch(e:Exception){notice=e.message?:"Download failed"}finally{busy=false}}}}
- message.optJSONArray("attachments").objects().forEach{a->TextButton(onClick={part=a.getString("part");picker.launch(a.optString("name","attachment").substringAfterLast('/').substringAfterLast('\\'))},enabled=model!=null&&!busy){Text(a.optString("name","Download attachment"))}}
+ val c=LocalDccColors.current
+ message.optJSONArray("attachments").objects().forEach{a->
+  val shape=RoundedCornerShape(18.dp)
+  Row(Modifier.fillMaxWidth().dccPress(shape,model!=null&&!busy){
+   part=a.getString("part")
+   picker.launch(a.optString("name","attachment").substringAfterLast('/').substringAfterLast('\\'))
+  }.background(c.sf).padding(14.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
+   Glyph(R.drawable.dcc_clip,22,c.ac)
+   Column{
+    Text(a.optString("name","Download attachment"),style=fig(15,600),color=c.ink)
+    Text("Save to phone",style=fig(13),color=c.mu)
+   }
+  }
+ }
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth().padding(4.dp));if(notice.isNotBlank())Text(notice,style=MaterialTheme.typography.bodySmall)
 }

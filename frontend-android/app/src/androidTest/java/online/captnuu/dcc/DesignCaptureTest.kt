@@ -21,6 +21,58 @@ import org.junit.Rule
 import org.junit.Test
 
 class DesignCaptureTest {
+    @Test fun inbox(){
+        val frames=mapOf("Inbox" to 1206,"InboxSearch" to 844,"Message" to 844,"MailSettings" to 844)
+        var frame by mutableStateOf("Inbox")
+        var dark by mutableStateOf(true)
+        val day=java.time.LocalDate.now(mailZone)
+        val entries=org.json.JSONArray()
+        val accounts=listOf("school","work","personal")
+        val senders=listOf("Prof. Adeyemi","Priya, Platform team","City Library","Registrar’s Office","Climbing gym","Build bot")
+        val subjects=listOf("Final exam room change","Agenda for today’s sync","Your hold is ready","Transcript request needs a signature","December opening hours","Nightly build passed")
+        val summaries=listOf("The final moves to the main hall. Start time is still 9:00.","Bring one risk and one question on the scheduler rollout.")
+        senders.forEachIndexed{i,sender->
+            val time=day.minusDays(if(i<3)0L else 1L).atTime(java.time.LocalTime.parse(listOf("09:12","08:47","08:05")[i%3])).atZone(mailZone).toInstant()
+            val data=org.json.JSONObject().put("id","$i").put("sender",sender).put("subject",subjects[i]).put("receivedAt",time.toString())
+                .put("account",accounts[listOf(0,1,2,0,2,1)[i]]).put("hasHtml",false)
+            if(i==1)data.put("body","Hi all,\n\nWe have thirty minutes at one. Please come with:\n\n• one risk you see in the scheduler rollout\n• one question for the group\n\nThe draft plan is attached. Comments are open until noon.\n\nPriya").put("attachments",org.json.JSONArray().put(org.json.JSONObject().put("name","rollout-plan.pdf").put("part","1")))
+            entries.put(org.json.JSONObject().put("data",data).put("analysis",org.json.JSONObject().put("important",i<2).put("summary",summaries.getOrNull(i).orEmpty())))
+        }
+        val page=org.json.JSONObject().put("messages",entries).put("total",214).put("accounts",org.json.JSONArray(accounts.map{
+            org.json.JSONObject().put("account",it).put("last_success","Synced 9:20 AM").apply{if(it=="personal")put("error","Couldn’t sync. Check sign-in.")}
+        }))
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3f,1f)){
+                DccTheme(dark){key(frame,dark){
+                    val c=LocalDccColors.current
+                    val state=WorkspaceState(signedIn=true,snapshots=mapOf("mail" to page.put("nextCursor",if(frame=="InboxSearch")org.json.JSONObject.NULL else "older").toString()))
+                    Box(Modifier.requiredSize(390.dp,frames.getValue(frame).dp).background(c.bg).testTag("capture"),contentAlignment=androidx.compose.ui.Alignment.BottomCenter){
+                        if(frame=="Message")MailReader(mailMessage(entries.getJSONObject(1)),null,onFeedback={_,_->},inlinePage=true){}
+                        else Column{
+                            Box(Modifier.weight(1f).padding(horizontal=20.dp)){
+                                InboxScreen(state,{_,_->},null,initialSearch=if(frame=="InboxSearch")"exam" else "",top=0.dp)
+                            }
+                            TabBar(Destination.Inbox,{},inset=0.dp){
+                                Box(Modifier.padding(start=14.dp,end=14.dp,top=12.dp,bottom=6.dp)){
+                                    HermesPill(androidx.compose.ui.text.input.TextFieldValue(),{},{},{},Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                        if(frame=="MailSettings"){
+                            Box(Modifier.fillMaxSize().background(c.scrim))
+                            MailRules(state,"Anything from my professors, the registrar or Priya. Deadlines and room changes. Never newsletters.",true,"",true,{},{},{})
+                        }
+                    }
+                }}
+            }
+        }
+        for(name in frames.keys)for(night in listOf(true,false)){
+            compose.runOnIdle{frame=name;dark=night}
+            compose.waitForIdle()
+            capture(name+if(night)"" else "Light")
+        }
+    }
     @Test fun studyChangesDuringTransition(){
         val data=org.json.JSONObject().put("title","Exam").put("topics",org.json.JSONArray()).put("startDate","2026-12-03")
         compose.setContent {

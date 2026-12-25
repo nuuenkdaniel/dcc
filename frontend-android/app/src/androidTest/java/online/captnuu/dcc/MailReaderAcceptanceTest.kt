@@ -209,9 +209,9 @@ class MailReaderAcceptanceTest {
    compose.onNodeWithTag("mail-search").performTextInput("Msg")
    compose.waitForIdle()
    compose.waitUntil(10000){ isImeVisible() } // actual IME visibility required
-   compose.onNodeWithText("Filters").performScrollTo().performClick(); compose.waitForIdle()
-   compose.onNodeWithText("personal").performScrollTo().performClick(); compose.waitForIdle()
-   compose.onNodeWithText("Filters · active").performScrollTo().performClick(); compose.waitForIdle()
+   compose.onNodeWithContentDescription("Filters").performScrollTo().performClick();compose.onNodeWithContentDescription("Filters").performClick(); compose.waitForIdle()
+   compose.onNodeWithTag("mail-account-personal").performScrollTo().performClick(); compose.waitForIdle()
+   compose.onNodeWithContentDescription("Filters · active").performScrollTo().performClick(); compose.waitForIdle()
    // Scroll to target while IME remains; record bounds before tap.
    compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("mail-row-$targetId"))
    assertTrue("IME must be visible before tap", isImeVisible())
@@ -233,12 +233,12 @@ class MailReaderAcceptanceTest {
    // Query and selected personal filter checked afterward (open filter and assert personal selected).
    compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("mail-search"))
    compose.onNodeWithTag("mail-search").assertTextContains("Msg")
-   compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Filters · active", substring=true))
-   compose.onNodeWithText("Filters · active", substring=true, useUnmergedTree=true).performScrollTo().performClick(); compose.waitForIdle()
-   compose.onNodeWithText("personal").assertIsSelected()
+   compose.onNodeWithTag("inbox-list").performScrollToNode(hasContentDescription("Filters · active", substring=true))
+   compose.onNodeWithContentDescription("Filters · active", substring=true, useUnmergedTree=true).performScrollTo().performClick(); compose.waitForIdle()
+   compose.onNodeWithTag("mail-account-personal").assertIsSelected()
    // Collapse filter panel so Back path starts from known collapsed state (applied account/query preserved).
-   compose.onNodeWithText("Filters · active", substring=true, useUnmergedTree=true).performScrollTo().performClick(); compose.waitForIdle()
-   compose.onNodeWithText("personal").assertDoesNotExist()
+   compose.onNodeWithContentDescription("Filters · active", substring=true, useUnmergedTree=true).performScrollTo().performClick(); compose.waitForIdle()
+   compose.onNodeWithTag("mail-account-personal").assertDoesNotExist()
    // Back path
    compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("mail-row-$targetId"))
    compose.onNodeWithTag("mail-row-$targetId").performClick(); compose.onNodeWithTag("mail-reader").assertIsDisplayed()
@@ -251,9 +251,9 @@ class MailReaderAcceptanceTest {
    capture("mail-reader-keyboard-after-back-anchor")
    compose.onNodeWithTag("inbox-list").performScrollToNode(hasTestTag("mail-search"))
    compose.onNodeWithTag("mail-search").assertTextContains("Msg")
-   compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Filters · active", substring=true))
-   compose.onNodeWithText("Filters · active", substring=true, useUnmergedTree=true).performScrollTo().performClick(); compose.waitForIdle()
-   compose.onNodeWithText("personal").assertIsSelected()
+   compose.onNodeWithTag("inbox-list").performScrollToNode(hasContentDescription("Filters · active", substring=true))
+   compose.onNodeWithContentDescription("Filters · active", substring=true, useUnmergedTree=true).performScrollTo().performClick(); compose.waitForIdle()
+   compose.onNodeWithTag("mail-account-personal").assertIsSelected()
   } finally { compose.activityRule.scenario.onActivity{f.store.clear()}; f.client.dispatcher.executorService.shutdownNow(); f.client.connectionPool.evictAll() }
  }
 

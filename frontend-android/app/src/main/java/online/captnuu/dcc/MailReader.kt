@@ -2,7 +2,9 @@ package online.captnuu.dcc
 
 import android.net.Uri
 import android.webkit.*
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,12 +24,12 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
-internal data class MailMessage(val id:String,val account:String,val sender:String,val subject:String,val hasHtml:Boolean,val data:JSONObject)
+internal data class MailMessage(val id:String,val account:String,val sender:String,val subject:String,val hasHtml:Boolean,val data:JSONObject,val marked:Boolean=false,val summary:String="")
 
 internal fun mailMessage(entry:JSONObject):MailMessage {
  val d=entry.optJSONObject("data")?:entry
  val hasHtml=if(!d.has("hasHtml")||d.isNull("hasHtml")) true else d.optBoolean("hasHtml",true)
- return MailMessage(d.optString("id"),d.optString("account"),d.optString("sender"),d.optString("subject"),hasHtml,d)
+ return MailMessage(d.optString("id"),d.optString("account"),d.optString("sender"),d.optString("subject"),hasHtml,d,entry.starred(),entry.optJSONObject("analysis")?.optString("summary").orEmpty())
 }
 
 internal fun mailDocumentUrl(id:String):String = "https://mail.invalid/?id="+java.net.URLEncoder.encode(id,Charsets.UTF_8.name())
@@ -114,7 +116,7 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
  return resourceOwner?.fetchImageResult(target)?.let{toWebResource(it)} ?: mailBlockedResponse()
 }
 
-@Composable internal fun MailReader(message:MailMessage,model:WorkspaceModel?,busy:Boolean=false,onFeedback:((String,Boolean)->Unit)?=null,resourceTerminalInterceptor:((okhttp3.Request)->okhttp3.Response?)?=null,externalLinkLauncher:MailExternalLinkLauncher?=null,diagnostics:MailDocumentDiagnostics?=null,onClose:()->Unit) {
+@Composable internal fun MailReader(message:MailMessage,model:WorkspaceModel?,busy:Boolean=false,onFeedback:((String,Boolean)->Unit)?=null,resourceTerminalInterceptor:((okhttp3.Request)->okhttp3.Response?)?=null,externalLinkLauncher:MailExternalLinkLauncher?=null,diagnostics:MailDocumentDiagnostics?=null,inlinePage:Boolean=false,onClose:()->Unit) {
  val context=androidx.compose.ui.platform.LocalContext.current
  fun currentFence()=model?.hermes?.ownerFence()
  fun fenceCurrent(f:HermesOwnerFence?=currentFence())=f!=null && model?.hermes?.isCurrent(f)==true
@@ -162,26 +164,17 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
  LaunchedEffect(message.id,showPlain,html,plain,fenceKey){
   if(showPlain || (html==null && !loadingHtml)) loadPlain(capturedFence=currentFence())
  }
- BackHandler(onBack=onClose)
- Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnBackPress=true,dismissOnClickOutside=false)) {
-  Surface(Modifier.fillMaxSize().testTag("mail-reader")) {
+ @Composable fun ReaderPage(close:()->Unit){
+  Surface(Modifier.fillMaxSize().testTag("mail-reader"),color=LocalDccColors.current.bg) {
    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-    Surface(tonalElevation=2.dp) {
-     Row(Modifier.fillMaxWidth().padding(start=8.dp,end=4.dp,top=4.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically){
-      Column(Modifier.weight(1f).padding(start=8.dp)){
-       Text(message.subject.ifBlank{"Message"},style=MaterialTheme.typography.titleMedium,maxLines=2)
-       Text(listOf(message.account,message.sender).filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,maxLines=1,color=MaterialTheme.colorScheme.onSurfaceVariant)
-      }
-      IconButton(onClick=onClose,modifier=Modifier.testTag("mail-reader-close")){Icon(Icons.Default.Close,"Close message")}
-     }
-    }
+    MessageHeading(message,close,busy,onFeedback)
     if(status.isNotBlank())Text(status,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
     if(resourceStatus.isNotBlank())Text(resourceStatus,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(horizontal=16.dp,vertical=2.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(loadingHtml || loadingPlain)LinearProgressIndicator(Modifier.fillMaxWidth())
     val canShowHtml=html!=null && !showPlain
     val documentHtml=html
     if(documentHtml!=null){
-     Row(Modifier.padding(horizontal=8.dp)){TextButton(onClick={showPlain=!showPlain},modifier=Modifier.testTag("mail-reader-toggle")){Text(if(showPlain)"Formatted" else "Text")}}
+     Box(Modifier.padding(horizontal=20.dp).testTag("mail-reader-toggle")){Segment(listOf("Formatted","Text"),if(showPlain)1 else 0){showPlain=it==1}}
     }
     if(message.hasHtml && model!=null && !loadingHtml && html==null && (plain!=null || formatUnavailable)){
      Row(Modifier.padding(horizontal=8.dp)){TextButton(onClick={showPlain=false; formatUnavailable=false; retry++},modifier=Modifier.testTag("mail-reader-retry-formatted")){Text("Retry formatted")}}
@@ -208,7 +201,7 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
         override fun onReceivedError(view:WebView?,request:WebResourceRequest?,error:WebResourceError?){if(request?.isForMainFrame==true){diagnostics?.pageErrors?.incrementAndGet(); diagnostics?.lastError=error?.description?.toString()?.take(120)}}
        }
       }
-      AndroidView(modifier=Modifier.fillMaxWidth().weight(1f).testTag("mail-reader-html"),factory={ctx->
+      AndroidView(modifier=Modifier.fillMaxWidth().weight(1f).padding(20.dp,12.dp).clip(RoundedCornerShape(20.dp)).testTag("mail-reader-html"),factory={ctx->
        WebView(ctx).apply{
         settings.javaScriptEnabled=false
         settings.allowFileAccess=false
@@ -242,7 +235,7 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
      }
      plain!=null -> {
       Row(Modifier.padding(horizontal=8.dp)){TextButton(onClick={original=!original}){Text(if(original)"Readable spacing" else "Original text")}}
-      Text(if(original)plain!! else readableMail(plain!!),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp).testTag("mail-reader-text"))
+      Text(if(original)plain!! else readableMail(plain!!),style=fig(15),color=LocalDccColors.current.ink,modifier=Modifier.fillMaxWidth().weight(1f,fill=false).padding(horizontal=20.dp).background(LocalDccColors.current.sf,RoundedCornerShape(20.dp)).verticalScroll(rememberScrollState()).padding(16.dp).testTag("mail-reader-text"))
      }
      !loadingHtml && !loadingPlain -> Column(Modifier.weight(1f).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
       Text(status.ifBlank{"Message unavailable."},style=MaterialTheme.typography.bodyMedium)
@@ -250,15 +243,13 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
      }
      else -> Spacer(Modifier.weight(1f))
     }
-    if(!loadingHtml && !loadingPlain && (onFeedback!=null||(message.data.optJSONArray("attachments")?.length()?:0)>0)){
-     Surface(tonalElevation=1.dp){
-      Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp)){
-       if(onFeedback!=null)Row{TextButton(onClick={onFeedback(message.id,true)},enabled=!busy){Text("Important")};TextButton(onClick={onFeedback(message.id,false)},enabled=!busy){Text("Not important")}}
-       if((message.data.optJSONArray("attachments")?.length()?:0)>0)MailAttachments(message.data,model)
-      }
+    if(!loadingHtml && !loadingPlain && (message.data.optJSONArray("attachments")?.length()?:0)>0){
+     Column(Modifier.fillMaxWidth().heightIn(max=144.dp).verticalScroll(rememberScrollState()).padding(20.dp,12.dp)){
+      MailAttachments(message.data,model)
      }
     }
    }
   }
  }
+ if(inlinePage)ReaderPage(onClose) else EditorOverlay(false,false,onClose){ReaderPage(it)}
 }
