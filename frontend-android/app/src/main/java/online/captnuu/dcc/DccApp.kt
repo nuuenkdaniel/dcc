@@ -60,6 +60,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   onDispose{lifecycle.removeObserver(observer);model.setWorkspaceForeground(false)}
  }
  val updates: UpdateModel = viewModel()
+ UpdateInstaller(updates)
  LaunchedEffect(lifecycle, updates) {
   lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
    while (true) {
