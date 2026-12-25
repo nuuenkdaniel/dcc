@@ -3,6 +3,13 @@ package online.captnuu.dcc
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -95,6 +102,50 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
     }
 }
 
+internal fun LocalDate.moveCalendar(month:Boolean,step:Long,preferredDay:Int):LocalDate {
+    if(!month)return plusWeeks(step)
+    val target=YearMonth.from(this).plusMonths(step)
+    return target.atDay(minOf(preferredDay,target.lengthOfMonth()))
+}
+
+internal fun calendarSwipeStep(distance:Float,threshold:Float):Long = when {
+    distance <= -threshold -> 1L
+    distance >= threshold -> -1L
+    else -> 0L
+}
+
+@Composable private fun CalendarSwipe(month:Boolean,move:(Long)->Unit,content:@Composable ()->Unit) {
+    val navigate by rememberUpdatedState(move)
+    var drag by remember(month){mutableFloatStateOf(0f)}
+    val displacement=animateFloatAsState(drag,Motion.settle(),label="Calendar swipe")
+    val unit=if(month)"month" else "week"
+    Box(Modifier.fillMaxWidth().testTag("calendar-swipe").semantics {
+        customActions=listOf(
+            CustomAccessibilityAction("Previous $unit"){navigate(-1);true},
+            CustomAccessibilityAction("Next $unit"){navigate(1);true}
+        )
+    }.pointerInput(month){
+        val threshold=40.dp.toPx()
+        val limit=Motion.DayShift.toPx()
+        var distance=0f
+        detectHorizontalDragGestures(
+            onDragStart={distance=0f},
+            onDragCancel={drag=0f},
+            onDragEnd={
+                drag=0f
+                val step=calendarSwipeStep(distance,threshold)
+                if(step!=0L)navigate(step)
+            }
+        ){change,delta->
+            change.consume()
+            distance+=delta
+            drag=(distance/threshold).coerceIn(-1f,1f)*limit
+        }
+    }){
+        Box(Modifier.graphicsLayer { translationX=displacement.value }){content()}
+    }
+}
+
 @Composable internal fun TodayPage(
     date:LocalDate, month:Boolean, dots:Map<LocalDate,List<String>>, events:(LocalDate)->List<Appointment>,
     list:LazyListState, settings:()->Unit, choose:(LocalDate)->Unit, mode:(Boolean)->Unit,
@@ -104,10 +155,12 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
     banners:@Composable ()->Unit={},
     tasks:@Composable (LocalDate)->Unit
 ) {
+    var preferredDay by rememberSaveable(month){mutableIntStateOf(date.dayOfMonth)}
+    val move:(Long)->Unit={step->choose(date.moveCalendar(month,step,preferredDay))}
     LazyColumn(Modifier.fillMaxSize().testTag("today-list"),state=list,contentPadding=PaddingValues(bottom=20.dp)) {
         item("today-header") {
             TabHeader(date.label(if(month)"MMMM" else "EEEE"),date.label(if(month)"yyyy" else "MMMM d"),settings,
-                statusInset=inset,changeMonth=if(month)({choose(date.plusMonths(it))}) else null)
+                statusInset=inset,changeMonth=if(month)move else null)
         }
         item("today-view") {
             Spacer(Modifier.height(4.dp))
@@ -116,9 +169,14 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
         }
         if(!offline)item("dates") {
             Spacer(Modifier.height(10.dp))
-            DateShift(if(month)date.withDayOfMonth(1) else date.minusDays(date.dayOfWeek.value-1L)) { anchor ->
-                val shown=if(month)anchor.withDayOfMonth(minOf(anchor.lengthOfMonth(),date.dayOfMonth)) else anchor.plusDays(date.dayOfWeek.value-1L)
-                CalendarGrid(shown,month,dots,choose)
+            CalendarSwipe(month,move) {
+                DateShift(if(month)date.withDayOfMonth(1) else date.minusDays(date.dayOfWeek.value-1L)) { anchor ->
+                    val shown=if(month)anchor.withDayOfMonth(minOf(anchor.lengthOfMonth(),date.dayOfMonth)) else anchor.plusDays(date.dayOfWeek.value-1L)
+                    CalendarGrid(shown,month,dots){day->
+                        preferredDay=day.dayOfMonth
+                        choose(day)
+                    }
+                }
             }
         }
         item("schedule") {
