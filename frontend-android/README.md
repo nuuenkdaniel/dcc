@@ -351,4 +351,4 @@ outbox, snapshot screens, manual-task sync, task checkoff, email importance feed
 a persistent focus timer are available. Cold offline sign-in, every web workflow, and full
 web parity are not complete. Preview functions do not create a ViewModel or call the network.
 
-Changes branch from qa using feature/* or fix/* and target qa. Daniel promotes qa to main.
+Work directly on `main`. Run the relevant checks before committing and pushing to `origin/main`.
