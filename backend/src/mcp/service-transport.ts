@@ -335,7 +335,7 @@ export class ServiceTransport implements Transport {
       receipt.result=result;receipt.state=result.state
       if(before!==undefined){const after=await this.localFields(c,command);if(after!==undefined)receipt.detail={before,after}}
       await this.update(c,{id,kind:RECEIPT_KIND,version:1,data:{}},receipt)
-      // Local data, planning request and completed receipt share this commit.
+      // Local data and completed receipt share this commit.
       // External effects have only an immutable uncertain reservation here.
       await c.query('COMMIT')
       if(!dispatchChange)return result
@@ -499,8 +499,6 @@ export class ServiceTransport implements Transport {
     projectData(data)
     if(old&&canonicalJson(data)===canonicalJson(old.data))return {state:'applied',id,version:old.version}
     const version=old?await this.update(c,old,data):(await this.insert(c,id,'project',data),1)
-    const queued=await c.query('UPDATE planner_runs SET requested=true,next_attempt=now() WHERE id=1')
-    if(queued.rowCount!==1)throw Error('Planning request did not affect one row')
     return {state:'applied',id,version}
   }
   private calendarPreflight({tool,args}:Command,snapshot:Snapshot|undefined,guarded=false):Result|EventChange {

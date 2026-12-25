@@ -145,7 +145,7 @@ class DesignCaptureTest {
                         when(frame){
                             "Projects"->Column{
                                 Box(Modifier.weight(1f).padding(horizontal=20.dp)){
-                                    ProjectList(planner,entries,"active",{},{},{},true,false,{},{},today,0.dp){}
+                                    ProjectList(planner,entries,"active",{},{},{},true,{},{},today,0.dp)
                                 }
                                 TabBar(Destination.Projects,{},inset=0.dp){
                                     Box(Modifier.padding(start=14.dp,end=14.dp,top=12.dp,bottom=6.dp)){

@@ -124,6 +124,12 @@ test('injected SQL failures/zero affected rows rollback data and receipt as one 
       const before=structuredClone(db.rows)
       if(zero)db.zero=point;else db.fail=point
       const result=await make(db).dispatch('update_project',{operationKey:'service_failure_key_01',id:project.id,expectedVersion:1,title:'Attempted edit'},context)
+      if(point==='planning'){
+        assert.equal(result.state,'applied')
+        assert.equal(db.requested,false)
+        assert.equal(db.connections,0)
+        continue
+      }
       assert.deepEqual(result,{state:'uncertain',operationKey:'service_failure_key_01'})
       assert.deepEqual(db.rows,before)
       assert.ok(db.statements.some(q=>q.sql==='ROLLBACK'))
@@ -150,7 +156,7 @@ test('lost commit acknowledgement replays durable completion; rollback-before-co
 test('real project fields/status/versions are preserved, archive persists enum, restore is explicitly active',async()=>{
   const db=new ServicePool()
   assert.deepEqual(await make(db).dispatch('create_assignment',{...project,deadline:'2026-12-01'},context),{state:'applied',id:project.id,version:1})
-  assert.equal(db.requested,true)
+  assert.equal(db.requested,false)
   const row=db.rows.get(project.id)!
   row.data.resources=[{name:'Synthetic resource',text:'Keep'}];row.data.planSummary='Keep plan metadata'
   assert.deepEqual(await make(db).dispatch('set_project_status',{operationKey:'service_status_key_01',id:project.id,expectedVersion:1,status:'complete'},context),{state:'applied',id:project.id,version:2})
@@ -166,7 +172,7 @@ test('real project fields/status/versions are preserved, archive persists enum, 
   const read=await make(db).dispatch('list_projects',{limit:1},context)
   assert.equal(read.state,'ok')
   if(read.state==='ok')assert.equal(JSON.stringify(read.data).includes('resources'),false)
-  for(const tool of serviceToolDefinitions().filter(t=>TOOLS_PROJECT_WRITES.includes(t.name)))assert.match(tool.description??'',/queues planning/i)
+  for(const tool of serviceToolDefinitions().filter(t=>TOOLS_PROJECT_WRITES.includes(t.name)))assert.match(tool.description??'',/only on request with create_daily_action/i)
 })
 
 test('project pages use SQL limits and explicit planning patches, preserving existing unrelated metadata',async()=>{

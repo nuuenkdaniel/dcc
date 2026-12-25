@@ -53,8 +53,8 @@ deterministic `occ.<template>.<date>` IDs. Existing occurrence source metadata i
 immutable; completion and skip/removal do not alter the parent template.
 
 `list_projects` optionally selects one exact `id`. Assignments share project
-storage. Removal maps to archive, never hard delete/cascade. Project mutations can
-queue existing planning; schemas disclose that side effect. Resources and unknown
+storage. Removal maps to archive, never hard delete/cascade. Project edits do not schedule tasks. Use
+`create_daily_action` for requested project tasks. Resources and unknown
 stored metadata survive patches.
 
 Calendar MCP writes use a source-injected scoped guarded writer. Scope is required:

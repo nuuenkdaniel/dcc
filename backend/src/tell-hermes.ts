@@ -91,7 +91,6 @@ export async function tellHermes(input:{key:string;prompt:string},options:TellOp
      await c.query('SELECT pg_advisory_xact_lock(817340)')
      const data:Entity={id:receipt.targetId,kind:command.kind,title:command.title,description:command.description,deadline:command.deadline??'',remainingMinutes:command.remainingMinutes??0,category:'personal',importance:2,progress:'',status:'active',origin:'hermes'}
      await c.query("INSERT INTO planner_entities(id,kind,data) VALUES($1,'project',$2)",[receipt.targetId,data])
-     await c.query('UPDATE planner_runs SET requested=true,next_attempt=now() WHERE id=1')
     }
     result={code:200,message:`Hermes-created ${command.action==='create-manual-task'?'task':command.kind}: ${command.title}.`,id:receipt.targetId,kind:command.action==='create-manual-task'?'task':command.kind,origin:'hermes'}
     receipt.result=result

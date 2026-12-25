@@ -161,7 +161,7 @@ test('unified SDK project create/archive/restore/status and exact-id readback us
     const readback=result(await client.callTool({name:'list_projects',arguments:{id:created.id,limit:1}}))
     assert.equal(readback.data.items.length,1);assert.equal(readback.data.items[0].status,'complete')
   },()=>1000,ACTION_PATH)
-  try{const response=await h.submit();assert.equal(response.json().summary.outcome,'effects_recorded');assert.equal(h.db.requested,true)}finally{await h.app.close()}
+  try{const response=await h.submit();assert.equal(response.json().summary.outcome,'effects_recorded');assert.equal(h.db.requested,false)}finally{await h.app.close()}
 })
 
 test('exact callback exception never accepts browser auth, service bearer, query variants or sibling routes',async()=>{

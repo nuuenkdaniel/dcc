@@ -59,7 +59,7 @@ export function createServiceMcpServer(options:Options){
   }
   return composeSdkServer({
     name:'dcc-service-invocation',source:'dcc-service',
-    instructions:'DCC SINGLE-ACCOUNT SHARED DATA. Actor identity scopes durable operation receipts, NOT task/project/calendar rows or multi-tenant data. A trusted caller supplies this short-lived invocation context and exact approved actions; client identity, arguments and metadata confer no authority. Parser/planner/extraction cannot write. Only one executor may own an intent: do not also execute a parser result. Project mutations queue planning. Calendar saved means provider saved with snapshot_pending, not a refreshed event ID/ETag. This composition is not an authentication endpoint.',
+    instructions:'DCC SINGLE-ACCOUNT SHARED DATA. Actor identity scopes durable operation receipts, NOT task/project/calendar rows or multi-tenant data. A trusted caller supplies this short-lived invocation context and exact approved actions; client identity, arguments and metadata confer no authority. Parser/planner/extraction cannot write. Only one executor may own an intent: do not also execute a parser result. Use create_daily_action with the project ID only when the user requests a project task. Calendar saved means provider saved with snapshot_pending, not a refreshed event ID/ETag. This composition is not an authentication endpoint.',
     tools:()=>active()?definitions.filter(tool=>isTool(tool.name)&&permitted(tool.name)):[],
     dispatch:async(tool,input)=>{
       if(!active()||!permitted(tool))return denied()

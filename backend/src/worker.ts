@@ -1,5 +1,4 @@
 import {rollover} from './rollover.js'
-import {planAssignments} from './assignment-plan.js'
 import {migratePlanner,runPlanner} from './planner.js'
 import {Pool} from 'pg'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -22,8 +21,7 @@ try {
   try {if(config)console.log('Calendar sync:',await runSync(pool,config.interval,sourceHash(config),()=>fetchSnapshot(config),process.argv.includes('--once')))}
   catch {console.error('Calendar worker database failure; retrying without discarding cache')}
   await rollover(pool).catch(()=>console.error('Rollover unavailable; existing work preserved'))
-  if(process.env.HERMES_CURATOR_URL)await planAssignments(pool).catch(()=>console.error('Assignment planner unavailable'))
-  if(process.env.HERMES_CURATOR_URL)console.log('Daily planner:',await runPlanner(pool))
+  if(process.env.HERMES_CURATOR_URL)console.log('Study planner:',await runPlanner(pool))
   if(process.argv.includes('--once'))break
   await wait(30000,undefined,{signal:controller.signal}).catch(()=>{})
  } while(!controller.signal.aborted)

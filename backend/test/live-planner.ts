@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {Pool} from 'pg'
 import {chromium} from '../../frontend/node_modules/playwright/index.mjs'
 import {randomUUID} from 'node:crypto'
-import {callCurator,runPlanner} from '../src/planner.js'
+import {previewCustomProjectTasks} from '../src/planner.js'
 import {easternDay} from '../src/planner-policy.js'
 process.loadEnvFile('.env')
 if(process.env.DAYMARK_ALLOW_LIVE_TEST!=='true')throw Error('Explicit live-test permission required')
@@ -15,21 +15,21 @@ try{
  const project={id,title,category:'school',description:'Read an introductory statistics chapter covering mean, median and mode. Practice three short examples. This is a temporary verification project, not a real obligation.',deadline:easternDay(new Date()),importance:2,remainingMinutes:45,progress:'Not started',status:'active'}
  const created=await context.request.post(origin+'/api/v1/planner/entity',{headers:{origin},data:{kind:'project',version:0,data:project}});assert.equal(created.status(),200)
  const page=await context.newPage();await page.goto(origin+'/projects');await page.getByRole('heading',{name:title,exact:true}).waitFor()
- // Exercise a deterministic morning clock against the real synced calendar, rather than inventing spare time late at night.
- const morning=new Date(easternDay(new Date())+'T10:00:00Z')
- let called=false
- const result=await runPlanner(pool,async input=>{called=true;return callCurator(input)},true,morning)
- assert.equal(result,'generated');assert.equal(called,true,'Morning calendar must leave capacity for this verification')
+ const {suggestions}=await previewCustomProjectTasks(pool,{projectId:id,prompt:'Suggest one reading task for today.'})
+ const suggestion=suggestions[0]
+ assert.ok(suggestion)
+ const saved=await context.request.post(origin+'/api/v1/planner/entity',{headers:{origin},data:{kind:'action',version:0,data:{...suggestion,id:randomUUID(),projectId:id,source:'manual-project',origin:'hermes',completed:false,dismissed:false}}})
+ assert.equal(saved.status(),200)
  let snap=await (await context.request.get(origin+'/api/v1/planner/snapshot')).json()
  const action=snap.actions.find((a:{data:{projectId:string}})=>a.data.projectId===id)
  assert.ok(action,'Real provider produced a validated action')
- await page.goto(origin);await page.getByRole('checkbox',{name:'Complete '+action.data.title,exact:true}).check()
- await page.getByText('Planning & sync',{exact:true}).click();await page.getByRole('button',{name:'Sync now',exact:true}).click()
- await page.getByText('Projects and curated actions are up to date.',{exact:true}).waitFor()
+ await page.reload();await page.locator('.generated-tasks > summary').click();await page.getByRole('checkbox',{name:'Complete '+action.data.title,exact:true}).check()
+ await page.getByRole('checkbox',{name:'Complete '+action.data.title,exact:true}).waitFor()
+ await page.getByText('Saving…',{exact:true}).waitFor({state:'hidden'})
  snap=await (await context.request.get(origin+'/api/v1/planner/snapshot')).json();assert.equal(snap.actions.find((a:{data:{id:string}})=>a.data.id===action.data.id).data.completed,true);assert.equal(snap.projects.find((p:{data:{id:string}})=>p.data.id===id).data.status,'active')
  await page.setViewportSize({width:375,height:1000});await page.goto(origin+'/projects');await page.getByRole('heading',{name:title,exact:true}).waitFor();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:'../frontend/test-results/projects-live-mobile.png',fullPage:true})
- await page.route('**/api/v1/planner/**',r=>r.abort());await page.reload();await page.getByRole('heading',{name:title,exact:true}).waitFor()
-  console.log('PASS: real authenticated project, generated validated daily action, browser completion without project completion, mobile layout, offline cached reload. Model/provider acceptance requires separate runtime policy proof.')
+ await page.route('**/api/v1/planner/**',r=>r.abort());await page.reload();await page.locator('.generated-tasks > summary').click();await page.getByRole('heading',{name:title,exact:true}).waitFor()
+  console.log('PASS: real authenticated project, requested Hermes project task, browser completion without project completion, mobile layout, offline cached reload. Model/provider acceptance requires separate runtime policy proof.')
 }finally{
  await pool.query("DELETE FROM planner_entities WHERE id=$1 OR (kind='action' AND data->>'projectId'=$2)",[id,id])
  const remaining=(await pool.query('SELECT count(*)::int AS n FROM planner_entities')).rows[0].n

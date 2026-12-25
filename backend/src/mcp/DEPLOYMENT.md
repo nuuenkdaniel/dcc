@@ -66,7 +66,7 @@ checks app/manual-task/mail/paging/price route literals against this inventory.
   legacy receipts/old clients. `/hermes/task-actions` retains the three-tool executor.
 - **MCP supplied-context migrated at the common bridge:** Projects Ask Hermes
   `previewCustomProjectTasks`, study `extract`, legacy `tell-hermes` parsing,
-  `runPlanner`, `planAssignments` and `mail-classify` invoke only read_context and
+  study-only `runPlanner` and `mail-classify` invoke only read_context and
   submit_proposal. Existing host validators/persistence remain the sole executor;
   previews remain no-write. No product grant reaches these inference helpers.
 - **No inference:** selected `session` reads excerpts; material decoding reads

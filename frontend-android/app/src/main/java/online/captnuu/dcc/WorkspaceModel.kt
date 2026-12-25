@@ -693,11 +693,6 @@ class WorkspaceModel internal constructor(application:Application,private val de
 
     }
     suspend fun projectMaterial(name:String,content:String):JSONObject = JSONObject(request("/api/v1/planner/material",JSONObject().put("name",name).put("content",content)))
-    suspend fun requestPlanning() {
-        request("/api/v1/planner/refresh",JSONObject())
-        val fresh=request("/api/v1/planner/snapshot")
-        mutable.value=mutable.value.copy(snapshots=mutable.value.snapshots+("planner" to fresh))
-    }
     fun refresh() = operation {
         // Throttle failed session lookups too. A background DNS failure must
         // never overwrite a save warning or take up space above every tab.

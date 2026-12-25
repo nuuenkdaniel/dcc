@@ -35,7 +35,7 @@ import java.util.UUID
 fun projectFieldError(title:String,deadline:String,minutes:String):String? = when {
  title.isBlank() || title.length>240 -> "Enter a title (up to 240 characters)."
  deadline.isNotEmpty() && (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(deadline) || runCatching { LocalDate.parse(deadline) }.isFailure) -> "Use a valid due date: YYYY-MM-DD."
- minutes.toIntOrNull() !in 0..100000 -> "Planning allowance must be 0–100000 minutes."
+ minutes.toIntOrNull() !in 0..100000 -> "Time estimate must be 0–100000 minutes."
  else -> null
 }
 fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("title","").put("kind","project").put("category","school").put("description","").put("deadline","").put("importance",2).put("remainingMinutes",60).put("progress","").put("status","active").put("resources",JSONArray())
@@ -58,16 +58,13 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
  val all=planner.optJSONArray("projects").objects()
  fun entry(id:String?)=all.firstOrNull{it.getJSONObject("data").optString("id")==id}
  fun edit(e:JSONObject){version=e.getInt("version");draft=e.getJSONObject("data").toString()}
- val queued=planner.optJSONObject("status")?.optBoolean("requested")==true
  Column{
   SaveBanner(failed!=null,"Project didn’t save",message.ifBlank{"Review your changes."}){
    failed?.getJSONObject("data")?.let{data->version=entry(data.optString("id"))?.optInt("version")?:0;draft=data.toString()}
   }
   if(message.isNotBlank())Text(message,style=fig(14),color=LocalDccColors.current.mu)
   ProjectList(planner,projects,filter,{filter=it},onSettings,{version=0;draft=newProjectDraft().toString()},
-   enabled,queued,{message="";selected=it},{menu=it}){
-   working=true;scope.launch{try{model!!.requestPlanning();message="Planning requested."}catch(e:Exception){message=e.message?:"Could not request planning."}finally{working=false}}
-  }
+   enabled,{message="";selected=it},{menu=it})
  }
  entry(selected)?.let{e->
   EditorOverlay(false,false,{selected=null}){close->
@@ -87,7 +84,7 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
   val prompt=when{
    !enabled->"Reconnect and try again."
    !ready->"The project changed. Close this and review the tasks again."
-   else->"Permanently delete $count ${if(count==1)"task" else "tasks"} from “${plan.title}” (${plan.completed} completed)? The project stays. Planning can add new tasks later."
+   else->"Permanently delete $count ${if(count==1)"task" else "tasks"} from “${plan.title}” (${plan.completed} completed)? The project stays."
   }
   DecisionSheet("Remove all tasks?",prompt,"Cancel","Remove all",{removal=null},destructive=true,enabled=ready){
    if(ready && removal==plan){
@@ -150,8 +147,8 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
 }
 
 @Composable internal fun ProjectList(planner:JSONObject,projects:List<JSONObject>,filter:String,change:(String)->Unit,settings:()->Unit,
- create:()->Unit,enabled:Boolean,queued:Boolean,open:(String)->Unit,menu:(String)->Unit,today:LocalDate=LocalDate.now(),
- top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),plan:()->Unit){
+ create:()->Unit,enabled:Boolean,open:(String)->Unit,menu:(String)->Unit,today:LocalDate=LocalDate.now(),
+ top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()){
  val c=LocalDccColors.current
  val shape=RoundedCornerShape(20.dp)
  val active=planner.optJSONArray("projects").objects().count{it.getJSONObject("data").optString("status")=="active"}
@@ -194,7 +191,6 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
     }
    }
   }
-  item("plan"){ActionButton(if(queued)"Planning queued" else "Plan my projects",Modifier.fillMaxWidth(),false,enabled&&!queued,click=plan)}
  }
 }
 
@@ -248,11 +244,11 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
      }
     }
     stat("Due",d.dateOf("deadline")?.shortDay()?:"None",1f)
-    stat("Time left to plan","${mins/60} h ${mins%60} min",1.1f)
+    stat("Time estimate","${mins/60} h ${mins%60} min",1.1f)
     stat("Priority",priorities.getOrNull(d.optInt("importance")-1)?:"—",.68f)
    }
    ProjectProgress(area,tasks,true)
-   if(tasks.isEmpty())Label("No generated tasks yet.")
+   if(tasks.isEmpty())Label("No tasks yet. Ask Hermes to add tasks to this project.")
    val groups=tasks.groupBy{when{
     it.done()->"Done"
     it.getJSONObject("data").dateOf("date")?.isBefore(today.plusDays((8-today.dayOfWeek.value).toLong()))==true->"This week"
@@ -277,7 +273,6 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
     }
    }}
    if(d.optString("progress").isNotBlank())Text("Progress: "+d.optString("progress"),style=fig(14),color=c.mu)
-   listOf("planError","planSummary").forEach{if(!d.isNull(it)&&d.optString(it).isNotBlank())Text(d.optString(it),style=fig(14),color=c.mu)}
    val resources=d.optJSONArray("resources").objects()
    if(resources.isNotEmpty())Text("Materials",color=c.ink,style=fig(17,700))
    resources.forEach{r->
@@ -346,7 +341,7 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
      picker.show()
     }
    }
-   DccField("Time to plan (min)",minutes,Modifier.weight(1f),enabled=!busy,change=time)
+   DccField("Estimate (min)",minutes,Modifier.weight(1f),enabled=!busy,change=time)
   }
   Column(verticalArrangement=Arrangement.spacedBy(6.dp)){Label("Priority");Segment(priorities,d.optInt("importance")-1){if(!busy)field("importance",it+1)}}
   DccField("Instructions",d.optString("description"),lines=4,enabled=!busy){field("description",it.take(12000))}
