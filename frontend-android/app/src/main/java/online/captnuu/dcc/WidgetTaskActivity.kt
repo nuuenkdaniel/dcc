@@ -43,7 +43,6 @@ class WidgetTaskActivity : ComponentActivity() {
                 var waitingTooLong by rememberSaveable { mutableStateOf(false) }
                 val valid = model.widgetOwner() == owner && date == LocalDate.now().toString()
                 val ready = valid && state.signedIn && state.online && "task" in state.snapshots
-                val focus = remember { FocusRequester() }
                 val keyboard = LocalSoftwareKeyboardController.current
 
                 fun submit() {
@@ -63,13 +62,6 @@ class WidgetTaskActivity : ComponentActivity() {
                     }
                 }
 
-                LaunchedEffect(ready, valid) {
-                    if (state.restoring) return@LaunchedEffect
-                    if (ready && receipt == null) {
-                        focus.requestFocus()
-                        keyboard?.show()
-                    }
-                }
                 val failed = state.failedWrite?.let(::JSONObject)?.optString("id") == receipt && receipt != null
                 LaunchedEffect(receipt) {
                     if (receipt != null) {
@@ -91,16 +83,23 @@ class WidgetTaskActivity : ComponentActivity() {
                     title = { Text("Add a task for today") },
                     text = {
                         Column {
-                            if (receipt == null) OutlinedTextField(
-                                value = title,
-                                onValueChange = { title = it.take(240) },
-                                modifier = Modifier.focusRequester(focus),
-                                label = { Text("Task title") },
-                                singleLine = true,
-                                enabled = ready,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { submit() }),
-                            )
+                            if (receipt == null) {
+                                // The dialog attaches its field in a separate composition.
+                                val focus = remember { FocusRequester() }
+                                OutlinedTextField(
+                                    value = title,
+                                    onValueChange = { title = it.take(240) },
+                                    modifier = Modifier.focusRequester(focus),
+                                    label = { Text("Task title") },
+                                    singleLine = true,
+                                    enabled = ready,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                                )
+                                LaunchedEffect(ready, state.restoring) {
+                                    if (ready && !state.restoring) focus.requestFocus()
+                                }
+                            }
                             val status = when {
                                 failed -> "Couldn’t save. Open DCC to review the change."
                                 receipt != null && !valid -> "Workspace changed. Open DCC to check the save."
