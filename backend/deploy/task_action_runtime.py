@@ -169,6 +169,8 @@ def run_action(token, expiry, prompt, product=False, *, test_stdio_proxy=None, r
         proxy = approved
     try:
         registered = register_mcp_servers({'dcc_task': {
+            # DCC accepts initialize first and closes the relay on server/discover.
+            'protocol': 'handshake',
             'command': sys.executable, 'args': [str(proxy), '--stdio-proxy'],
             # This is MCP subprocess env, never provider/model config or prompts.
             'env': {'DCC_TASK_CALLBACK_CAPABILITY': token, 'DCC_TASK_CALLBACK_EXPIRES_AT': str(expiry)},

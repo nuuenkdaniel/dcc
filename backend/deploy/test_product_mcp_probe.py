@@ -168,6 +168,7 @@ class ProductProbeTests(unittest.TestCase):
         with patch.dict(sys.modules,modules):
             result=probe.run_probe(['/synthetic/node'],'cached-reads',True)
             self.assertTrue(result['journey_pass']);self.assertEqual(result['catalog_count'],len(probe.PRODUCT_TOOLS))
+            self.assertEqual(register.call_args.args[0]['dcc_product_probe']['protocol'], 'handshake')
             self.assertEqual(register.call_args.args[0]['dcc_product_probe']['tools']['include'],sorted(probe.PRODUCT_TOOLS))
             self.assertEqual(options['max_iterations'],8)
             agent.run_conversation=Mock(return_value={'final':'all done'})
