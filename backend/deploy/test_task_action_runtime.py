@@ -402,10 +402,13 @@ class ChatReadTests(unittest.TestCase):
         self.assertIn('"collectionVersion": 9', enriched)
         self.assertNotIn('private', enriched)
         self.assertEqual(read.call_args.args[0], 'mcp__dcc_task__list_tasks')
+        inner = read.return_value
+        read.return_value = json.dumps({'result':inner,'structuredContent':json.loads(inner)})
+        self.assertEqual(runtime.prime_chat(prompt, read), enriched)
         read.return_value = '{}'
         self.assertEqual(runtime.prime_chat(prompt, read), prompt)
         runtime.prime_chat(prompt + '\nCURRENT AUTHENTICATED INPUT follows:\nhi', read)
-        self.assertEqual(read.call_count, 2)
+        self.assertEqual(read.call_count, 3)
 
     def test_partial_calendar_page_falls_back(self):
         prompt = 'CURRENT AUTHENTICATED INPUT follows:\nSchedule a meeting'

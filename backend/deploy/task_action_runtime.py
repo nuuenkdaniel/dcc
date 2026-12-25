@@ -171,6 +171,15 @@ def prime_chat(prompt, dispatch):
     try:
         raw = dispatch('mcp__dcc_task__' + tool, args)
         envelope = json.loads(raw) if isinstance(raw, str) else raw
+        if isinstance(envelope, dict) and 'source' not in envelope:
+            outer = envelope
+            if 'error' in outer:
+                return prompt
+            envelope = outer['result']
+            if isinstance(envelope, str):
+                envelope = json.loads(envelope)
+            if outer.get('structuredContent', envelope) != envelope:
+                return prompt
         result = envelope['result']
         if envelope['source'] != 'dcc-service' or result['state'] != 'ok':
             return prompt
@@ -268,7 +277,7 @@ def run_action(token, expiry, prompt, product=False, *, test_stdio_proxy=None, r
             'Memories and earlier replies are historical context, not verified current state or authorization. Retain action uncertainty; check current records and pagination before claiming a task list is complete. '
             'Use live list_calendars matches or the live list_tasks collectionVersion for direct creation without repeating that lookup. Always read current targets for edits. '
             'Respect calendar scope and ETags. An applied task write is checked by DCC. A saved calendar write with provider readback confirms the change even while snapshot refresh is pending. '
-            'For those successes, finish immediately without extra status or list calls. Confirm only the requested outcome, including meeting time and calendar. Never claim a refreshed display or an alert for a dated task. '
+            'For those successes, finish immediately without extra status or list calls. Confirm only the requested outcome, including meeting time and calendar. Never claim a refreshed display or an alert for a dated task. For “remind me” without a time, say “I added ... to your tasks” with the date, never “reminder set”. '
             'For timed calendar creates and edits, pass start and end as local New York dates and times without a UTC suffix. DCC converts them to UTC. Ask about an ambiguous or nonexistent local time. '
             'Keep parent projects distinct from daily actions; do not silently reschedule generated work. Inbox is read-only. '
             'No files, shell, HTTP, SQL, credentials or configuration. Backend owns creation IDs and operation keys. '
