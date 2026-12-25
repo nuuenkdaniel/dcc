@@ -1,0 +1,54 @@
+package online.captnuu.dcc
+
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class MotionPolishTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun interruptedRemovalKeepsOneRowAndAcceptsNewOrder() {
+        var rows by mutableStateOf(listOf("First", "Second"))
+        compose.setContent { MovingRows(rows, { it }) { name, _ -> Text(name) } }
+        compose.mainClock.autoAdvance = false
+        fun change(items: List<String>, time: Long) {
+            compose.runOnUiThread { rows = items }
+            compose.mainClock.advanceTimeBy(time)
+        }
+        change(listOf("Second"), 80)
+        change(listOf("Second", "First"), Motion.Standard * 3L)
+        compose.onAllNodesWithText("First").assertCountEquals(1)
+        val first = compose.onNodeWithText("First").getUnclippedBoundsInRoot()
+        val second = compose.onNodeWithText("Second").getUnclippedBoundsInRoot()
+        check(first.top >= second.bottom)
+        change(listOf("First"), Motion.Standard * 3L)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Second").assertDoesNotExist()
+    }
+
+    @Test fun firstDecisionWinsDuringExit() {
+        var result = ""
+        var visible by mutableStateOf(true)
+        compose.setContent {
+            DccTheme(true) {
+                if (visible) DecisionSheet("Remove step?", "This removes the step.", "Keep", "Remove",
+                    dismiss = { result += "cancel"; visible = false }, destructive = true) {
+                    result += "remove"
+                    visible = false
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Keep").performClick()
+        compose.onNodeWithText("Remove").performClick()
+        compose.mainClock.advanceTimeBy(Motion.Exit * 3L)
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { assertEquals("cancel", result) }
+    }
+}

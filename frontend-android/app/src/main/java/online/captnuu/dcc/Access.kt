@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.*
    Label(if(state.restoring)"Checking saved sign-in…" else "dcc.home.captnuu.online")
    if(!state.restoring&&state.notice.isNotBlank()&&state.notice!="Sign in to connect to your workspace.")Label(state.notice)
    ActionButton(if(reconnect)"Use what’s saved here" else "Use without signing in",Modifier.fillMaxWidth(),false,enabled,click=local)
-   if(reconnect)TextButton(onClick=forget,enabled=enabled,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Forget this sign-in",color=c.bad,style=fig(15,600))}
+   if(reconnect)MotionTextButton(onClick=forget,enabled=enabled,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Forget this sign-in",color=c.bad,style=fig(15,600))}
   }
  }
 }

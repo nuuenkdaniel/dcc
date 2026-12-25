@@ -140,15 +140,16 @@ private fun targetDetail(target:JSONObject):String{
   }
  }
 }
-@Composable internal fun ChatMenu(state:HermesState,dismiss:(String)->Unit,read:()->Unit,close:()->Unit,clear:()->Unit,recover:()->Unit,log:()->Unit){
+@Composable internal fun ChatMenu(state:HermesState,dismiss:(String)->Unit,read:()->Unit,close:()->Unit,clear:()->Unit,recover:()->Unit,log:()->Unit,
+ progress:Animatable<Float, androidx.compose.animation.core.AnimationVector1D> = remember { Animatable(0f) },
+ closing:Boolean=false){
  val c=LocalDccColors.current
- val progress=remember{Animatable(0f)}
  val scope=rememberCoroutineScope()
  var height by remember{mutableFloatStateOf(1f)}
  LaunchedEffect(Unit){progress.animateTo(1f,Motion.move(Motion.Enter))}
  val drag=rememberDraggableState{dy->scope.launch{progress.snapTo((progress.value-dy/height).coerceIn(0f,1f))}}
  Column(Modifier.fillMaxWidth().onSizeChanged{height=it.height.coerceAtLeast(1).toFloat()}.graphicsLayer{translationY=size.height*(1f-progress.value)}
-  .draggable(drag,Orientation.Vertical,onDragStopped={if(progress.value<.7f||it>height)dismiss("popup") else progress.animateTo(1f,Motion.settle())})
+  .draggable(drag,Orientation.Vertical,enabled=!closing,onDragStopped={if(progress.value<.7f||it>height)dismiss("popup") else progress.animateTo(1f,Motion.settle())})
   .background(c.sf,RoundedCornerShape(topStart=28.dp,topEnd=28.dp))
   .verticalScroll(rememberScrollState()).testTag("hermes-chat-actions-list").padding(20.dp,12.dp),Arrangement.spacedBy(6.dp)){
   Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp,4.dp).background(c.ln,CircleShape))
@@ -157,7 +158,7 @@ private fun targetDetail(target:JSONObject):String{
    RoundAction(R.drawable.dcc_x,"Close menu"){dismiss("popup")}
   }
   @Composable fun option(icon:Int,label:String,reason:String,enabled:Boolean=true,action:()->Unit){
-   Row(Modifier.fillMaxWidth().heightIn(min=48.dp).dccPress(RoundedCornerShape(12.dp),enabled){dismiss(reason);action()},
+   Row(Modifier.fillMaxWidth().heightIn(min=48.dp).dccPress(RoundedCornerShape(12.dp),enabled&&!closing){dismiss(reason);action()},
     Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
     Glyph(icon,22,c.mu)
     Text(label,style=fig(16,600),color=if(enabled)c.ink else c.mu)

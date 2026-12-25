@@ -1,5 +1,7 @@
 package online.captnuu.dcc
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -30,6 +32,10 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
 
 @Composable internal fun TodayScreen(state:WorkspaceState,onComplete:(JSONObject,Boolean)->Unit,model:WorkspaceModel?,
     onRefresh:()->Unit,onSettings:()->Unit,initialTasksVisible:Boolean) {
+    LaunchedEffect(model) {
+        model?.hermes?.state?.map { Triple(it.ownerKey, it.displaySyncVersion, it.receipt) }
+            ?.distinctUntilChanged()?.collect { model.refreshLegacyTasksIfNeeded() }
+    }
     var date by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var month by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -53,8 +59,12 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
     if(review && failedEvent!=null && model!=null) {
         val id=failedEvent.optString("eventId")
         val original=data.entries.find{it.optString("id")==id}
-        if(id.isNotEmpty() && original==null)AlertDialog(onDismissRequest={review=false},title={Text("Event unavailable")},
-            text={Text("The original event is unavailable. Your draft is retained.")},confirmButton={TextButton(onClick={review=false}){Text("Close")}})
+        if(id.isNotEmpty() && original==null)EditorOverlay(true,false,{review=false}){close->
+            SheetBody("Event unavailable",close){
+                Text("The original event is unavailable. Your draft is retained.",style=fig(15),color=LocalDccColors.current.ink)
+                ActionButton("Close",Modifier.fillMaxWidth(),click=close)
+            }
+        }
         else EventEditor(state,date.toString(),original,model,failedEvent){review=false}
     }
     val dots by produceState<Map<LocalDate,List<String>>>(emptyMap(),data,YearMonth.from(date)) {

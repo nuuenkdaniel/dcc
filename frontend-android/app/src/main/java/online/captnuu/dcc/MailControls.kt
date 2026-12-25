@@ -48,7 +48,7 @@ import org.json.JSONObject
     catch(e:Exception){if(current())message=e.message.orEmpty()}
     finally{if(attached[0]&&draftOwner==owner)busy=false}}
   }}
-  if(settings)SettingsRow(R.drawable.dcc_mail,"Mail rules","What counts as important",click=openRules) else TextButton(onClick=openRules){Text("Mail rules",style=fig(14,600),color=LocalDccColors.current.ac)}
+  if(settings)SettingsRow(R.drawable.dcc_mail,"Mail rules","What counts as important",click=openRules) else MotionTextButton(onClick=openRules){Text("Mail rules",style=fig(14,600),color=LocalDccColors.current.ac)}
  if(open)EditorOverlay(true,false,{open=false},busy){close->
   MailRules(state,rules,loaded&&!busy,message,loaded&&!busy&&state.signedIn&&api!=null,close,
    {rules=it.take(4000);dirty=true;revision++}){

@@ -46,6 +46,9 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
   if(entry!=null)MailReader(mailMessage(entry),model,state.busy,onFeedback){close()} else LaunchedEffect(id){close()}
  }
  val card=RoundedCornerShape(20.dp)
+ var loaded by remember{mutableStateOf(false)}
+ SideEffect { if(all.isNotEmpty())loaded=true }
+ val animateMail=loaded && !list.isScrollInProgress && search.isEmpty()
  LazyColumn(Modifier.fillMaxSize().testTag("inbox-list"),state=list,verticalArrangement=Arrangement.spacedBy(8.dp)){
   item("inbox-header"){
    TabHeader("Inbox",if(mail.has("total"))"${all.size} of ${mail.optInt("total")} messages on this phone" else "${all.size} messages on this phone",onSettings,statusInset=top)
@@ -111,7 +114,8 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
    items(entries,key={it.getJSONObject("data").getString("id")}){m->
     val msg=mailMessage(m)
     val time=mailTime(msg.data.optString("receivedAt"))?.format(DateTimeFormatter.ofPattern(if(day==today)"h:mm" else "EEE"))
-    Column(Modifier.fillMaxWidth().testTag("mail-row-${msg.id}").dccPress(card){read(msg.id)}.background(c.sf).padding(14.dp,10.dp),Arrangement.spacedBy(4.dp)){
+    Column(Modifier.fillMaxWidth().then(if(animateMail)Modifier.animateItem(
+     fadeInSpec=Motion.move(),placementSpec=Motion.move(),fadeOutSpec=Motion.leave()) else Modifier).testTag("mail-row-${msg.id}").dccPress(card){read(msg.id)}.background(c.sf).padding(14.dp,10.dp),Arrangement.spacedBy(4.dp)){
      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
       if(m.starred())Glyph(R.drawable.dcc_star,16,c.work)
       Text(msg.sender,Modifier.weight(1f),style=fig(15,600),color=c.ink,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)

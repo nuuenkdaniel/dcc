@@ -76,8 +76,10 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
             }
         }
     }
-    @Composable fun row(task:DayTask) {
-        CheckRow(display(task),online,check,edit,task.key in grace || task.key in reversing)
+    @Composable fun rows(values:List<DayTask>) {
+        MovingRows(values,DayTask::key,animate=!finding){task,present->
+            CheckRow(display(task),online && present,check,edit,task.key in grace || task.key in reversing,live=present)
+        }
     }
     if(offline && !finding && all.groups.isEmpty()) {
         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -128,9 +130,7 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
             LaunchedEffect(search, finding) { if (search && finding && requestSearchFocus) focus.requestFocus() }
         }
         if (query.isNotBlank() && tasks.isEmpty() && groups.isEmpty()) Text("No task on this day matches.", color=c.mu, style=fig(15))
-        if (tasks.isNotEmpty()) Column {
-            tasks.forEach { task -> key(task.key) { row(task) } }
-        }
+        rows(tasks)
         groups.forEach { visible -> key(visible.group.id) {
             val group = visible.group
             Column(Modifier.fillMaxWidth().background(c.sf, RoundedCornerShape(20.dp)).padding(horizontal=14.dp,vertical=6.dp)) {
@@ -153,7 +153,7 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
                 }
                 Spacer(Modifier.height(8.dp))
                 AnimatedVisibility(visible.expanded,enter=expandVertically(animationSpec=Motion.move()),exit=shrinkVertically(animationSpec=Motion.leave())) {
-                    Column { visible.rows.forEach { step -> key(step.key) { row(step) } } }
+                    rows(visible.rows)
                 }
             }
         } }
@@ -171,7 +171,7 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
     }
 }
 
-@Composable internal fun CheckRow(task: DayTask, online:Boolean, toggle:(DayTask)->Unit, edit:(DayTask)->Unit,undo:Boolean=false,detail:String?=null) {
+@Composable internal fun CheckRow(task: DayTask, online:Boolean, toggle:(DayTask)->Unit, edit:(DayTask)->Unit,undo:Boolean=false,detail:String?=null,live:Boolean=true) {
     val c = LocalDccColors.current
     val fill = animateFloatAsState(if(task.completed) 1f else 0f, Motion.move(Motion.Fast), label="Check")
     val ink by animateColorAsState(if(task.completed||task.saving)c.mu else c.ink, Motion.move(), label="Completed")
@@ -192,10 +192,10 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
             }
         }
         Spacer(Modifier.width(14.dp))
-        if(detail!=null)Column(Modifier.weight(1f).heightIn(min=54.dp).dccPress(RoundedCornerShape(8.dp),!task.saving){edit(task)},verticalArrangement=Arrangement.Center){
+        if(detail!=null)Column(Modifier.weight(1f).heightIn(min=54.dp).dccPress(RoundedCornerShape(8.dp),live&&!task.saving){edit(task)},verticalArrangement=Arrangement.Center){
             Text(task.title,color=ink,style=fig(15),textDecoration=if(task.completed)TextDecoration.LineThrough else null)
             Text(detail,style=fig(13),color=c.mu)
-        }else Text(task.title,Modifier.weight(1f).dccPress(RoundedCornerShape(8.dp),!task.saving){edit(task)}
+        }else Text(task.title,Modifier.weight(1f).dccPress(RoundedCornerShape(8.dp),live&&!task.saving){edit(task)}
             .padding(vertical=8.dp).lineBox(fig(15),15f),ink,style=fig(15),textDecoration=if(task.completed)TextDecoration.LineThrough else null)
         if(task.saving)Text("Saving…",Modifier.lineBox(fig(13),13f),c.mu,style=fig(13))
         if(task.important)Glyph(R.drawable.dcc_star,18,c.work,"Important")

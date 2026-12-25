@@ -228,7 +228,7 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
        val label=when{date==null->"Unscheduled";task.done()->date.format(DateTimeFormatter.ofPattern("MMM d"));date==today->"Today";else->date.shortDay()}
        CheckRow(DayTask(a.getString("id"),a.optString("title"),task.done(),saving=task.optBoolean("pending")),enabled&&!dismissed,
         {if(!it.completed)view.lightTick();complete(task,!it.completed)},{notes=!notes},detail=label+(if(!task.done())" · ${a.optInt("minutes")} min" else "")+(if(dismissed)" · Dismissed" else ""))
-       if(a.optString("notes").isNotBlank())TextButton(onClick={notes=!notes}){Text(if(notes)"Hide notes" else "Task notes")}
+       if(a.optString("notes").isNotBlank())MotionTextButton(onClick={notes=!notes}){Text(if(notes)"Hide notes" else "Task notes")}
        if(notes&&a.optString("notes").isNotBlank())Text(a.optString("notes"),color=c.mu,style=fig(14))
       }
      }

@@ -134,9 +134,20 @@ import kotlin.math.roundToInt
   }
   Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
    Label("Sequence (optional, drag to reorder)")
+   val source=steps.indexOfFirst{it.first==dragging}
+   val destination=source+(delta/rowPx).roundToInt()
    steps.forEachIndexed{i,(id,step)->key(id){
-    val shift=animateFloatAsState(if(dragging==id)delta else 0f,if(dragging==id)snap() else Motion.settle(),label="Move timer")
-    Row(Modifier.fillMaxWidth().height(48.dp).zIndex(if(dragging==id)1f else 0f).graphicsLayer{translationY=shift.value}
+    // Animate absolute slots so that committing the new order cannot add
+    // the drag distance a second time when the row changes its layout index.
+    val slot=when{
+     source<0 -> i
+     i>source && i<=destination -> i-1
+     i<source && i>=destination -> i+1
+     else -> i
+    }
+    val shift=animateFloatAsState(if(dragging==id)i*rowPx+delta else slot*rowPx,
+     if(dragging==id)snap() else Motion.settle(),label="Move timer")
+    Row(Modifier.fillMaxWidth().height(48.dp).zIndex(if(dragging==id)1f else 0f).graphicsLayer{translationY=shift.value-i*rowPx}
      .background(if(dragging==id)c.sf2 else c.sf).semantics{
       customActions=buildList{
        if(i>0)add(CustomAccessibilityAction("Move up"){move(i,i-1);true})

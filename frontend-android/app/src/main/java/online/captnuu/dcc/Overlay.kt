@@ -19,7 +19,7 @@ import androidx.compose.ui.window.*
 import kotlinx.coroutines.*
 
 @Composable internal fun EditorOverlay(
-    sheet:Boolean, dirty:Boolean, dismiss:()->Unit, busy:Boolean=false,
+    sheet:Boolean, dirty:Boolean, dismiss:()->Unit, busy:Boolean=false, onClosing:()->Unit={},
     content:@Composable (close:()->Unit)->Unit
 ){
     val scope=rememberCoroutineScope()
@@ -31,11 +31,12 @@ import kotlinx.coroutines.*
     val leave:()->Unit={
         if(!closing){
             closing=true
+            onClosing()
             scope.launch {progress.animateTo(0f,Motion.leave());latestDismiss()}
         }
     }
     val close:()->Unit={
-        if(!busy){
+        if(!busy&&!closing){
             if(dirty){confirm=true;scope.launch{progress.animateTo(1f,Motion.settle())}}
             else leave()
         }
@@ -44,9 +45,10 @@ import kotlinx.coroutines.*
         val window=(LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
         LaunchedEffect(Unit){progress.animateTo(1f,Motion.move(Motion.Enter))}
-        PredictiveBackHandler(!busy&&!confirm){ events->
+        PredictiveBackHandler(!busy&&!confirm&&!closing){ events->
             try{
-                events.collect {progress.snapTo(1f-it.progress)}
+                val start = progress.value
+                events.collect {progress.snapTo(start*(1f-it.progress))}
                 close()
             }catch(cancel:CancellationException){scope.launch{progress.animateTo(1f,Motion.settle())}}
         }
@@ -61,9 +63,39 @@ import kotlinx.coroutines.*
                 if(progress.value<.7f||velocity>height)close() else progress.animateTo(1f,Motion.settle())
             })else Modifier)){content(close)}
         }
-        if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Discard changes?")},
-            confirmButton={TextButton(onClick={confirm=false;leave()}){Text("Discard")}},
-            dismissButton={TextButton(onClick={confirm=false}){Text("Keep editing")}})
+        if(confirm) DecisionSheet(
+            title = "Discard changes?",
+            message = "Your unsaved edits will be lost.",
+            cancel = "Keep editing", accept = "Discard",
+            dismiss = { confirm=false }, destructive = true
+        ) { confirm=false; leave() }
+    }
+}
+
+@Composable internal fun DecisionSheet(
+    title:String, message:String, cancel:String, accept:String,
+    dismiss:()->Unit, destructive:Boolean=false, enabled:Boolean=true, confirm:()->Unit
+) {
+    // Back, drag, the scrim and the close icon always take the safe path.
+    var accepted by remember { mutableStateOf<Boolean?>(null) }
+    val latestConfirm by rememberUpdatedState(confirm)
+    val latestCancel by rememberUpdatedState(dismiss)
+    val currentEnabled by rememberUpdatedState(enabled)
+    EditorOverlay(true, false, {
+        if(accepted==true && currentEnabled) latestConfirm() else latestCancel()
+    }, onClosing = { if(accepted==null) accepted=false }) { close ->
+        SheetBody(title, close) {
+            Text(message, style=fig(15), color=LocalDccColors.current.ink)
+            val stacked = cancel.length + accept.length > 24 || LocalDensity.current.fontScale > 1.15f
+            @Composable fun actions(modifier:Modifier) {
+                ActionButton(cancel, modifier, primary=false, click=close)
+                ActionButton(accept, modifier, enabled=enabled, danger=destructive) {
+                    if(accepted==null){ accepted=true; close() }
+                }
+            }
+            if(stacked) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { actions(Modifier.fillMaxWidth()) }
+            else Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { actions(Modifier.weight(1f)) }
+        }
     }
 }
 

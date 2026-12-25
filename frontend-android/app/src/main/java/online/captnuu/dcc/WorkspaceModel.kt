@@ -146,22 +146,6 @@ class WorkspaceModel internal constructor(application:Application,private val de
               displaySyncJob?.cancel();displaySyncJob=null;displaySyncClaim=null
               hermes.interruptDisplaySync(claim.first.owner,claim.second)
           }}
-          if(it.displaySyncVersion==0&&it.receipt!=null){
-              val fence=hermes.ownerFence()
-              val receipt=runCatching { JSONObject(it.receipt) }.getOrNull()
-              val id=receipt?.optString("key")
-              val targets=receipt?.optJSONArray("targets").objects()
-              if(fence!=null&&!id.isNullOrBlank()&&id!=legacyTaskReceipt&&targets.any{target->
-                  target.optString("kind")=="task"&&target.optString("state")=="applied"
-              }){
-                  legacyTaskReceipt=id
-                  viewModelScope.launch {
-                      try{refreshDataset("task",fence)}
-                      catch(error:CancellationException){throw error}
-                      catch(_:Exception){ /* Foreground reads will catch up. */ }
-                  }
-              }
-          }
       }}
       connectivity?.registerDefaultNetworkCallback(networkCallback)
       if(dependencies.registerConnectivity)viewModelScope.launch {
@@ -447,6 +431,28 @@ class WorkspaceModel internal constructor(application:Application,private val de
         mutable.value=mutable.value.copy(snapshots=next)
         runCatching{cache.write(JSONObject(next).toString())}
     }
+    // Older bridges have no display-sync protocol. Catch up only when Today
+    // needs tasks, including a receipt that arrived while another tab was open.
+    internal suspend fun refreshLegacyTasksIfNeeded() {
+        val state = hermes.state.value
+        if (state.displaySyncVersion != 0) return
+        val fence = hermes.ownerFence() ?: return
+        val raw = state.receipt ?: return
+        val receipt = withContext(Dispatchers.Default) { runCatching { JSONObject(raw) }.getOrNull() } ?: return
+        if (hermes.ownerFence() != fence || hermes.state.value.receipt != raw) return
+        val id = receipt.optString("key")
+        if (id.isBlank() || id == legacyTaskReceipt) return
+        if (receipt.optJSONArray("targets").objects().none {
+            it.optString("kind") == "task" && it.optString("state") == "applied"
+        }) return
+        legacyTaskReceipt = id
+        viewModelScope.launch {
+            try { refreshDataset("task", fence) }
+            catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { /* A normal foreground refresh can still catch up. */ }
+        }
+    }
+
     private suspend fun refreshDataset(name:String,fence:HermesOwnerFence?=hermes.ownerFence()){
         val path=when(name){"task"->"/api/v1/planner/manual-tasks";"mail"->"/api/v1/mail/page";else->"/api/v1/$name/snapshot"}
         val generation=(readGenerations[name]?:0L)+1

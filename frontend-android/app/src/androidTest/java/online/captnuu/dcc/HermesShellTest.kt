@@ -1098,7 +1098,9 @@ class HermesShellTest {
             show("Recovered after transient disconnect.")
             val receipt=JSONObject(checkNotNull(model.hermes.state.value.receipt))
             assertEquals("complete",receipt.getString("outcome"));assertEquals(3,receipt.getInt("verified"));assertEquals(3,receipt.getJSONArray("targets").length())
-            assertTrue(model.hermes.state.value.notice.contains("recovered",ignoreCase=true))
+            // A recovered reply replaces the pending entry without a second status message.
+            assertEquals("", model.hermes.state.value.notice)
+            assertEquals(1, model.hermes.state.value.timeline.count { it.text == "Recovered after transient disconnect." })
             compose.onNodeWithTag("hermes-chat-editor").performTextInput("Draft stays editable")
             compose.onNodeWithTag("hermes-chat-editor").assertTextContains("Draft stays editable")
         }finally{store.clear();client.dispatcher.executorService.shutdownNow();client.connectionPool.evictAll()}

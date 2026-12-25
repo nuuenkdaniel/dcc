@@ -2,6 +2,7 @@ package online.captnuu.dcc
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import android.window.OnBackInvokedCallback
@@ -298,7 +299,7 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                     if(recent!=null&&state.storageReady&&!state.busy&&!state.receiptChecking&&entries.none{it.turnKey==recent.turnKey&&it.kind=="pending"}){
                         when{
                             recentReceipt?.optString("outcome")=="failed"&&recentReceipt.optJSONArray("targets")?.length()==0&&state.draft.isBlank()->
-                                TextButton(onClick={onEdit(recent.text)},modifier=Modifier.padding(horizontal=8.dp)){Text("Restore message")}
+                                MotionTextButton(onClick={onEdit(recent.text)},modifier=Modifier.padding(horizontal=8.dp)){Text("Restore message")}
                         }
                     }
                     if(state.receiptCheck!=HermesReceiptCheck.IDLE)Text(state.receiptCheck.message,Modifier.fillMaxWidth().padding(horizontal=8.dp).testTag("hermes-receipt-feedback"),style=MaterialTheme.typography.bodySmall,maxLines=if(shortViewport)1 else 2,overflow=TextOverflow.Ellipsis)
@@ -316,7 +317,7 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                         ChatField(value,editorChange,editorModifier,shortViewport,answering(state),send)
                         ChatSend(canSend,send)
                         if(shortViewport)HermesChatActionsTrigger(openMenu,{menuAnchor=it})
-                        if(shortViewport)IconButton(onClick=closeDialog,modifier=Modifier.size(48.dp).testTag("hermes-chat-close").semantics{contentDescription="Close chat"}){Text("×",fontSize=28.sp)}
+                        if(shortViewport)MotionIconButton(onClick=closeDialog,modifier=Modifier.size(48.dp).testTag("hermes-chat-close").semantics{contentDescription="Close chat"}){Text("×",fontSize=28.sp)}
                     }
                 }
                 }
@@ -327,25 +328,36 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
             if(clearHistory)EditorOverlay(true,false,{clearHistory=false}){dismiss->
                 ChatClear(dismiss){clearHistory=false;onClearChat()}
             }
-            if(menuOpen)Box(Modifier.fillMaxSize().background(LocalDccColors.current.scrim))
             if(menuOpen)HermesChatActionsMenu(state,menuViewport,menuAnchor,dismissMenu,menuEvent,onRead,{confirmClose=true},{clearHistory=true},{confirmRecovery=true},{legacyDetails=true})
             if(legacyDetails)EditorOverlay(false,false,{legacyDetails=false}){dismiss->ChatLog(state,dismiss)}
-            if(confirmClose)AlertDialog(onDismissRequest={confirmClose=false},title={Text("Close unresolved request?")},text={Text("This fences further work, not a rollback. Earlier effects may have saved. The draft, history and recovery records are retained.")},confirmButton={TextButton(onClick={confirmClose=false;onNew()}){Text("Close request")}},dismissButton={TextButton(onClick={confirmClose=false}){Text("Keep request")}})
-            if(confirmRecovery)AlertDialog(onDismissRequest={confirmRecovery=false},title={Text("Start separate local chat?")},text={Text("The original protected record will remain untouched. Earlier requests may have effects and are not reconciled. The current memory-only draft will be kept in a separate owner-bound record. Nothing is sent until a new explicit Send.")},confirmButton={TextButton(onClick={confirmRecovery=false;onRecover()}){Text("Start separate chat")}},dismissButton={TextButton(onClick={confirmRecovery=false}){Text("Keep original")}})
+            if(confirmClose) DecisionSheet(
+                "Close unresolved request?",
+                "Earlier changes may already be saved. Closing stops further work and keeps your draft, history and recovery records.",
+                "Keep request", "Close request", {confirmClose=false}, destructive=true
+            ){confirmClose=false;onNew()}
+            if(confirmRecovery) DecisionSheet(
+                "Start separate local chat?",
+                "Your original chat stays protected. Earlier requests may have made changes that haven’t been checked. Your draft will move to a separate local chat. Nothing will be sent until you press Send.",
+                "Keep original", "Start separate chat", {confirmRecovery=false}
+            ){confirmRecovery=false;onRecover()}
             if(continueChoice){
                 val repeated=repeatsUnconfirmedHermesRequest(state)
-                AlertDialog(onDismissRequest={continueChoice=false},title={Text(if(repeated)"Review earlier request" else "Continue with a new request?")},text={Text(if(repeated)
-                    "This repeats an earlier unconfirmed request. Check its receipt and recorded effects before repeating. No new request has been sent."
-                    else "The earlier request may have saved effects. Closing fences further work; it does not undo tasks. Your current draft stays intact. After a successful close, press Send separately to submit only this new draft.")},
-                    confirmButton={if(repeated)TextButton(onClick={continueChoice=false;onRead()}){Text("Check receipt")} else TextButton(enabled=state.storageReady&&state.available&&!state.busy&&!state.receiptChecking&&needsHermesClose(state),onClick={continueChoice=false;onNew()}){Text("Close earlier request")}},
-                    dismissButton={TextButton(onClick={continueChoice=false}){Text("Keep draft")}})
+                key(repeated,state.rootKey){
+                    DecisionSheet(
+                        if(repeated)"Review earlier request" else "Continue with a new request?",
+                        if(repeated)"This repeats an earlier unconfirmed request. Check its receipt and recorded effects before repeating. No new request has been sent."
+                        else "Earlier changes may already be saved. Closing stops further work and keeps your draft. Press Send separately to submit the new request.",
+                        "Keep draft", if(repeated)"Check receipt" else "Close earlier request",
+                        {continueChoice=false}, enabled=repeated||(state.storageReady&&state.available&&!state.busy&&!state.receiptChecking&&needsHermesClose(state))
+                    ){continueChoice=false;if(repeated)onRead() else onNew()}
+                }
             }
         }
     }
 }
 
 @Composable internal fun HermesChatActionsTrigger(onOpen:()->Unit,onAnchor:(Rect)->Unit){
-    IconButton(onClick=onOpen,modifier=Modifier.size(48.dp).onGloballyPositioned{onAnchor(it.boundsInWindow())}.testTag("hermes-chat-actions").semantics{contentDescription="Conversation actions"}){Glyph(R.drawable.dcc_more,22,LocalDccColors.current.ink)}
+    MotionIconButton(onClick=onOpen,modifier=Modifier.size(48.dp).onGloballyPositioned{onAnchor(it.boundsInWindow())}.testTag("hermes-chat-actions").semantics{contentDescription="Conversation actions"}){Glyph(R.drawable.dcc_more,22,LocalDccColors.current.ink)}
 }
 
 @Composable private fun HermesChatActionsMenu(state:HermesState,viewport:Rect,anchor:Rect,onDismiss:(String)->Unit,onEvent:(String)->Unit,onRead:()->Unit,onCloseRequest:()->Unit,onClearChat:()->Unit,onRecover:()->Unit,onLegacy:()->Unit){
@@ -364,10 +376,25 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
     // Keep a focusable popup for keyboard/accessibility dismissal; scrolling
     // exposes every action. Android may hide the editor IME while this owns focus;
     // the host restores it on ordinary dismissal only if it was visible on entry.
-    if(viewport.width>0&&viewport.height>0)Popup(popupPositionProvider=position,onDismissRequest={onDismiss("popup")},properties=PopupProperties(focusable=true,clippingEnabled=false)){
+    val progress = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    val dismiss: (String) -> Unit = { reason ->
+        if (!closing) {
+            closing = true
+            // Action selections hand focus directly to the next sheet.
+            if (reason == "popup") scope.launch {
+                progress.animateTo(0f, Motion.leave())
+                latestDismiss(reason)
+            } else latestDismiss(reason)
+        }
+    }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = progress.value }.background(LocalDccColors.current.scrim))
+    if(viewport.width>0&&viewport.height>0)Popup(popupPositionProvider=position,onDismissRequest={dismiss("popup")},properties=PopupProperties(focusable=true,clippingEnabled=false)){
         DisposableEffect(Unit){onEvent("popup:enter");onDispose{onEvent("popup:dispose")}}
         Box(Modifier.width(with(density){viewport.width.toDp()}).heightIn(max=with(density){viewport.height.toDp()}).testTag("hermes-chat-actions-menu")){
-            ChatMenu(state,onDismiss,onRead,onCloseRequest,onClearChat,onRecover,onLegacy)
+            ChatMenu(state,dismiss,onRead,onCloseRequest,onClearChat,onRecover,onLegacy,progress,closing)
         }
     }
 }
@@ -409,7 +436,7 @@ internal fun formatHermesReply(text: String): AnnotatedString = buildAnnotatedSt
                     }
                 }
                 if(entry.kind=="receipt"){
-                    TextButton(onClick={details=!details}){Text(if(details)"Hide details" else "View")}
+                    MotionTextButton(onClick={details=!details}){Text(if(details)"Hide details" else "View")}
                     if(details){
                         if(receipt==null)Text("Receipt reference: ${entry.turnKey}. Detailed field changes are not retained in this local history.",style=MaterialTheme.typography.bodySmall)
                         else{
@@ -433,7 +460,7 @@ internal fun formatHermesReply(text: String): AnnotatedString = buildAnnotatedSt
     LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("hermes-chat-history"),state=list,contentPadding=PaddingValues(if(shortViewport)4.dp else 20.dp),verticalArrangement=Arrangement.spacedBy(if(shortViewport)8.dp else 18.dp)){
         if(shortViewport)item(key="chat-heading"){Text("Hermes",style=MaterialTheme.typography.titleLarge)}
         if(more)item(key="older"){
-            TextButton(onClick=earlier,modifier=Modifier.fillMaxWidth()){Text("Show earlier messages")}
+            MotionTextButton(onClick=earlier,modifier=Modifier.fillMaxWidth()){Text("Show earlier messages")}
         }
         if(entries.isEmpty())item{
             Box(Modifier.fillParentMaxHeight(),contentAlignment=Alignment.BottomStart){

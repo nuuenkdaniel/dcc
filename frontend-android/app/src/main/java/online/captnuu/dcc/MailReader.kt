@@ -177,7 +177,7 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
      Box(Modifier.padding(horizontal=20.dp).testTag("mail-reader-toggle")){Segment(listOf("Formatted","Text"),if(showPlain)1 else 0){showPlain=it==1}}
     }
     if(message.hasHtml && model!=null && !loadingHtml && html==null && (plain!=null || formatUnavailable)){
-     Row(Modifier.padding(horizontal=8.dp)){TextButton(onClick={showPlain=false; formatUnavailable=false; retry++},modifier=Modifier.testTag("mail-reader-retry-formatted")){Text("Retry formatted")}}
+     Row(Modifier.padding(horizontal=8.dp)){MotionTextButton(onClick={showPlain=false; formatUnavailable=false; retry++},modifier=Modifier.testTag("mail-reader-retry-formatted")){Text("Retry formatted")}}
     }
     when {
      canShowHtml && documentHtml!=null -> key(documentUrl,retry,documentHtml) {
@@ -234,12 +234,12 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
       },onRelease={view->view.stopLoading();resourceOwner.dispose();view.loadUrl("about:blank");view.webChromeClient=null;view.destroy()})
      }
      plain!=null -> {
-      Row(Modifier.padding(horizontal=8.dp)){TextButton(onClick={original=!original}){Text(if(original)"Readable spacing" else "Original text")}}
+      Row(Modifier.padding(horizontal=8.dp)){MotionTextButton(onClick={original=!original}){Text(if(original)"Readable spacing" else "Original text")}}
       Text(if(original)plain!! else readableMail(plain!!),style=fig(15),color=LocalDccColors.current.ink,modifier=Modifier.fillMaxWidth().weight(1f,fill=false).padding(horizontal=20.dp).background(LocalDccColors.current.sf,RoundedCornerShape(20.dp)).verticalScroll(rememberScrollState()).padding(16.dp).testTag("mail-reader-text"))
      }
      !loadingHtml && !loadingPlain -> Column(Modifier.weight(1f).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
       Text(status.ifBlank{"Message unavailable."},style=MaterialTheme.typography.bodyMedium)
-      if(model!=null)TextButton(onClick={retry++; triedPlain=false}){Text("Retry")}
+      if(model!=null)MotionTextButton(onClick={retry++; triedPlain=false}){Text("Retry")}
      }
      else -> Spacer(Modifier.weight(1f))
     }

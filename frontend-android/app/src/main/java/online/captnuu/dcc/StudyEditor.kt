@@ -31,7 +31,7 @@ import java.util.UUID
  val base=remember{restored.getOrNull()?.optInt("version")?:existing?.optInt("version")?:0}
  var raw by remember{mutableStateOf((restored.getOrNull()?.optJSONObject("draft")?:existing?.getJSONObject("data")?:JSONObject().put("id",UUID.randomUUID().toString()).put("title",event.optString("title")).put("event",JSONObject().put("id",event.optString("id")).put("calendarId",event.optString("calendarId")).put("uid",event.optString("uid")).put("recurrenceId",event.opt("recurrenceId")?:JSONObject.NULL).put("start",event.optString("start")).put("allDay",event.optBoolean("allDay")).put("title",event.optString("title"))).put("startDate","").put("status","active").put("topics",JSONArray()).put("progress","")).toString())}
  var text by remember{mutableStateOf(restored.getOrNull()?.optString("text").orEmpty())};var session by remember{mutableStateOf("")};var reviewed by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf(if(restored.isFailure)"Saved study draft could not be read. Editing is paused." else "")};var file by remember{mutableStateOf("")}
- val data=JSONObject(raw)
+ val data=remember(raw){JSONObject(raw)}
  LaunchedEffect(raw,text){if(restored.isSuccess)try{withContext(Dispatchers.IO){draftStore.write(JSONObject().put("version",base).put("draft",JSONObject(raw)).put("text",text).toString())}}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message="Could not persist study draft. Keep this screen open until saved."}}
  val deadline=if(event.optBoolean("allDay"))event.optString("start").take(10) else runCatching{Instant.parse(event.getString("start")).atZone(ZoneId.of("America/New_York")).toLocalDate().toString()}.getOrDefault("")
  fun field(key:String,value:Any){raw=JSONObject(raw).put(key,value).toString();reviewed=false}
@@ -78,12 +78,14 @@ import java.util.UUID
  val minutes=topics.sumOf{it.optInt("minutes")}
  val format=java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d")
  fun pull()=extract{stage=1}
- if(remove!=null)AlertDialog(onDismissRequest={remove=null},title={Text("Remove topic?")},
-  confirmButton={TextButton(onClick={field("topics",JSONArray(topics.filter{it.getString("id")!=remove}));remove=null}){Text("Remove")}},
-  dismissButton={TextButton(onClick={remove=null}){Text("Keep")}})
- if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Replace current topics and progress?")},
-  confirmButton={TextButton(onClick={confirm=false;pull()}){Text("Replace")}},
-  dismissButton={TextButton(onClick={confirm=false}){Text("Keep")}})
+ remove?.let{id->
+  DecisionSheet("Remove topic?","This removes the topic and its references from your plan.",
+   "Keep","Remove",{remove=null},destructive=true,enabled=enabled){
+   field("topics",JSONArray(topics.filter{it.getString("id")!=id}));remove=null
+  }
+ }
+ if(confirm)DecisionSheet("Replace current topics and progress?","The new outline will replace the topics and progress you have entered.",
+  "Keep","Replace",{confirm=false},destructive=true,enabled=enabled){confirm=false;pull()}
  FullPage("Prepare for exam",close,true,footer={
   Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
    if(message.isNotBlank())Text(message,color=c.mu,style=fig(13))
@@ -147,38 +149,39 @@ import java.util.UUID
       Text("Topics",style=fig(17,700),color=c.ink)
       Text("${topics.size} topics · ${minutes/60} h ${minutes%60} min",style=fig(13),color=c.mu)
      }
-     topics.forEach{topic->key(topic.getString("id")){
+     MovingRows(topics,{it.getString("id")},spacing=18.dp){topic,present->
+      val editable=enabled && present
       fun update(k:String,v:Any)=field("topics",JSONArray(topics.map{if(it===topic)JSONObject(it.toString()).put(k,v) else it}))
       var edit by remember{mutableStateOf(topic.optString("title").isBlank())}
       Column(Modifier.fillMaxWidth().animateContentSize(Motion.move()).background(c.sf,shape).padding(14.dp),Arrangement.spacedBy(6.dp)){
        if(edit){
-        DccField("Topic",topic.optString("title"),enabled=enabled){update("title",it.take(240))}
-        DccField("References / definition of done",topic.optString("notes"),lines=3,enabled=enabled){update("notes",it.take(4000))}
-        DccField("Total minutes (5–1800)",topic.optString("minutes"),enabled=enabled){update("minutes",it.toIntOrNull()?:0)}
+        DccField("Topic",topic.optString("title"),enabled=editable){update("title",it.take(240))}
+        DccField("References / definition of done",topic.optString("notes"),lines=3,enabled=editable){update("notes",it.take(4000))}
+        DccField("Total minutes (5–1800)",topic.optString("minutes"),enabled=editable){update("minutes",it.toIntOrNull()?:0)}
         Row{
-         ActionButton("Remove topic",primary=false,enabled=enabled,danger=true){remove=topic.getString("id")}
+         ActionButton("Remove topic",primary=false,enabled=editable,danger=true){remove=topic.getString("id")}
          ActionButton("Done",primary=false){edit=false}
         }
        }else{
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
          Text(topic.optString("title"),Modifier.weight(1f),style=fig(16,600),color=c.ink)
-         RoundAction(R.drawable.dcc_edit,"Edit topic",enabled){edit=true}
+         RoundAction(R.drawable.dcc_edit,"Edit topic",editable){edit=true}
         }
         Text(topic.optString("notes"),style=fig(14),color=c.mu)
         val n=topic.optInt("minutes")
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
          for(delta in listOf(-5,5)){
           if(delta>0)Text("$n min",style=fig(15,600),color=c.ink)
-          Box(Modifier.size(44.dp).background(c.sf2,shape).dccPress(shape,enabled&&n+delta in 5..1800){update("minutes",n+delta)},Alignment.Center){
+          Box(Modifier.size(44.dp).background(c.sf2,shape).dccPress(shape,editable&&n+delta in 5..1800){update("minutes",n+delta)},Alignment.Center){
            Text(if(delta<0)"−" else "+",style=fig(20),color=c.ink)
           }
          }
          Spacer(Modifier.weight(1f))
-         RoundAction(R.drawable.dcc_trash,"Remove topic",enabled){remove=topic.getString("id")}
+         RoundAction(R.drawable.dcc_trash,"Remove topic",editable){remove=topic.getString("id")}
         }
        }
       }
-     }}
+     }
      ActionButton("Add a topic",Modifier.fillMaxWidth(),false,enabled&&topics.size<60,icon=R.drawable.dcc_plus){
       field("topics",JSONArray(topics).put(JSONObject().put("id",UUID.randomUUID().toString()).put("title","").put("notes","").put("minutes",45)))
      }

@@ -24,6 +24,13 @@ internal fun JSONObject.form(planned:Boolean=false)=TaskForm(optString("title"),
     val context=LocalContext.current
     val c=LocalDccColors.current
     val step=form.minutes!=null
+    var removing by remember { mutableStateOf(false) }
+    if(removing) DecisionSheet(
+        if(step)"Dismiss this step?" else "Delete this task?",
+        form.title.ifBlank { if(step)"This step will leave your plan." else "This task will leave your list." },
+        if(step)"Keep step" else "Keep task", if(step)"Dismiss" else "Delete task",
+        {removing=false}, destructive=true, enabled=enabled
+    ){removing=false;save(true)}
     SheetBody(heading,close,subtitle,inset,action=if(!step)null else ({
         Box(Modifier.size(44.dp).dccPress(androidx.compose.foundation.shape.CircleShape){change(form.copy(important=!form.important))},androidx.compose.ui.Alignment.Center){
             Glyph(R.drawable.dcc_star,20,if(form.important)c.work else c.mu,if(form.important)"Remove importance" else "Mark important")
@@ -56,7 +63,7 @@ internal fun JSONObject.form(planned:Boolean=false)=TaskForm(optString("title"),
         if(!step)ToggleRow("Important",form.important,if(step)"" else "Stays at the top of the day"){change(form.copy(important=it))}
         if(error.isNotEmpty())Text(error,color=c.bad,style=fig(14))
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)){
-            ActionButton(if(step)"Dismiss step" else "Delete",primary=false,enabled=enabled,danger=!step,icon=if(step)null else R.drawable.dcc_trash){save(true)}
+            ActionButton(if(step)"Dismiss step" else "Delete",primary=false,enabled=enabled,danger=!step,icon=if(step)null else R.drawable.dcc_trash){removing=true}
             ActionButton("Save",Modifier.weight(1f),enabled=enabled&&form.title.isNotBlank()&&(step||runCatching{LocalDate.parse(form.date)}.isSuccess)){save(false)}
         }
     }

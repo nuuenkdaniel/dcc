@@ -75,12 +75,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
   if(!online&&!state.signedIn)Text("Connect to make changes",style=MaterialTheme.typography.bodySmall)
   LaunchedEffect(reviewFailed,failed?.optString("id")){if(reviewFailed && failed!=null){editing=failed.toString();reviewed()}}
   if(legacy.isNotEmpty()||records.localDeletes>0){
-   TextButton(onClick={review=!review}){Text("Review previous device tasks")}
+   MotionTextButton(onClick={review=!review}){Text("Review previous device tasks")}
    if(review && records.localDeletes>0) Text("${records.localDeletes} deleted on this device. Server copies are unchanged.")
    if(review)legacy.forEach{task->
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
      Text(task.optString("title"),modifier=Modifier.weight(1f))
-     TextButton(onClick={editing=task.toString()},enabled=online){Text("Review")}
+     MotionTextButton(onClick={editing=task.toString()},enabled=online){Text("Review")}
     }
    }
   }

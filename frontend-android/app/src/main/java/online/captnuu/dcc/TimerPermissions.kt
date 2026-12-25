@@ -37,7 +37,7 @@ internal data class TimerAlerts(val notifications:Boolean,val precise:Boolean)
      Text(title,color=c.ink,style=fig(16,600))
      Text(detail,color=c.mu,style=fig(14))
     }
-    if(on)TextButton(onClick=open){Text("✓ On",style=fig(15,600),color=c.personal)} else ActionButton("Allow",click=open)
+    if(on)MotionTextButton(onClick=open){Text("✓ On",style=fig(15,600),color=c.personal)} else ActionButton("Allow",click=open)
    }
   }
   setting("Notifications","A nudge when each step ends",alerts.notifications){
