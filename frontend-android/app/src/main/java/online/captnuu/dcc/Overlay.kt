@@ -104,7 +104,7 @@ import kotlinx.coroutines.*
     val c=LocalDccColors.current
     Column(Modifier.fillMaxWidth().heightIn(min=1.dp).wrapContentHeight().fillMaxHeight(.92f).wrapContentHeight(Alignment.Bottom)
         .background(c.sf,RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).verticalScroll(rememberScrollState())
-        .padding(start=20.dp,end=20.dp,top=12.dp,bottom=maxOf(inset,24.dp)),Arrangement.spacedBy(16.dp)){
+        .padding(start=20.dp,end=20.dp,top=10.dp,bottom=maxOf(inset,16.dp)),Arrangement.spacedBy(12.dp)){
         Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp,4.dp).background(c.ln,CircleShape))
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
             Column(Modifier.weight(1f),Arrangement.spacedBy(4.dp)){
@@ -123,7 +123,7 @@ import kotlinx.coroutines.*
     body:@Composable ColumnScope.()->Unit){
     val c=LocalDccColors.current
     Column(Modifier.fillMaxSize().background(c.bg)){
-        Row(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,top=maxOf(44.dp,top+12.dp),bottom=12.dp),
+        Row(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,top=maxOf(32.dp,top+6.dp),bottom=8.dp),
             Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
             RoundAction(if(back)R.drawable.dcc_back else R.drawable.dcc_x,if(back)"Back" else "Close",onClick=close)
             Text(title,color=c.ink,style=DccType.page)

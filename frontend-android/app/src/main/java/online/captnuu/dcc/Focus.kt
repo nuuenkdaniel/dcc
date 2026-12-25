@@ -38,10 +38,9 @@ import kotlin.math.roundToInt
  val accent=if(timer.onBreak)c.personal else c.ac
  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=16.dp),horizontalAlignment=Alignment.CenterHorizontally){
   TabHeader("Focus","$minutes minutes",settings,statusInset=top)
-  Spacer(Modifier.height(8.dp))
-  Box(Modifier.size(300.dp),Alignment.Center){
+  Box(Modifier.size(300.dp,280.dp),Alignment.Center){
    Canvas(Modifier.fillMaxSize()){
-    val r=size.minDimension*.44f
+    val r=size.minDimension*.465f
     val stroke=Stroke(size.minDimension*14/300,cap=StrokeCap.Round)
     drawCircle(c.sf2,r,style=stroke)
     drawArc(accent,-90f,360f*left(),false,center-Offset(r,r),Size(r*2,r*2),style=stroke)
@@ -55,7 +54,7 @@ import kotlin.math.roundToInt
      Modifier.widthIn(max=196.dp),style=fig(14),color=c.mu,maxLines=1,overflow=TextOverflow.Ellipsis)
    }
   }
-  Spacer(Modifier.height(20.dp))
+  Spacer(Modifier.height(12.dp))
   Row(Modifier.widthIn(max=296.dp).fillMaxWidth(),Arrangement.spacedBy(16.dp),Alignment.CenterVertically){
    Box(Modifier.size(52.dp).dccPress(CircleShape,onClick=reset).background(c.sf2),Alignment.Center){Glyph(R.drawable.dcc_reset,22,c.ink,"Reset")}
    Box(Modifier.weight(1f).height(64.dp).dccPress(CircleShape,onClick=toggle).background(c.ac),Alignment.Center){
@@ -69,7 +68,7 @@ import kotlin.math.roundToInt
    Box(Modifier.size(52.dp).dccPress(CircleShape,onClick=edit).background(c.sf2),Alignment.Center){Glyph(R.drawable.dcc_edit,22,c.ink,"Timer settings")}
   }
   if(timer.steps.isNotEmpty()){
-   Spacer(Modifier.height(20.dp))
+   Spacer(Modifier.height(12.dp))
    Column(Modifier.fillMaxWidth().background(c.sf,RoundedCornerShape(20.dp)).padding(16.dp),Arrangement.spacedBy(8.dp)){
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
      timer.steps.forEachIndexed{i,step->
@@ -91,7 +90,7 @@ import kotlin.math.roundToInt
     }
    }
   }
-  Spacer(Modifier.height(20.dp))
+  Spacer(Modifier.height(12.dp))
   Row(Modifier.fillMaxWidth().heightIn(min=48.dp).dccPress(CircleShape,onClick=permissions),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
    Glyph(R.drawable.dcc_bell,20,c.mu)
    Text(when{!alerts.notifications->"Notifications are off";!alerts.precise->"Alerts may arrive late";else->"Timer permissions & alerts"},Modifier.weight(1f),style=fig(14),color=c.mu)

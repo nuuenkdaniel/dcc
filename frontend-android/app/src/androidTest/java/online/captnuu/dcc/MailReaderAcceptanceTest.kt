@@ -209,7 +209,7 @@ class MailReaderAcceptanceTest {
    compose.onNodeWithTag("mail-search").performTextInput("Msg")
    compose.waitForIdle()
    compose.waitUntil(10000){ isImeVisible() } // actual IME visibility required
-   compose.onNodeWithContentDescription("Filters").performScrollTo().performClick();compose.onNodeWithContentDescription("Filters").performClick(); compose.waitForIdle()
+   compose.onNodeWithContentDescription("Filters").performScrollTo().performClick(); compose.waitForIdle()
    compose.onNodeWithTag("mail-account-personal").performScrollTo().performClick(); compose.waitForIdle()
    compose.onNodeWithContentDescription("Filters · active").performScrollTo().performClick(); compose.waitForIdle()
    // Scroll to target while IME remains; record bounds before tap.

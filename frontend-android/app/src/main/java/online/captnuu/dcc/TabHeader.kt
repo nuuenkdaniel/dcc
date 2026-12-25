@@ -43,7 +43,7 @@ internal fun TabHeader(
     val c = LocalDccColors.current
     Row(
         Modifier.fillMaxWidth().testTag("tab-header")
-            .padding(top = maxOf(44.dp, statusInset + 12.dp), bottom = 12.dp),
+            .padding(top = maxOf(32.dp, statusInset + 6.dp), bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

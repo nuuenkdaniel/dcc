@@ -108,6 +108,10 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                 else -> null
             })
         LaunchedEffect(open){if(open)workspaceFocus.clearFocus(force=true)}
+        // Reuse the transcript across dialog openings and IME animation frames.
+        val cachedHistory = remember(state.timeline,state.archive,state.receipt,state.conversationFirst,state.historyReady) {
+            lazy { transcript(state) }
+        }
         if(open)Dialog(onDismissRequest={},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnClickOutside=false,dismissOnBackPress=false)){
             // Menu ownership must outlive either adaptive trigger/editor node.
             var menuOpen by remember{mutableStateOf(false)}
@@ -147,7 +151,16 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
             }
             val chatFocus=LocalFocusManager.current;val chatKeyboard=LocalSoftwareKeyboardController.current
             // Fence synchronous selection-collapse callbacks before clearing focus.
-            val closeDialog={closing.value=true;restoreMenuKeyboard=false;editorFocusAllowed=false;chatFocus.clearFocus(force=true);chatKeyboard?.hide();close()}
+            val rise = remember { Animatable(0f) }
+            val closeDialog: () -> Unit = {
+                if (!closing.value) {
+                    closing.value = true
+                    restoreMenuKeyboard = false
+                    editorFocusAllowed = false
+                    chatFocus.clearFocus(force = true)
+                    chatKeyboard?.hide()
+                }
+            }
             val hideEditorKeyboard={
                 if(!menuSelectionFenced)menuSelection=value.selection
                 menuHadKeyboard=false;menuSelectionFenced=true
@@ -178,9 +191,9 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                 }
             }
             val focus=remember{FocusRequester()}
-            val history=remember(state.timeline,state.archive,state.receipt,state.conversationFirst){transcript(state)}
             var limit by rememberSaveable(state.ownerKey){mutableIntStateOf(20)}
-            val entries=history.takeLast(limit)
+            val history=cachedHistory.value
+            val entries=remember(history,limit){ history.takeLast(limit) }
             val more=history.size>limit
             var requestedKeyboard by remember{mutableStateOf(false)}
             LaunchedEffect(continueChoice,legacyDetails){
@@ -217,9 +230,21 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                     menuSelectionFenced=false
                 }
             }
-            val rise=remember{Animatable(0f)}
-            LaunchedEffect(Unit){rise.animateTo(1f,Motion.move(Motion.Enter))}
-            Surface(Modifier.fillMaxSize().graphicsLayer{alpha=rise.value;translationY=(1f-rise.value)*size.height}.testTag("hermes-chat").semantics{
+            // Use one transition instead of stacking Android's dialog animation
+            // and dim layer on top of the Compose surface.
+            DisposableEffect(dialogView) {
+                val window = (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                window?.setWindowAnimations(0)
+                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                onDispose {}
+            }
+            LaunchedEffect(closing.value) {
+                if (closing.value) {
+                    rise.animateTo(0f, Motion.leave())
+                    close()
+                } else rise.animateTo(1f, Motion.move(Motion.Enter))
+            }
+            Surface(Modifier.fillMaxSize().graphicsLayer{translationY=(1f-rise.value)*size.height}.testTag("hermes-chat").semantics{
                 this[HermesChatImeBottom]=imeBottom
                 this[HermesChatMenuState]="open=$menuOpen editorFocused=$editorFocused keyboardDismissed=$keyboardDismissed hidePending=$keyboardHidePending restoreIme=$restoreMenuKeyboard selectionFenced=$menuSelectionFenced layoutIme=$editorLayoutIme imeTarget=$imeTarget windowFocused=$windowFocused viewport=$menuViewport anchor=$menuAnchor events=${menuEvents.joinToString(" > ")}"
             },color=MaterialTheme.colorScheme.background){
@@ -416,6 +441,7 @@ internal fun formatHermesReply(text: String): AnnotatedString = buildAnnotatedSt
     LaunchedEffect(entry.id){if(reveal.value<1f)reveal.animateTo(1f,Motion.move())}
     var details by rememberSaveable(entry.id){mutableStateOf(false)}
     val receipt=remember(state.receipt,entry.receipt,entry.turnKey,state.timeline){
+        if(entry.kind!="receipt" && !entry.id.startsWith("reply:")) return@remember null
         state.receipt?.let{JSONObject(it)}?.takeIf{it.optString("key")==entry.turnKey}
             ?:(entry.receipt?:state.timeline.firstOrNull{it.kind=="receipt"&&it.turnKey==entry.turnKey}?.receipt)?.let{JSONObject(it)}
     }

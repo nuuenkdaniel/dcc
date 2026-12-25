@@ -28,6 +28,7 @@ internal object Motion {
     const val Exit = 220
     const val TabOut = 80
     const val TabIn = 140
+    const val SavedFeedback = 1800L
     const val UndoWindow = 400L
     const val Pressed = .98f
     val PageShift = 32.dp

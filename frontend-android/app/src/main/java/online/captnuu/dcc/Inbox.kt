@@ -27,7 +27,7 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
  var search by rememberSaveable{mutableStateOf(initialSearch)}
  var account by rememberSaveable{mutableStateOf("all")}
  var important by rememberSaveable{mutableStateOf(false)}
- var filters by rememberSaveable{mutableStateOf(true)}
+ var filters by rememberSaveable{mutableStateOf(false)}
  var brief by rememberSaveable{mutableStateOf(true)}
  var reading by rememberSaveable{mutableStateOf<String?>(null)}
  val list=rememberLazyListState()
@@ -48,6 +48,8 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
  val card=RoundedCornerShape(20.dp)
  var loaded by remember{mutableStateOf(false)}
  SideEffect { if(all.isNotEmpty())loaded=true }
+ val filterVisibility = remember { androidx.compose.animation.core.MutableTransitionState(filters) }
+ filterVisibility.targetState = filters
  val animateMail=loaded && !list.isScrollInProgress && search.isEmpty()
  LazyColumn(Modifier.fillMaxSize().testTag("inbox-list"),state=list,verticalArrangement=Arrangement.spacedBy(8.dp)){
   item("inbox-header"){
@@ -64,7 +66,10 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
     Box(Modifier.size(44.dp).dccPress(CircleShape){filters=!filters},Alignment.Center){Glyph(R.drawable.dcc_filter,18,if(active)c.ac else c.mu,if(active)"Filters · active" else "Filters")}
    }
   }
-  if(filters)item("mail-filters"){
+  if (filters || filterVisibility.currentState || !filterVisibility.isIdle) item("mail-filters"){
+   androidx.compose.animation.AnimatedVisibility(visibleState=filterVisibility,
+    enter=androidx.compose.animation.expandVertically(Motion.move()),
+    exit=androidx.compose.animation.shrinkVertically(Motion.leave())) {
    Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),Arrangement.spacedBy(6.dp)){
      listOf("all","school","work","personal").forEach{a->
@@ -86,6 +91,7 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
      }
      MailControls(state,model)
     }
+   }
    }
   }
   if(search.isBlank())item("brief"){

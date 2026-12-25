@@ -144,7 +144,7 @@ class MailReaderTest {
    compose.waitUntil(5000){model.hermes.ownerFence()!=null}
    compose.setContent{val state by model.state.collectAsStateWithLifecycle(); CompositionLocalProvider(LocalInspectionMode provides true,LocalContext provides uiContext){DccTheme{Workspace(state,model::signIn,model::refresh,model::signOut,model::complete,model::feedback,initialDestination=Destination.Inbox,projectModel=model)}}}
    // Open filters, select account, collapse filters before scrolling/anchor capture.
-   compose.onNodeWithContentDescription("Filters").performScrollTo().performClick();compose.onNodeWithContentDescription("Filters").performClick()
+   compose.onNodeWithContentDescription("Filters").performScrollTo().performClick()
    compose.onNodeWithTag("mail-account-personal").performScrollTo().performClick()
    compose.onNodeWithContentDescription("Filters · active").performScrollTo().performClick() // collapse
    // Materialize lazy children, enter shared query matching all messages.

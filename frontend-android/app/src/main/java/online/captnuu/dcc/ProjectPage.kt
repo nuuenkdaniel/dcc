@@ -120,10 +120,13 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
  val shape=RoundedCornerShape(20.dp)
  val active=planner.optJSONArray("projects").objects().count{it.getJSONObject("data").optString("status")=="active"}
  LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
-  item("header"){TabHeader("Projects","$active active",settings,create,enabled,top)}
-  item("filter"){
-   val options=listOf("active","complete","all")
-   Segment(options.map{it.cap()},options.indexOf(filter),"project-filter-"){change(options[it])}
+  item("header"){
+   Column {
+    TabHeader("Projects","$active active",settings,create,enabled,top)
+    Spacer(Modifier.height(4.dp))
+    val options=listOf("active","complete","all")
+    Segment(options.map{it.cap()},options.indexOf(filter),"project-filter-"){change(options[it])}
+   }
   }
   if(projects.isEmpty())item{Text(if(planner.has("projects"))"No projects in this view." else "Projects haven’t loaded yet.",color=c.mu,style=fig(15))}
   items(projects,key={it.getJSONObject("data").getString("id")}){entry->

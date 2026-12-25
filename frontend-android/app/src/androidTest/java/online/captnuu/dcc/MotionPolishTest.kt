@@ -12,6 +12,30 @@ import org.junit.Test
 class MotionPolishTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun saveConfirmationExpiresAndNeverReplacesAnError() {
+        var notice by mutableStateOf("Saving…")
+        var tab by mutableStateOf(Destination.Today)
+        compose.setContent { DccTheme(true) { SaveFeedback(notice, tab) } }
+        compose.onNodeWithText("Saving…").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        fun transition(value: String) {
+            compose.runOnUiThread { notice = value }
+            compose.mainClock.advanceTimeBy(Motion.Standard * 2L)
+        }
+        transition("Failed")
+        compose.onNodeWithText("Saved").assertDoesNotExist()
+        transition("Saved")
+        compose.onNodeWithText("Saved").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(Motion.SavedFeedback + Motion.Standard)
+        compose.onNodeWithText("Saved").assertDoesNotExist()
+        transition("Saving…")
+        transition("Saved")
+        compose.runOnUiThread { tab = Destination.Inbox }
+        compose.mainClock.advanceTimeBy(Motion.Standard * 2L)
+        compose.onNodeWithText("Saved").assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
+    }
+
     @Test fun interruptedRemovalKeepsOneRowAndAcceptsNewOrder() {
         var rows by mutableStateOf(listOf("First", "Second"))
         compose.setContent { MovingRows(rows, { it }) { name, _ -> Text(name) } }

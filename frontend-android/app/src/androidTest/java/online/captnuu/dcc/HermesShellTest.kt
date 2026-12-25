@@ -800,7 +800,7 @@ class HermesShellTest {
         compose.setContent{Shell(hermes,{hermes=hermes.copy(draft=it)})}
         assertReservedGeometry();compose.onNodeWithTag("mail-search").performScrollTo().performTextInput("Synthetic")
         dismissKeyboard()
-        compose.onNodeWithContentDescription("Filters").performScrollTo().performClick();compose.onNodeWithContentDescription("Filters").performClick()
+        compose.onNodeWithContentDescription("Filters").performScrollTo().performClick()
         compose.onNodeWithTag("mail-account-personal").performScrollTo().performClick()
         compose.onNodeWithText("Important only").performScrollTo().performClick()
         compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Synthetic message 29"))
@@ -822,7 +822,7 @@ class HermesShellTest {
     @Test fun allInboxControlsScrollAwayWhileMessagesAndDockRemainReachable(){
         var hermes by mutableStateOf(HermesState(available=true))
         compose.setContent{Shell(hermes)}
-        compose.onNodeWithContentDescription("Filters").performScrollTo().performClick();compose.onNodeWithContentDescription("Filters").performClick()
+        compose.onNodeWithContentDescription("Filters").performScrollTo().performClick()
         compose.onNodeWithText("Mail rules").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Synthetic message 29"))
         compose.onNodeWithText("Synthetic message 29").assertIsDisplayed()

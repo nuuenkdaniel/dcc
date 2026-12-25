@@ -1,5 +1,10 @@
 package online.captnuu.dcc
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.shape.CircleShape
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
@@ -85,7 +90,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
    Box(Modifier.fillMaxSize().windowInsetsPadding(if(modalOwnsIme)WindowInsets(0,0,0,0) else workspaceIme)) {
  val showTabs = (!state.restoring || state.snapshots.isNotEmpty()) && (state.signedIn || local || destination == Destination.Focus || state.snapshots.isNotEmpty())
  Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={if(showTabs)TabBar(destination,{selected=it.name},keyboardVisible) {
-  if(state.signedIn&&(projectModel!=null||hermesContent!=null))Box(modifier=Modifier.fillMaxWidth().testTag("hermes-dock").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,top=12.dp,bottom=if(keyboardVisible)0.dp else 6.dp)) {
+  if(state.signedIn&&(projectModel!=null||hermesContent!=null))Box(modifier=Modifier.fillMaxWidth().testTag("hermes-dock").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,top=6.dp,bottom=if(keyboardVisible)0.dp else 2.dp)) {
     val dockModifier=Modifier.fillMaxWidth()
     CompositionLocalProvider(LocalHermesModalVisibility provides modalVisibility){
    if(hermesContent!=null)hermesContent(dockModifier)
@@ -96,7 +101,8 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     }
   }
  }}) { padding ->
-  Column(Modifier.fillMaxSize().padding(padding).testTag("workspace-page").clipToBounds().padding(horizontal=20.dp)) {
+  Box(Modifier.fillMaxSize().padding(padding)) {
+  Column(Modifier.fillMaxSize().testTag("workspace-page").clipToBounds().padding(horizontal=20.dp)) {
    val topInset = if (showTabs) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
    Column(Modifier.layout { measurable, constraints ->
     val content = measurable.measure(constraints.offset(vertical = -topInset.roundToPx()))
@@ -104,7 +110,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     layout(content.width, content.height + inset) { content.placeRelative(0, inset) }
    }) {
    if(showTabs&&!keyboardVisible&&!androidx.compose.ui.platform.LocalInspectionMode.current)UpdateControl(compact=true)
-   if(showTabs && state.notice.isNotBlank() && state.notice!="Workspace refreshed" && state.notice!="Signed in") Text(state.notice,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   if(showTabs && state.notice.isNotBlank() && state.notice !in listOf("Workspace refreshed","Signed in","Saving…","Saved")) Text(state.notice,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(state.busy&&state.snapshots.isEmpty()&&showTabs) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=8.dp))
    if(selected=="Prices")Text("Price tracker retired; stored history is preserved.",style=MaterialTheme.typography.bodySmall)
    }
@@ -117,6 +123,8 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     Destination.Projects->ProjectPage(state,projectModel,onRefresh,onComplete,onSettings={settings=true})
    } } }
   }
+  if (showTabs) SaveFeedback(state.notice, destination, Modifier.align(Alignment.BottomCenter))
+  }
  }
  }
   if(settings) EditorOverlay(false,false,{settings=false}){close->
@@ -126,6 +134,30 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
    }
   }
 }
+// Feedback overlays the viewport so saving cannot move the user's next tap.
+@Composable internal fun SaveFeedback(notice: String, tab: Destination, modifier: Modifier = Modifier) {
+ if (notice != "Saving…" && notice != "Saved") return
+ val saving = notice == "Saving…"
+ var confirmed by rememberSaveable(notice) { mutableStateOf(notice == "Saved") }
+ val origin = remember(notice) { tab }
+ LaunchedEffect(confirmed, tab) {
+  if (confirmed) {
+   if (tab == origin) delay(Motion.SavedFeedback)
+   confirmed = false
+  }
+ }
+ AnimatedVisibility(
+  visible = saving || (confirmed && origin == tab), modifier = modifier.padding(bottom = 4.dp),
+  enter = fadeIn(Motion.move(Motion.Fast)), exit = fadeOut(Motion.leave(Motion.Fast))
+ ) {
+  val c = LocalDccColors.current
+  Surface(shape = CircleShape, color = c.sf2, shadowElevation = 2.dp) {
+   Text(if (saving) "Saving…" else "Saved", Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+    .semantics { liveRegion = LiveRegionMode.Polite }, color = c.ink, style = fig(14,600))
+  }
+ }
+}
+
 @Composable private fun FocusScreen(model:TimerModel?=if(androidx.compose.ui.platform.LocalInspectionMode.current)null else viewModel(),onRefresh:()->Unit={},onSettings:()->Unit={}) {
  val timer = model?.state?.collectAsStateWithLifecycle()?.value ?: TimerState()
  val timerLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle

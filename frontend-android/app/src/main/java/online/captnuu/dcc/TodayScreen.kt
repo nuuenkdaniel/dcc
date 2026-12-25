@@ -110,23 +110,23 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
                 statusInset=inset,changeMonth=if(month)({choose(date.plusMonths(it))}) else null)
         }
         item("today-view") {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             banners()
             if(!offline)Segment(listOf("Day","Month"),if(month)1 else 0){ mode(it==1) }
         }
         if(!offline)item("dates") {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
             DateShift(if(month)date.withDayOfMonth(1) else date.minusDays(date.dayOfWeek.value-1L)) { anchor ->
                 val shown=if(month)anchor.withDayOfMonth(minOf(anchor.lengthOfMonth(),date.dayOfMonth)) else anchor.plusDays(date.dayOfWeek.value-1L)
                 CalendarGrid(shown,month,dots,choose)
             }
         }
         item("schedule") {
-            if(!offline)Spacer(Modifier.height(18.dp))
+            if(!offline)Spacer(Modifier.height(10.dp))
             DateShift(date) { day -> Schedule(if(month)day.label("EEEE, MMMM d") else "Schedule",events(day),month,newEvent,open,prepare) }
         }
         if(!month)item("tasks") {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
             DateShift(date) { tasks(it) }
         }
     }
