@@ -128,7 +128,7 @@ class TodayTasksWidget : AppWidgetProvider() {
                         .appendPath(row?.key ?: "add").appendPath(row?.revision?.toString() ?: "").build())
                     .putExtra("owner", owner).putExtra("date", date)
                     .putExtra("key", row?.key).putExtra("revision", row?.revision ?: 0)
-                return if (row == null) PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+                return if (row == null) PendingIntent.getActivity(context, 0, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
                 else PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
             }
             views.setOnClickPendingIntent(R.id.widget_title, open)

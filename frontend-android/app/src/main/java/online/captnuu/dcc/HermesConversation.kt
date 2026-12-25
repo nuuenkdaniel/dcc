@@ -109,7 +109,7 @@ internal fun submittedOf(v:JSONObject):HermesSubmitted {
     if(v.has("chat"))require(v.get("chat") is Boolean&&!answer)
     return HermesSubmitted(v.getString("rootKey"),v.getString("turnKey"),v.getString("text"),answer,v.getLong("expiresAt"),parent,question,v.optBoolean("closed",false),context,v.optBoolean("chat",false))
 }
-data class HermesState(val draft:String="",val answer:String="",val view:String?=null,val receipt:String?=null,val busy:Boolean=false,val notice:String="",val available:Boolean=false,val rootKey:String?=null,val attemptKey:String?=null,val editedAfterSubmit:Boolean=false,val submitted:HermesSubmitted?=null,val timeline:List<HermesChatEntry> = emptyList(),val historyPruned:Boolean=false,val historyReady:Boolean=false,val ownerKey:String?=null,val contextVersion:Int=0,val settledReceiptKey:String?=null,val draftContext:String?=null,val replyVersion:Int=0,val storageStatus:HermesStorageStatus=HermesStorageStatus.READY,val canRecoverSeparately:Boolean=false,val receiptCheck:HermesReceiptCheck=HermesReceiptCheck.IDLE,val legacyTimeline:List<HermesChatEntry> = emptyList(),val chatVersion:Int=0,val displaySyncVersion:Int=0){
+data class HermesState(val draft:String="",val answer:String="",val view:String?=null,val receipt:String?=null,val busy:Boolean=false,val notice:String="",val available:Boolean=false,val rootKey:String?=null,val attemptKey:String?=null,val editedAfterSubmit:Boolean=false,val submitted:HermesSubmitted?=null,val timeline:List<HermesChatEntry> = emptyList(),val historyPruned:Boolean=false,val historyReady:Boolean=false,val ownerKey:String?=null,val contextVersion:Int=0,val settledReceiptKey:String?=null,val draftContext:String?=null,val replyVersion:Int=0,val storageStatus:HermesStorageStatus=HermesStorageStatus.READY,val canRecoverSeparately:Boolean=false,val receiptCheck:HermesReceiptCheck=HermesReceiptCheck.IDLE,val legacyTimeline:List<HermesChatEntry> = emptyList(),val chatVersion:Int=0,val displaySyncVersion:Int=0,val archive:List<HermesChatEntry> = emptyList()){
     val storageReady:Boolean get()=storageStatus==HermesStorageStatus.READY
     val receiptChecking:Boolean get()=receiptCheck==HermesReceiptCheck.CHECKING
     val conversationFirst:Boolean get()=chatVersion==1||submitted?.chat==true
@@ -119,7 +119,8 @@ data class HermesOwnerFence(val owner:String,val generation:Long)
 
 /** Bounded encrypted client state. It is not an outbox: reconnection ONLY reads
  * receipts, and cannot replay a start or answer. All AI/effects stay on server. */
-class HermesConversationController(private val scope:CoroutineScope,private val storageFor:(String)->SessionStorage,private val api:suspend (JSONObject)->JSONObject,private val now:()->Long={System.currentTimeMillis()},private val recoveryStorageFor:((String)->SessionStorage)?=null,private val receiptTimeoutMillis:Long=HERMES_RECEIPT_TIMEOUT_MS,private val chatStorageFor:((String)->SessionStorage)?=null,private val legacyRecoveryStorageFor:((String)->SessionStorage)?=null,private val onDisplaySync:(JSONObject,HermesOwnerFence)->Unit={_,_->},private val recoveryTiming:HermesChatRecoveryTiming=HermesChatRecoveryTiming()) {
+class HermesConversationController(private val scope:CoroutineScope,private val storageFor:(String)->SessionStorage,private val api:suspend (JSONObject)->JSONObject,private val now:()->Long={System.currentTimeMillis()},private val recoveryStorageFor:((String)->SessionStorage)?=null,private val receiptTimeoutMillis:Long=HERMES_RECEIPT_TIMEOUT_MS,private val chatStorageFor:((String)->SessionStorage)?=null,private val legacyRecoveryStorageFor:((String)->SessionStorage)?=null,private val onDisplaySync:(JSONObject,HermesOwnerFence)->Unit={_,_->},private val recoveryTiming:HermesChatRecoveryTiming=HermesChatRecoveryTiming(),private val archiveStorageFor:((String)->SessionStorage)?=null) {
+    private var archive:HermesArchive?=null
     init{require(receiptTimeoutMillis in 1..HERMES_RECEIPT_TIMEOUT_MS)}
     private val mutable=MutableStateFlow(HermesState())
     val state=mutable.asStateFlow()
@@ -161,7 +162,7 @@ class HermesConversationController(private val scope:CoroutineScope,private val 
     private var retained=JSONArray()
     fun ownerFence():HermesOwnerFence?=owner?.let{HermesOwnerFence(it,generation)}
     fun isCurrent(fence:HermesOwnerFence):Boolean=owner==fence.owner&&generation==fence.generation
-    fun unbind(){generation++;operationGeneration++;readSequence++;job?.cancel();readJob?.cancel();expiryJob?.cancel();owner=null;storage=null;clientId=UUID.randomUUID().toString();usedChars=0;usedBytes=0;expiresAt=now()+HERMES_TTL_MS;retained=JSONArray();legacyHistory=emptyList();mutable.value=HermesState()}
+    fun unbind(){generation++;operationGeneration++;readSequence++;job?.cancel();readJob?.cancel();expiryJob?.cancel();owner=null;storage=null;archive=null;clientId=UUID.randomUUID().toString();usedChars=0;usedBytes=0;expiresAt=now()+HERMES_TTL_MS;retained=JSONArray();legacyHistory=emptyList();mutable.value=HermesState()}
     private fun scheduleExpiry(){
         if(!mutable.value.storageReady){expiryJob?.cancel();return}
         expiryJob?.cancel();val contextExpiry=mutable.value.draftContext?.let{JSONObject(it).getJSONArray("entries").objects().minOfOrNull{e->e.getLong("at")+HERMES_TTL_MS}}?:Long.MAX_VALUE
@@ -212,6 +213,13 @@ class HermesConversationController(private val scope:CoroutineScope,private val 
             try{persist()}catch(_:Exception){return}
         }else{blockedSlots[slot()]?.let{block(it);return};if(chatStorageFor!=null)mutable.value=mutable.value.copy(draft=legacyDraft)}
         mutable.value=mutable.value.copy(legacyTimeline=legacyHistory)
+        try {
+            archive = archiveStorageFor?.invoke(nextOwner)?.let(::HermesArchive)
+            archive?.let { mutable.value = mutable.value.copy(archive=it.merge(it.read(), mutable.value.timeline)) }
+        } catch (_:Exception) {
+            archive = null
+            mutable.value = mutable.value.copy(notice="Older messages couldn’t be loaded on this phone.")
+        }
         scheduleExpiry()
     }
     /** Explicit local fork only. The original encrypted file is never read back
@@ -547,7 +555,7 @@ class HermesConversationController(private val scope:CoroutineScope,private val 
         val text=when(failure.category){
             HermesDeliveryCategory.AUTH->"Sign in again to check this reply."
             HermesDeliveryCategory.EXPIRED->"This reply is no longer available."
-            else->"I couldn’t confirm the result. You can check this message again."
+            else->"I couldn’t confirm the result. Check DCC before trying again."
         }
         mutable.value=s.copy(busy=false,notice=if(s.storageReady)"" else s.notice,timeline=s.timeline.map{
             if(it.id=="chat-status:$turn")it.copy(kind="unknown",text=text) else it
@@ -570,7 +578,12 @@ class HermesConversationController(private val scope:CoroutineScope,private val 
         val withSync=if(freshSync)timeline+HermesChatEntry(syncId,sent.rootKey,sent.turnKey,"assistant","reply","Saved — syncing…",expiry,settled=true) else timeline
         val next=current.copy(busy=false,rootKey=null,attemptKey=null,view=null,receipt=v.getJSONObject("receipt").toString(),submitted=sent.copy(closed=true,expiresAt=expiry),timeline=withSync,notice="")
         val durable=persist(next)
-        mutable.value=durable;scheduleExpiry()
+        mutable.value = try {
+            archive?.let { durable.copy(archive=it.merge(current.archive, durable.timeline)) } ?: durable
+        } catch (_:Exception) {
+            durable.copy(notice="This reply couldn’t be saved to your long-term history.")
+        }
+        scheduleExpiry()
         if(freshSync)ownerFence()?.let{onDisplaySync(JSONObject(v.toString()),it)}
     }
     internal fun displaySyncFeedback(fence:HermesOwnerFence,turn:String,text:String){
@@ -631,7 +644,9 @@ class HermesConversationController(private val scope:CoroutineScope,private val 
         if(!s.storageReady)return
         if(s.busy||s.rootKey!=null){mutable.value=s.copy(notice="Check the current receipt or explicitly close the unresolved request first. Chat history was not cleared.");return}
         val protected=s.timeline.filter{!it.settled}.map{it.rootKey?:it.turnKey}.toSet()
-        mutable.value=s.copy(timeline=s.timeline.filter{(it.rootKey?:it.turnKey) in protected},historyPruned=false,historyReady=true,submitted=s.submitted?.takeIf{it.rootKey in protected},receipt=s.receipt?.takeIf{r->s.timeline.any{!it.settled&&it.turnKey==JSONObject(r).getString("key")}},notice=if(protected.isEmpty())"Settled local chat cleared. Saved records were not changed." else "Settled local chat cleared; unresolved receipts and claims were retained.")
+        try { owner?.let { archiveStorageFor?.invoke(it)?.clear() } }
+        catch (_:Exception) { mutable.value=s.copy(notice="Couldn’t clear local chat history.");return }
+        mutable.value=s.copy(archive=emptyList(),timeline=s.timeline.filter{(it.rootKey?:it.turnKey) in protected},historyPruned=false,historyReady=true,submitted=s.submitted?.takeIf{it.rootKey in protected},receipt=s.receipt?.takeIf{r->s.timeline.any{!it.settled&&it.turnKey==JSONObject(r).getString("key")}},notice=if(protected.isEmpty())"Settled local chat cleared. Saved records were not changed." else "Settled local chat cleared; unresolved receipts and claims were retained.")
         try{persist()}catch(_:Exception){mutable.value=s.copy(storageStatus=mutable.value.storageStatus,canRecoverSeparately=mutable.value.canRecoverSeparately,notice=mutable.value.notice)}
     }
 }

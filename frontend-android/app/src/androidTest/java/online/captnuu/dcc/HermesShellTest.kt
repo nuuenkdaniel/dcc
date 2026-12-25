@@ -44,6 +44,30 @@ import java.util.concurrent.CopyOnWriteArrayList
 // sync regression uses the real model with memory storage and terminating HTTP.
 // No real auth cookie, mail/provider request, timer service or signing.
 class HermesShellTest {
+    @Test fun olderMessagesLoadInPagesWithoutToolRows(){
+        val messages=(1..42).map { index ->
+            HermesChatEntry("reply:$index",null,"$index","assistant","reply","Response $index",1L,true)
+        }
+        val state=HermesState(historyReady=true,chatVersion=1,archive=messages,
+            timeline=listOf(messages.last().copy(id="sync:42",text="Diagnostic")))
+        compose.setContent { DccTheme { HermesComposer(state,{},{},{},{},docked=true) } }
+        openChat()
+        compose.onNodeWithText("Response 42").assertIsDisplayed()
+        compose.onNodeWithText("Diagnostic").assertDoesNotExist()
+        compose.onNodeWithText("Check reply").assertDoesNotExist()
+        val history=compose.onNodeWithTag("hermes-chat-history")
+        history.performScrollToIndex(0)
+        compose.onNodeWithText("Response 23").assertIsDisplayed()
+        compose.onNodeWithText("Load more messages").performClick()
+        compose.onNodeWithText("Response 23").assertIsDisplayed()
+        history.performScrollToIndex(0)
+        compose.onNodeWithText("Response 3").assertIsDisplayed()
+        compose.onNodeWithText("Load more messages").performClick()
+        history.performScrollToIndex(0)
+        compose.onNodeWithText("Response 1").assertIsDisplayed()
+        compose.onNodeWithText("Load more messages").assertDoesNotExist()
+    }
+
     private val compose=createAndroidComposeRule<ComponentActivity>()
     private val failureArtifacts=SyntheticUiFailureArtifacts(compose)
     @get:Rule val rules:RuleChain=RuleChain.outerRule(compose).around(failureArtifacts)

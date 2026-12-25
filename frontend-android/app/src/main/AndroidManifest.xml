@@ -12,7 +12,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_tasks_widget" />
         </receiver>
-        <activity android:name=".WidgetTaskActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@style/Theme.Dcc.Widget" />
+        <activity android:name=".WidgetTaskActivity" android:taskAffinity="" android:exported="false" android:excludeFromRecents="true" android:theme="@style/Theme.Dcc.Widget" />
         <receiver android:name=".TimerReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
