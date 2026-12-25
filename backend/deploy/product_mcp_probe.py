@@ -240,7 +240,7 @@ def run_probe(argv, phase, model=False):
     invalid = False
     diagnostic = None
     try:
-        names = register_mcp_servers({'dcc_product_probe':{'command':argv[0],'args':argv[1:],
+        names = register_mcp_servers({'dcc_product_probe':{'protocol':'handshake','command':argv[0],'args':argv[1:],
             'tools':{'include':sorted(PRODUCT_TOOLS)},'sampling':{'enabled':False}}})
         expected = {'mcp__dcc_product_probe__' + t for t in PRODUCT_TOOLS}
         if type(names) is not list or len(names) != len(expected) or set(names) != expected or any(registry.get_toolset_for_tool(name)!='mcp-dcc_product_probe' for name in names):

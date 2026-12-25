@@ -256,6 +256,7 @@ class RuntimeTests(unittest.TestCase):
             config = register.call_args.args[0]['dcc_task']
             self.assertEqual(config['env']['DCC_TASK_CALLBACK_CAPABILITY'], TOKEN)
             self.assertNotIn(TOKEN, repr(config['args']))
+            self.assertEqual(config['protocol'], 'handshake')
             self.assertEqual(config['sampling'], {'enabled':False})
             self.assertEqual(config['tools']['include'], sorted(runtime.TOOLS))
             options = factory.call_args.kwargs

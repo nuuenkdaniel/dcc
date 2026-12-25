@@ -159,6 +159,7 @@ class InstalledRuntime:
         from tools.mcp.manager import register_mcp_servers
         # Verified explicit in-memory stdio config. No profile config edits.
         return register_mcp_servers({"dcc_probe": {
+            "protocol": "handshake",
             "command": argv[0], "args": argv[1:],
             "tools": {"include": sorted(TOOLS)}, "sampling": {"enabled": False},
         }})

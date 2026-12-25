@@ -174,6 +174,7 @@ class InstalledBindingTests(unittest.TestCase):
         result = probe(self.runtime, argv)
         self.assertEqual(result["status"], "discovery_only")
         self.register.assert_called_once_with({"dcc_probe": {
+            "protocol": "handshake",
             "command": argv[0], "args": argv[1:],
             "tools": {"include": ["create_task", "list_tasks", "set_task_completed"]},
             "sampling": {"enabled": False},

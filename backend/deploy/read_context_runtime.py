@@ -105,7 +105,7 @@ def run_helper(payload):
             os.chmod(path, 0o600)
             stream.write(raw)
         try:
-            names = register_mcp_servers({'dcc_context':{'command':'/usr/bin/python3',
+            names = register_mcp_servers({'dcc_context':{'protocol':'handshake','command':'/usr/bin/python3',
                 'args':[str(Path(__file__).with_name('task_action_launcher.py')), '--read-context-server'],
                 'env':{'DCC_READ_CONTEXT_DIRECTORY':directory},'tools':{'include':sorted(TOOLS)},'sampling':{'enabled':False}}})
             expected = {'mcp__dcc_context__' + name for name in TOOLS}

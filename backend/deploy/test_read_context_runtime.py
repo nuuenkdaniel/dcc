@@ -83,6 +83,7 @@ class ContextTests(unittest.TestCase):
             self.assertEqual(runtime.run_helper({'instruction':'Return suggestions only.','context':{'text':'synthetic private supplied material'}}),{'suggestions':[]})
             config=register.call_args.args[0]['dcc_context']
             self.assertEqual(config['tools']['include'],['read_context','submit_proposal'])
+            self.assertEqual(config['protocol'], 'handshake')
             self.assertEqual(config['sampling'],{'enabled':False})
             self.assertEqual(config['args'][-1],'--read-context-server')
             self.assertNotIn('synthetic private supplied material',repr(factory.call_args))
