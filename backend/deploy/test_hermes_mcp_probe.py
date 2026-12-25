@@ -159,8 +159,8 @@ class InstalledBindingTests(unittest.TestCase):
         self.modules = patch.dict(sys.modules, {
             "tools": package,
             "tools.registry": types.SimpleNamespace(registry=self.registry),
-            "tools.mcp_tool_discovery": types.SimpleNamespace(register_mcp_servers=self.register),
-            "tools.mcp_tool_lifecycle": types.SimpleNamespace(shutdown_mcp_servers=self.shutdown),
+            "tools.mcp.manager": types.SimpleNamespace(register_mcp_servers=self.register),
+            "tools.mcp.runtime": types.SimpleNamespace(shutdown_mcp_servers=self.shutdown),
             "run_agent": types.SimpleNamespace(AIAgent=self.factory),
             "model_tools": types.SimpleNamespace(get_tool_definitions=self.get_definitions),
         })

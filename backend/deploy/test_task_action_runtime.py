@@ -21,8 +21,8 @@ def exercise_product_schemas(schemas):
     names={'mcp__dcc_task__'+t for t in runtime.PRODUCT_TOOLS}
     agent=types.SimpleNamespace(tools=schemas,valid_tool_names=names,run_conversation=Mock(return_value={}),close=Mock())
     modules={'tools':types.ModuleType('tools'),
-        'tools.mcp_tool_discovery':types.SimpleNamespace(register_mcp_servers=Mock(return_value=sorted(names))),
-        'tools.mcp_tool_lifecycle':types.SimpleNamespace(shutdown_mcp_servers=Mock()),
+        'tools.mcp.manager':types.SimpleNamespace(register_mcp_servers=Mock(return_value=sorted(names))),
+        'tools.mcp.runtime':types.SimpleNamespace(shutdown_mcp_servers=Mock()),
         'tools.registry':types.SimpleNamespace(registry=types.SimpleNamespace(get_toolset_for_tool=lambda _n:'mcp-dcc_task')),
         'run_agent':types.SimpleNamespace(AIAgent=Mock(return_value=agent))}
     modules['tools'].__path__=[]
@@ -88,19 +88,38 @@ class RelayTests(unittest.TestCase):
             self.assertEqual(dict(os.environ), {})
 
 
+def memory_parameters():
+    fields = {key: {'type': 'string'} for key in ('action', 'content', 'old_text')}
+    fields['action']['enum'] = ['add', 'patch', 'remove']
+    item = {'type': 'object', 'properties': fields, 'required': ['action'], 'additionalProperties': False}
+    return {'type': 'object', 'required': ['target', 'operations'], 'properties': {
+        'target': {'type': 'string', 'enum': ['memory', 'user']},
+        'operations': {'type': 'array', 'items': item}}}
+
+
 class RuntimeTests(unittest.TestCase):
+    def test_memory_batch_scope(self):
+        params = memory_parameters()
+        self.assertTrue(runtime.valid_memory_schema(params))
+        params['properties']['target']['enum'].append('external')
+        self.assertFalse(runtime.valid_memory_schema(params))
+        params = memory_parameters()
+        params['properties']['operations']['items']['properties']['action']['enum'].append('execute')
+        self.assertFalse(runtime.valid_memory_schema(params))
+        self.assertFalse(runtime.valid_memory_schema({'properties': {}}))
+
     def test_opted_in_runtime_returns_only_validated_final_response(self):
         names = ['mcp__dcc_task__' + name for name in sorted(runtime.PRODUCT_TOOLS - {'request_clarification'})]
         schemas = [{'type':'function','function':{'name':n,'parameters':{'type':'object','properties':{}}}} for n in names]
         next(s for s in schemas if s['function']['name'].endswith('__get_operation_status'))['function']['parameters'].update(properties={'operationKey':{'type':'string'}},required=['operationKey'],additionalProperties=False)
         agent = types.SimpleNamespace(tools=schemas,valid_tool_names=set(names),run_conversation=Mock(),close=Mock())
         modules = {'tools':types.ModuleType('tools'),
-                   'tools.mcp_tool_discovery':types.SimpleNamespace(register_mcp_servers=Mock(return_value=names)),
-                   'tools.mcp_tool_lifecycle':types.SimpleNamespace(shutdown_mcp_servers=Mock()),
+                   'tools.mcp.manager':types.SimpleNamespace(register_mcp_servers=Mock(return_value=names)),
+                   'tools.mcp.runtime':types.SimpleNamespace(shutdown_mcp_servers=Mock()),
                    'tools.registry':types.SimpleNamespace(registry=types.SimpleNamespace(get_toolset_for_tool=lambda _n:'mcp-dcc_task')),
                    'run_agent':types.SimpleNamespace(AIAgent=Mock(return_value=agent))}
         modules['tools'].__path__=[]
-        memory_schema={'type':'function','function':{'name':'memory','parameters':{'type':'object','properties':{name:{'type':'string'} for name in ('action','target','content','old_text')}}}}
+        memory_schema={'type':'function','function':{'name':'memory','parameters':memory_parameters()}}
         def build_agent(**options):
             agent.tools=[s for s in agent.tools if s['function']['name']!='memory']
             agent.valid_tool_names.discard('memory')
@@ -144,14 +163,14 @@ class RuntimeTests(unittest.TestCase):
             legacy_name='mcp__dcc_task__request_clarification'
             legacy_schema={'type':'function','function':{'name':legacy_name,'parameters':{'type':'object','properties':{}}}}
             agent.tools=schemas+[legacy_schema];agent.valid_tool_names=set(names+[legacy_name])
-            modules['tools.mcp_tool_discovery'].register_mcp_servers.return_value=names+[legacy_name]
+            modules['tools.mcp.manager'].register_mcp_servers.return_value=names+[legacy_name]
             self.assertNotIn('completion',runtime.run_action(TOKEN,EXPIRY,'Synthetic',True))
             legacy=runtime.run_action(TOKEN,EXPIRY,'Synthetic',True,reply_version=1)
             self.assertEqual(legacy['completion']['assistantText'],'Actual synthetic café reply 🙂')
             self.assertIn('task_topics',modules['run_agent'].AIAgent.call_args.kwargs['ephemeral_system_prompt'])
             self.assertEqual(modules['run_agent'].AIAgent.call_args.kwargs['max_iterations'],8)
             agent.tools=schemas;agent.valid_tool_names=set(names)
-            modules['tools.mcp_tool_discovery'].register_mcp_servers.return_value=names
+            modules['tools.mcp.manager'].register_mcp_servers.return_value=names
             for invalid in ['', 'x'*2049, '界'*1400, '\ud800', 'bad\x00', {'tool':'create_task'}, TOKEN]:
                 agent.run_conversation.return_value={'completed':True,'final_response':invalid,'messages':['not a fallback']}
                 self.assertNotIn('assistantText',runtime.run_action(TOKEN,EXPIRY,'Synthetic',True,reply_version=1,chat_version=1)['completion'])
@@ -188,8 +207,8 @@ class RuntimeTests(unittest.TestCase):
         register = Mock(return_value=names)
         agent = types.SimpleNamespace(tools=schemas,valid_tool_names=set(names),run_conversation=Mock(return_value={}),close=Mock())
         modules = {'tools':types.ModuleType('tools'),
-                   'tools.mcp_tool_discovery':types.SimpleNamespace(register_mcp_servers=register),
-                   'tools.mcp_tool_lifecycle':types.SimpleNamespace(shutdown_mcp_servers=Mock()),
+                   'tools.mcp.manager':types.SimpleNamespace(register_mcp_servers=register),
+                   'tools.mcp.runtime':types.SimpleNamespace(shutdown_mcp_servers=Mock()),
                    'tools.registry':types.SimpleNamespace(registry=types.SimpleNamespace(get_toolset_for_tool=lambda _name:'mcp-dcc_task')),
                    'run_agent':types.SimpleNamespace(AIAgent=Mock(return_value=agent))}
         modules['tools'].__path__=[]
@@ -222,8 +241,8 @@ class RuntimeTests(unittest.TestCase):
         factory = Mock(return_value=agent)
         modules = {
             'tools': types.ModuleType('tools'),
-            'tools.mcp_tool_discovery': types.SimpleNamespace(register_mcp_servers=register),
-            'tools.mcp_tool_lifecycle': types.SimpleNamespace(shutdown_mcp_servers=shutdown),
+            'tools.mcp.manager': types.SimpleNamespace(register_mcp_servers=register),
+            'tools.mcp.runtime': types.SimpleNamespace(shutdown_mcp_servers=shutdown),
             'tools.registry': types.SimpleNamespace(registry=types.SimpleNamespace(get_toolset_for_tool=lambda _name:'mcp-dcc_task')),
             'run_agent': types.SimpleNamespace(AIAgent=factory),
         }

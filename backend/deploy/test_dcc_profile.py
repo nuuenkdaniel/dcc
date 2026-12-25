@@ -57,16 +57,19 @@ class ProfileTests(unittest.TestCase):
             with self.assertRaises(ValueError):dcc_profile.validate_profile(home,home)
 
     def test_memory_is_the_only_extra_tool_and_schema_drift_is_detectable(self):
+        from test_task_action_runtime import memory_parameters
         selected={'list_tasks'}
         tools=[{'type':'function','function':{'name':'mcp__dcc_task__list_tasks','parameters':{'type':'object','properties':{}}}},
-               {'type':'function','function':{'name':'memory','parameters':{'type':'object','properties':{key:{'type':'string'} for key in ('action','target','content','old_text')}}}}]
+               {'type':'function','function':{'name':'memory','parameters':memory_parameters()}}]
         names={t['function']['name'] for t in tools}
         group=lambda name:'memory' if name=='memory' else 'mcp-dcc_task'
         baseline=runtime.schema_snapshot(tools,names,selected,'dcc_task',group,memory=True)
         with self.assertRaises(ValueError):runtime.schema_snapshot(tools,names,selected,'dcc_task',group)
         with self.assertRaises(ValueError):runtime.schema_snapshot(tools,names,selected,'dcc_task',lambda _: 'shell',memory=True)
-        tools[1]['function']['parameters']['properties']['extra']={'type':'string'}
+        tools[1]['function']['description']='Changed description'
         self.assertNotEqual(baseline,runtime.schema_snapshot(tools,names,selected,'dcc_task',group,memory=True))
+        tools[1]['function']['parameters']['properties']['extra']={'type':'string'}
+        with self.assertRaises(ValueError):runtime.schema_snapshot(tools,names,selected,'dcc_task',group,memory=True)
         tools[1]['function']['name']='terminal'
         with self.assertRaises(ValueError):runtime.schema_snapshot(tools,{'terminal','mcp__dcc_task__list_tasks'},selected,'dcc_task',group,memory=True)
 
