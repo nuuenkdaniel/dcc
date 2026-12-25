@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.*
   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
    Label("Workspace")
    Column(Modifier.fillMaxWidth().background(c.sf,shape)){
-    SettingsRow(R.drawable.dcc_shield,if(state.signedIn)"Signed in" else "Local workspace","dcc.home.captnuu.online · "+if(state.online)"Connected" else "Offline")
+    SettingsRow(R.drawable.dcc_shield,if(state.signedIn)"Signed in" else "Local workspace","dcc.home.captnuu.online · "+state.connectionLabel())
     if(state.signedIn)MailControls(state,model,true)
     SettingsRow(R.drawable.dcc_bell,"Timer alerts",when{!alerts.notifications->"Notifications are off";!alerts.precise->"Precise alarms are off";else->"On"}){permissions=true}
    }

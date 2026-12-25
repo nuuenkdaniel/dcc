@@ -31,7 +31,17 @@ private const val ORIGIN = "https://dcc.home.captnuu.online"
 internal const val MAIL_MAX_DECODED_BYTES = 2 * 1024 * 1024
 internal const val MAIL_MAX_WIRE_BYTES = MAIL_MAX_DECODED_BYTES * 6 + 4096 // bounded before parse; JSON string escaping worst case
 internal const val MAIL_CACHE_AUTHORITY_FILE = "mail-read-owner.enc"
-data class WorkspaceState(val restoring:Boolean=false,val restorePending:Boolean=false,val signedIn:Boolean=false,val busy:Boolean=false,val notice:String="Sign in to connect to your workspace.",val pending:List<String> = emptyList(),val snapshots:Map<String,String> = emptyMap(),val online:Boolean=false,val legacyDrafts:List<String> = emptyList(),val failedWrite:String?=null)
+data class WorkspaceState(val restoring:Boolean=false,val restorePending:Boolean=false,val signedIn:Boolean=false,val busy:Boolean=false,val notice:String="Sign in to connect to your workspace.",val pending:List<String> = emptyList(),val snapshots:Map<String,String> = emptyMap(),val online:Boolean=false,val legacyDrafts:List<String> = emptyList(),val failedWrite:String?=null,val reconnecting:Boolean=false)
+
+internal fun WorkspaceState.refreshConnection(failed: Boolean): WorkspaceState =
+    copy(reconnecting = failed && (signedIn || restorePending))
+
+internal fun WorkspaceState.connectionLabel() = when {
+    reconnecting -> "Reconnecting…"
+    online -> "Connected"
+    else -> "Offline"
+}
+
 internal fun parseMailHtmlPayload(raw:String,wireCap:Int=MAIL_MAX_WIRE_BYTES):WorkspaceModel.MailHtmlResult {
     require(raw.toByteArray(Charsets.UTF_8).size<=wireCap){"Formatted message is too large to cache safely."}
     val result=JSONObject(raw)
@@ -151,9 +161,10 @@ class WorkspaceModel internal constructor(application:Application,private val de
       if(dependencies.registerConnectivity)viewModelScope.launch {
         while(true){
             delay(2000)
-            if(mutable.value.signedIn&&connected()){
-                checkWorkspaceWrites()
-                if(foreground&&System.currentTimeMillis()-lastRead>=15000)refresh()
+            val state = mutable.value
+            if ((state.signedIn || state.restorePending) && connected()) {
+                if (state.signedIn) checkWorkspaceWrites()
+                if (foreground && !state.restoring && System.currentTimeMillis()-lastRead>=15000) refresh()
             }
         }
       }
@@ -165,12 +176,22 @@ class WorkspaceModel internal constructor(application:Application,private val de
         };restoreSession() }
         catch(_:Exception){
             val retained=withContext(Dispatchers.IO){sessions.hasSession()}
-            mutable.value=mutable.value.copy(restorePending=retained&&!mutable.value.signedIn,notice=if(retained)"Connection unavailable. Saved sign-in retained; retry to load data." else "Session unavailable. Please sign in again.")
+            val cached = retained && mutable.value.snapshots.isNotEmpty()
+            mutable.value = mutable.value.copy(
+                restorePending = retained && !mutable.value.signedIn,
+                reconnecting = retained,
+                notice = when {
+                    cached -> ""
+                    retained -> "Connection unavailable. Saved sign-in retained; retry to load data."
+                    else -> "Session unavailable. Please sign in again."
+                }
+            )
         }
         finally {mutable.value=mutable.value.copy(restoring=false,busy=false)}
     } }
     override fun onCleared(){displaySyncJob?.cancel();hermes.unbind();connectivity?.unregisterNetworkCallback(networkCallback);super.onCleared()}
     private suspend fun restoreSession() {
+        lastRead = System.currentTimeMillis()
         if(!withContext(Dispatchers.IO){sessions.hasSession()}) {hermes.unbind();mutable.value=WorkspaceState();return}
         val result=JSONObject(request("/api/v1/auth/session"))
         if(!result.getBoolean("authenticated")) {
@@ -292,8 +313,12 @@ class WorkspaceModel internal constructor(application:Application,private val de
         if(mutable.value.busy)return
         mutable.value=mutable.value.copy(busy=true)
         viewModelScope.launch {
-            try { block() } catch(e:Exception) {
-                mutable.value=mutable.value.copy(notice=e.message?:"Connection unavailable")
+            try { block() }
+            catch (cancel: CancellationException) { throw cancel }
+            catch (e: Exception) {
+                val message = if (e is java.io.IOException) "Couldn’t connect to DCC. Please try again."
+                    else e.message ?: "Connection unavailable"
+                mutable.value = mutable.value.copy(notice = message)
             } finally { mutable.value=mutable.value.copy(busy=false) }
         }
     }
@@ -495,12 +520,18 @@ class WorkspaceModel internal constructor(application:Application,private val de
         updateConnectivity()
         val fence=hermes.ownerFence()
         val names=mutableListOf("task","planner","calendar")
-        if(lastRead-lastMailRead>=60000){names.add("mail");lastMailRead=lastRead}
+        if(lastRead-lastMailRead>=60000) names.add("mail")
+        var connectionFailed = false
         for(name in names){
-            try{refreshDataset(name,fence)}
+            try {
+                refreshDataset(name,fence)
+                if (name == "mail") lastMailRead = lastRead
+            }
             catch(e:CancellationException){throw e}
+            catch (_: java.io.IOException) { connectionFailed = true }
             catch(_:Exception){if(!mutable.value.signedIn)break}
         }
+        if (mutable.value.signedIn) mutable.value = mutable.value.refreshConnection(connectionFailed)
         checkWorkspaceWrites()
     }
     suspend fun api(path:String,body:JSONObject?=null):JSONObject {
@@ -649,7 +680,21 @@ class WorkspaceModel internal constructor(application:Application,private val de
         val fresh=request("/api/v1/planner/snapshot")
         mutable.value=mutable.value.copy(snapshots=mutable.value.snapshots+("planner" to fresh))
     }
-    fun refresh()=operation { if(mutable.value.signedIn){bindHermes(api("/api/v1/auth/session"));refreshAll()} else restoreSession() }
+    fun refresh() = operation {
+        // Throttle failed session lookups too. A background DNS failure must
+        // never overwrite a save warning or take up space above every tab.
+        lastRead = System.currentTimeMillis()
+        try {
+            if (mutable.value.signedIn) {
+                bindHermes(api("/api/v1/auth/session"))
+                refreshAll()
+            } else restoreSession()
+        } catch (failure: java.io.IOException) {
+            val state = mutable.value
+            if (!state.signedIn && !state.restorePending) throw failure
+            mutable.value = state.refreshConnection(true)
+        }
+    }
     fun signOut()=operation {
         writes.clear()
         receiptOwner=null
