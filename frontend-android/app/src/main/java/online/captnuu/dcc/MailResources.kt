@@ -1,5 +1,7 @@
 package online.captnuu.dcc
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -60,11 +62,22 @@ internal class MailResourceOwner(
  fun dispose(){
   val toCancel:Array<okhttp3.Call>
   val toClose:Array<java.io.Closeable>
-  synchronized(callLock){ disposed=true; toCancel=calls.toTypedArray(); calls.clear(); toClose=bodies.toTypedArray(); bodies.clear() }
-  toCancel.forEach{runCatching{it.cancel()}}
-  toClose.forEach{runCatching{it.close()}}
-  client.dispatcher.executorService.shutdown()
-  client.connectionPool.evictAll()
+  // Compose and WebView can both release this document. Revoke access
+  // immediately, then close sockets off main, independently of the reader UI.
+  synchronized(callLock){
+   if(disposed) return
+   disposed=true
+   toCancel=calls.toTypedArray()
+   calls.clear()
+   toClose=bodies.toTypedArray()
+   bodies.clear()
+  }
+  Dispatchers.IO.asExecutor().execute {
+   toCancel.forEach{runCatching{it.cancel()}}
+   toClose.forEach{runCatching{it.close()}}
+   client.dispatcher.executorService.shutdown()
+   client.connectionPool.evictAll()
+  }
  }
 
  private fun blockedResult()=MailFetchResult(403,null)

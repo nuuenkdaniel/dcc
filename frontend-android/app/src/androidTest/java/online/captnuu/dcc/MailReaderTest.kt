@@ -259,6 +259,13 @@ class MailReaderTest {
    waitForRenderedHtmlTitle("Synthetic image message")
    assertAccessibilityHeading("Synthetic image heading")
    compose.waitUntil(10000){imageCalls.any{it.url.host=="img.example.test"}}
+   repeat(3) {
+    compose.onNodeWithText("Text").performClick()
+    compose.waitUntil(10000){compose.onAllNodesWithTag("mail-reader-text").fetchSemanticsNodes().isNotEmpty()}
+    compose.onNodeWithTag("mail-reader-text").assertTextContains("Plain")
+    compose.onNodeWithText("Formatted").performClick()
+    waitForRenderedHtmlTitle("Synthetic image message")
+   }
    val safe=imageCalls.first{it.url.host=="img.example.test"}
    assertNull("Resource client must not forward Authorization",safe.header("Authorization"))
    assertNull("Resource client must not forward Cookie",safe.header("Cookie"))

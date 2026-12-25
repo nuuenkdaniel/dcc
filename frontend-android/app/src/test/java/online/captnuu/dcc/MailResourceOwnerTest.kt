@@ -89,6 +89,7 @@ class MailResourceOwnerTest {
  @Test fun disposeDuringStalledBodyClosesOwnedOperationAndRefusesLateFetch(){
   val bodyStarted=CountDownLatch(1)
   val releaseBody=CountDownLatch(1)
+  val closedBy=java.util.concurrent.atomic.AtomicReference<Thread>()
   val bodyClosed=CountDownLatch(1)
   val resultRef=AtomicReference<MailFetchResult?>(null)
   val owner=MailResourceOwner(MailResourceBudgets(maxBodyBytes=64,maxAggregateBytes=64,callTimeoutMs=5000,readTimeoutMs=5000)){ req ->
@@ -104,7 +105,7 @@ class MailResourceOwnerTest {
      return -1
     }
     override fun timeout(): Timeout = Timeout.NONE
-    override fun close(){ closed=true; bodyClosed.countDown() }
+    override fun close(){ closedBy.compareAndSet(null, Thread.currentThread()); closed=true; bodyClosed.countDown() }
    }
    Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
     .header("Content-Type","image/png")
@@ -115,10 +116,13 @@ class MailResourceOwnerTest {
   t.start()
   assertTrue("stalled body did not start", bodyStarted.await(5,TimeUnit.SECONDS))
   owner.dispose() // must close tracked body/cancel call; fetch should unblock and fail closed
+  owner.dispose() // WebView release and composition disposal can both run
+  assertEquals(403, owner.fetchImageResult("https://images.example.com/immediate.png").statusCode)
   t.join(5000)
   assertNotNull("fetch should complete after dispose", resultRef.get())
   assertEquals(403, resultRef.get()!!.statusCode)
   assertTrue("dispose should close owned body stream", bodyClosed.await(2,TimeUnit.SECONDS))
+  assertNotSame("Never close network resources on the disposing thread",Thread.currentThread(),closedBy.get())
   releaseBody.countDown()
   assertEquals(403, owner.fetchImageResult("https://images.example.com/late.png").statusCode)
  }
