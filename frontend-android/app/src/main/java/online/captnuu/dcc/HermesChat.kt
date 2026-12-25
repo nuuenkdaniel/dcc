@@ -241,6 +241,16 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                 val latest=entries.lastOrNull()
                 val signature=latest?.id.orEmpty()
                 val bottom=entries.lastIndex+(if(shortViewport)1 else 0)+(if(more)1 else 0)
+                var pageAnchor by remember { mutableStateOf<Pair<String,Int>?>(null) }
+                LaunchedEffect(limit){
+                    val (id,offset)=pageAnchor?:return@LaunchedEffect
+                    val index=entries.indexOfFirst{it.id==id}
+                    if(index>=0){
+                        withFrameNanos { }
+                        list.scrollToItem(index+(if(shortViewport)1 else 0)+(if(more)1 else 0),-offset)
+                    }
+                    pageAnchor=null
+                }
                 LaunchedEffect(signature,imeBottom>0){
                     val following=list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let{it>=list.layoutInfo.totalItemsCount-1}?:true
                     if(entries.isNotEmpty()){
@@ -264,14 +274,10 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                         if(shortViewport)item(key="chat-heading"){Text("Hermes",style=MaterialTheme.typography.titleLarge)}
                         if(more)item(key="older"){
                             TextButton(onClick={
-                                val anchor=list.layoutInfo.visibleItemsInfo.firstOrNull { it.key==entries.first().id }
-                                val added=minOf(20,history.size-limit)
-                                limit+=added
-                                if(anchor!=null){
-                                    val heading=if(shortViewport)1 else 0
-                                    val button=if(history.size>limit)1 else 0
-                                    list.requestScrollToItem(heading+button+added,-anchor.offset)
-                                }
+                                val firstMessageIndex=if(shortViewport)2 else 1
+                                val anchor=list.layoutInfo.visibleItemsInfo.firstOrNull{it.index==firstMessageIndex}
+                                pageAnchor=entries.first().id to (anchor?.offset?:0)
+                                limit+=20
                             },modifier=Modifier.fillMaxWidth()){Text("Load more messages")}
                         }
                         if(entries.isEmpty())item{Text("What can I help with?",style=MaterialTheme.typography.titleMedium)}

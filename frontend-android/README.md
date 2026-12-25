@@ -49,6 +49,21 @@ HTML rendering uses platform WebView with JavaScript/file/content/bridge/geoloca
 
 ### Active conversation-first chat
 
+#### Android 0.3.5 chat history
+
+The phone stores up to 100 completed exchanges per account in encrypted
+`hermes-archive-<owner>-v1.enc`. On upgrade it imports available message pairs.
+Expired text cannot be recovered. The archive is for display only. It never
+supplies model context, permissions, receipts or pending actions. The latest
+20 messages open first. **Load more messages** adds up to 20 older messages.
+**New conversation** asks before clearing saved chat on this device.
+Signing out removes the conversation from memory. Signing back in to the
+same account can restore it.
+
+A pending reply shows an animated indicator. Automatic read-only recovery
+continues in the background. A successful turn shows one assistant response.
+See `HermesArchiveTest` and `HermesShellTest.olderMessagesLoadInPagesWithoutToolRows`.
+
 #### Automatic assistant-write visibility
 
 Discovery advertises `conversationDisplaySyncVersion: 1`. Updated native requests
@@ -68,10 +83,9 @@ ordinary Tasks renderer. No-tool/missing-fact replies initiate no domain reads.
 Calendar reads use only `/api/v1/calendar/snapshot`, never provider refresh POST.
 The six-attempt schedule is 0, 5, 15, 30, 50 and 75 seconds from calendar readback
 start, with 12 seconds per request and a 90-second enclosing display-sync budget.
-Tests can inject shorter timing through the internal synthetic-host seam. Current
-status is attached to its turn: Saved — syncing, confirmed, conflict, read failure,
-or saved but not yet visible. Tool-summary text is labelled historical when a
-current visibility status exists; natural assistant prose is not rewritten.
+Tests can inject shorter timing through the internal synthetic-host seam.
+Sync status and tool summaries stay in the recovery timeline. Chat hides
+diagnostic rows and flags unverified effects in the relevant reply.
 
 Confirmation requires the exact calendar/resource SHA-256/UID/mutation marker,
 start/end, all-day and occurrence identity in the authoritative cached snapshot.
@@ -79,7 +93,7 @@ Same-title events and newer timestamps alone cannot confirm. Deletion, series
 changes or missing identity remain pending rather than deriving success from
 absence or one occurrence. Cache coverage/provider latency can outlast the budget.
 X/reopen does not restart polling; owner, turn, editor generation, expiry and
-cancellation fence late results. Process restore shows interrupted refresh status
+cancellation fence late results. Process restore retains interrupted refresh status
 without automatically restarting it or replaying writes.
 
 Focused source targets: `HermesDisplaySyncTest`, and the task/calendar visibility
@@ -114,9 +128,7 @@ assistant text or tool summary replaces the pending bubble; a running receipt
 alone is not final evidence. A newer intent/Send, owner/auth/storage/expiry
 change or explicit manual receipt check fences/cancels old recovery; unsent draft
 edits can survive. Local acceptance is saved before releasing the original claim.
-Outcome can remain honestly unconfirmed when the budget is exhausted. Source is
-**unreleased/not phone-installed**; a user-reported phone-off-Tailscale `/health`
-PASS is not proof of the original intermittent cause or a phone fix.
+Outcome can remain honestly unconfirmed when the budget is exhausted.
 
 Content-free delivery feedback distinguishes AUTH, HTTP with numeric status,
 TIMEOUT, NETWORK, DECODE, INVALID and STORAGE; failed lookup feedback separately
@@ -146,7 +158,7 @@ still blocks writes unless an explicit separate recovery is saved; no storage/
 key clearing is used to escape old state. Old task data and server journals are
 not migrated.
 
-Current history remains bounded at 40 entries / 64 KiB with reply-space
+The recovery timeline remains bounded at 40 entries / 64 KiB with reply-space
 reservation, owner/operation fences, TTL and protected-save-before-dispatch.
 Natural assistant text is preserved; separate **Tool results** facts are grounded
 in MCP results, not inferred from prose keywords. Neither prose nor scripted
@@ -338,9 +350,9 @@ scroll and receipt/recreation regressions; these are UNRUN, including test-APK
 compilation. Parent must verify real IME/rotation on an approved disposable device.
 `HermesChatHistoryTest` covers optional encrypted-state timeline migration, stable
 turns, independent request keys, owner/TTL fences and protected-history bounds.
-History is non-authoritative (40 entries / 64 KiB UTF-8 / 24-hour transcript TTL);
+The recovery timeline is non-authoritative (40 entries / 64 KiB UTF-8 / 24-hour transcript TTL);
 only settled groups may be pruned. Unresolved records can block new sends.
-The source-only full-screen-chat changes are UNRUN. Parent's synthetic
+The synthetic
 `HermesShellTest.fullWindowVisualAcceptanceCompactChatImeMultiTurnReceiptAndClosedTasks`
 generates `full-window-compact.png`, `full-window-chat-ime.png`,
 `full-window-multi-turn-receipt.png` and `full-window-closed-tasks.png` under the
