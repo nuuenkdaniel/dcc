@@ -52,7 +52,11 @@ class HermesShellTest {
             timeline=listOf(messages.last().copy(id="sync:42",text="Diagnostic")))
         compose.setContent { DccTheme { HermesComposer(state,{},{},{},{},docked=true) } }
         openChat()
-        compose.onNodeWithText("Response 42").assertIsDisplayed()
+        // Exercise the same keyboard-open, Back, then scroll sequence as the phone.
+        compose.waitUntil(5000){compose.onNodeWithTag("hermes-chat").fetchSemanticsNode().config[HermesChatImeBottom]>0}
+        compose.waitUntil(5000){compose.onNodeWithText("Response 42").isDisplayed()}
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitUntil(5000){compose.onNodeWithTag("hermes-chat").fetchSemanticsNode().config[HermesChatImeBottom]==0}
         compose.onNodeWithText("Diagnostic").assertDoesNotExist()
         compose.onNodeWithText("Check reply").assertDoesNotExist()
         val history=compose.onNodeWithTag("hermes-chat-history")
