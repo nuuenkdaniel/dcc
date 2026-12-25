@@ -2,11 +2,11 @@ import {useRef,useState,useCallback} from 'react'
 import {protectedFetch} from './auth'
 import {useWorkspaceSession} from './workspaceSession'
 import {useAutomaticRead,useWorkspaceWrites} from './workspaceWrites'
-export type Project={origin?:'hermes';planSummary?:string;planError?:string;kind?:'assignment'|'project';resources?:{name:string;text:string}[];id:string;title:string;category:string;description:string;deadline:string;importance:number;remainingMinutes:number;progress:string;status:string}
+export type Project={jiraSite?:string;jiraKey?:string;origin?:'hermes';planSummary?:string;planError?:string;kind?:'assignment'|'project';resources?:{name:string;text:string}[];id:string;title:string;category:string;description:string;deadline:string;importance:number;remainingMinutes:number;progress:string;status:string}
 export type Exam={id:string;calendarId:string;uid:string;recurrenceId:string|null;start:string;allDay:boolean;title:string}
 export type Topic={id:string;title:string;notes:string;minutes:number}
 export type Preparation={id:string;title:string;event:Exam;startDate:string;status:string;topics:Topic[];progress:string}
-export type Action={source?:'manual-project';origin?:'hermes';needsRescheduling?:boolean;assignmentStep?:boolean;id:string;projectId:string;preparationId?:string;topicId?:string;feedback?:string;important?:boolean;title:string;notes:string;minutes:number;date:string;completed:boolean;dismissed:boolean}
+export type Action={jiraKey?:string;jiraSite?:string;source?:'manual-project'|'jira';origin?:'hermes';needsRescheduling?:boolean;assignmentStep?:boolean;id:string;projectId:string;preparationId?:string;topicId?:string;feedback?:string;important?:boolean;title:string;notes:string;minutes:number;date:string;completed:boolean;dismissed:boolean}
 export type Entry<T>={kind:string;version:number;data:T}
 type Change={kind:'project'|'action'|'preparation';version:number;data:Project|Action|Preparation}
 type Snapshot={preparations?:Entry<Preparation>[];projects:Entry<Project>[];actions:Entry<Action>[];status:{summary?:string;error?:string;requested?:boolean;last_success?:string}}

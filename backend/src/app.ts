@@ -1,3 +1,4 @@
+import {jiraRoutes,jiraActions} from './jira.js'
 import {workspaceWriteRoutes,processCalendarWrite,type CalendarOperations} from './workspace-writes.js'
 import {manualTaskRoutes} from './manual-tasks.js'
 import {tellHermes} from './tell-hermes.js'
@@ -116,7 +117,13 @@ export function buildApp(options: { taskActions?:TaskActions; workspaceCalendar?
     })
     priceRoutes(scope) // Retired compatibility endpoints never touch storage.
     if(options.plannerPool){manualTaskRoutes(scope,options.plannerPool);mailRoutes(scope,options.plannerPool);workspaceWriteRoutes(scope,options.plannerPool,authenticatedOwner,options.workspaceCalendar)}
-    scope.get('/api/v1/planner/snapshot',async(_request,reply)=>options.plannerPool?plannerSnapshot(options.plannerPool):reply.code(503).send({error:'Planner unavailable'}))
+    if(options.plannerPool&&options.auth) jiraRoutes(scope,options.plannerPool,options.auth.password)
+    scope.get('/api/v1/planner/snapshot',async(_request,reply)=>{
+      if(!options.plannerPool)return reply.code(503).send({error:'Planner unavailable'})
+      const snapshot=await plannerSnapshot(options.plannerPool)
+      snapshot.actions.push(...await jiraActions(options.plannerPool))
+      return snapshot
+    })
     const revision={type:'integer',minimum:1,maximum:2147483647}
     const identifier={type:'string',format:'uuid'}
     scope.post<{Body:ProjectClear}>('/api/v1/planner/clear-project-tasks',{schema:{body:{

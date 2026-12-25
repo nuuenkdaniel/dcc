@@ -188,3 +188,15 @@ test('multiple selected suggestions queue from one render and partial local fail
  expect(save.mock.calls.filter(([,data])=>(data as {title:string}).title==='First task')).toHaveLength(1)
  expect(screen.queryByDisplayValue('Second task')).not.toBeInTheDocument()
 })
+
+test('Jira tickets and manual tasks share a project with distinct source tags',()=>{
+ const task={id:'1',projectId:existingProject.id,title:'Local task',date:'2026-10-12',minutes:30,notes:'',completed:false,dismissed:false}
+ render(<Projects planner={archivePlanner({actions:[
+  {...task,source:'manual-project'},
+  {...task,id:'2',source:'jira',jiraSite:'meet-pebble',jiraKey:'PEB-42',title:'Imported ticket',date:''}
+ ]})}/>)
+ expect(screen.getByText('Manual')).toBeTruthy()
+ expect(screen.getByText('Jira')).toBeTruthy()
+ expect(screen.getByText('PEB-42').getAttribute('href')).toBe('https://meet-pebble.atlassian.net/browse/PEB-42')
+ expect(screen.queryByLabelText('Complete Imported ticket')).toBeNull()
+})

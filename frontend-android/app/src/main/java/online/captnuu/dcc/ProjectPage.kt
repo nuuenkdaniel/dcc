@@ -109,7 +109,7 @@ internal data class ProjectRemoval(val id:String,val title:String,val version:In
 }
 internal fun projectRemoval(planner:JSONObject,entry:JSONObject,fence:HermesOwnerFence?):ProjectRemoval?{
  val d=entry.getJSONObject("data")
- val tasks=projectTasks(planner,d).filterNot{it.getJSONObject("data").has("preparationId")}
+ val tasks=projectTasks(planner,d).filterNot{it.getJSONObject("data").has("preparationId")||it.getJSONObject("data").optString("source")=="jira"}
  if(fence==null||entry.optBoolean("pending")||tasks.isEmpty()||tasks.any{it.optBoolean("pending")})return null
  return ProjectRemoval(d.getString("id"),d.optString("title"),entry.optInt("version"),
   tasks.associate{it.getJSONObject("data").getString("id") to it.optInt("version")},tasks.count{it.done()},fence)
@@ -250,24 +250,35 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
    ProjectProgress(area,tasks,true)
    if(tasks.isEmpty())Label("No tasks yet. Ask Hermes to add tasks to this project.")
    val groups=tasks.groupBy{when{
+    it.getJSONObject("data").optString("source")=="jira"->"Assigned to me"
     it.done()->"Done"
     it.getJSONObject("data").dateOf("date")?.isBefore(today.plusDays((8-today.dayOfWeek.value).toLong()))==true->"This week"
     else->"Later"
    }}
-   listOf("This week","Later","Done").forEach{group->groups[group]?.let{rows->
+   listOf("Assigned to me","This week","Later","Done").forEach{group->groups[group]?.let{rows->
     Column{
      Text(group,color=c.ink,style=fig(17,700))
      rows.forEach{task->
       val a=task.getJSONObject("data")
       key(a.getString("id")){
-       var notes by rememberSaveable{mutableStateOf(false)}
-       val date=a.dateOf("date")
-       val dismissed=a.optBoolean("dismissed")
-       val label=when{date==null->"Unscheduled";task.done()->date.format(DateTimeFormatter.ofPattern("MMM d"));date==today->"Today";else->date.shortDay()}
-       CheckRow(DayTask(a.getString("id"),a.optString("title"),task.done(),saving=task.optBoolean("pending")),enabled&&!dismissed,
-        {if(!it.completed)view.lightTick();complete(task,!it.completed)},{notes=!notes},detail=label+(if(!task.done())" · ${a.optInt("minutes")} min" else "")+(if(dismissed)" · Dismissed" else ""))
-       if(a.optString("notes").isNotBlank())MotionTextButton(onClick={notes=!notes}){Text(if(notes)"Hide notes" else "Task notes")}
-       if(notes&&a.optString("notes").isNotBlank())Text(a.optString("notes"),color=c.mu,style=fig(14))
+       if(a.optString("source")=="jira"){
+        val uri=androidx.compose.ui.platform.LocalUriHandler.current
+        val ticket=a.getString("jiraKey")
+        val site=a.getString("jiraSite")
+        MotionTextButton(onClick={uri.openUri("https://$site.atlassian.net/browse/$ticket")}){
+         Text("Jira · $ticket · "+a.optString("title"))
+        }
+       }else{
+        val origin=if(a.optString("source")=="manual-project"&&a.optString("origin")!="hermes")"Manual" else "Hermes"
+        var notes by rememberSaveable{mutableStateOf(false)}
+        val date=a.dateOf("date")
+        val dismissed=a.optBoolean("dismissed")
+        val label=when{date==null->"Unscheduled";task.done()->date.format(DateTimeFormatter.ofPattern("MMM d"));date==today->"Today";else->date.shortDay()}
+        CheckRow(DayTask(a.getString("id"),a.optString("title"),task.done(),saving=task.optBoolean("pending")),enabled&&!dismissed,
+         {if(!it.completed)view.lightTick();complete(task,!it.completed)},{notes=!notes},detail="$origin · "+label+(if(!task.done())" · ${a.optInt("minutes")} min" else "")+(if(dismissed)" · Dismissed" else ""))
+        if(a.optString("notes").isNotBlank())MotionTextButton(onClick={notes=!notes}){Text(if(notes)"Hide notes" else "Task notes")}
+        if(notes&&a.optString("notes").isNotBlank())Text(a.optString("notes"),color=c.mu,style=fig(14))
+       }
       }
      }
     }
