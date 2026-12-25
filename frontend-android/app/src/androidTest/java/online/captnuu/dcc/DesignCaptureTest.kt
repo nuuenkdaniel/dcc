@@ -21,6 +21,86 @@ import org.junit.Rule
 import org.junit.Test
 
 class DesignCaptureTest {
+    @Test fun editors() {
+        val frames=mapOf("Task" to 844,"Step" to 844,"NewEvent" to 912,"Event" to 900,"DeleteEvent" to 844)
+        var frame by mutableStateOf("Task")
+        var dark by mutableStateOf(true)
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3f,1f)) {
+                DccTheme(dark) {
+                    val c=LocalDccColors.current
+                    key(frame,dark) {
+                        Box(Modifier.requiredSize(390.dp,frames.getValue(frame).dp).background(c.bg).testTag("capture"),contentAlignment=androidx.compose.ui.Alignment.BottomCenter) {
+                            val new=frame=="NewEvent"
+                            val event=EventForm(if(new)"" else "Linear algebra lecture",if(new)"" else "Room 204","",false,
+                                "2026-12-03T10:00",if(new)"2026-12-03T11:00" else "2026-12-03T11:15","School")
+                            if(frame.endsWith("Event")){
+                                Box(Modifier.wrapContentHeight(androidx.compose.ui.Alignment.Top,unbounded=true).requiredHeight(frames.getValue(if(new)"NewEvent" else "Event").dp)){
+                                    EventPage(event,listOf("School","Work","Personal","Club").map{it to it},if(new)null else "School",
+                                        false,true,"",{},{},{},{},{},0.dp,0.dp)
+                                }
+                                if(frame=="DeleteEvent"){
+                                    Box(Modifier.fillMaxSize().background(c.scrim))
+                                    DeleteEventSheet(event,{},0.dp){}
+                                }
+                            }else{
+                                Box(Modifier.fillMaxSize().padding(horizontal=20.dp)){
+                                    TodayPage(date,false,dots,{events},androidx.compose.foundation.lazy.rememberLazyListState(),
+                                        {},{},{},{},{},{},0.dp) { TaskList(tasks,"",{},{},true,{},{},listOf("algebra")) }
+                                }
+                                Box(Modifier.fillMaxSize().background(c.scrim))
+                                val step=frame=="Step"
+                                val title=if(step)"Eigenvalues practice" else tasks.tasks.first().title
+                                val form=TaskForm(title,if(step)"Problem set 5, questions 2 to 8. Check the repeated root case." else "",
+                                    date.toString(),!step,step,"review",if(step)30 else null,step)
+                                TaskSheet(form,{},{},{},true,if(step)title else "Edit task",if(step)"Linear algebra final" else "",today=date,inset=0.dp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for(name in frames.keys)for(night in listOf(true,false)){
+            compose.runOnIdle{frame=name;dark=night}
+            compose.waitForIdle()
+            capture(name+if(night)"" else "Light")
+        }
+    }
+
+    @Test fun readOnlyEventAllowsPreparationButNoWrite() {
+        var prepared=false
+        compose.setContent {DccTheme(true) {
+            EventPage(EventForm("Review","Room 5","",false,"2026-12-03T10:00","2026-12-03T11:15","School"),
+                emptyList(),"School",true,true,"",{},{},{error("write")},{error("delete")},{prepared=true})
+        }}
+        compose.onNodeWithText("School calendar · Read-only").assertExists()
+        compose.onNodeWithText("Save changes").assertDoesNotExist()
+        compose.onNodeWithText("Delete").assertDoesNotExist()
+        compose.onNodeWithText("Prepare for this").performScrollTo().performClick()
+        compose.runOnIdle{check(prepared)}
+    }
+
+    @Test fun backMidEntryProtectsDirtyDraft() {
+        var open by mutableStateOf(true)
+        compose.mainClock.autoAdvance=false
+        compose.setContent { DccTheme(true) {
+            if(open)EditorOverlay(true,true,{open=false}) { close ->
+                SheetBody("Edit task",close){androidx.compose.material3.Text("Draft")}
+            }
+        } }
+        compose.mainClock.advanceTimeBy(Motion.Fast.toLong())
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.mainClock.advanceTimeBy(Motion.Enter.toLong())
+        compose.onNodeWithText("Keep editing").performClick()
+        compose.mainClock.advanceTimeBy(Motion.Enter.toLong())
+        compose.onNodeWithText("Draft").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.mainClock.advanceTimeBy(Motion.Enter.toLong())
+        compose.onNodeWithText("Discard").performClick()
+        compose.mainClock.advanceTimeBy(Motion.Enter*2L)
+        compose.onNodeWithText("Draft").assertDoesNotExist()
+    }
     @Test fun undoWhileSavingUsesConfirmedVersion() {
         var row by mutableStateOf(DayTask("one","Return books"))
         val writes=mutableListOf<Boolean>()

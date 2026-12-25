@@ -78,9 +78,7 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
     }
     if(creating&&model!=null)EventEditor(state,date.toString(),null,model){creating=false}
     data.entries.firstOrNull{it.optString("id")==selected}?.let { event ->
-        AlertDialog(onDismissRequest={selected=null},title={Text(event.optString("title",event.optString("summary")))},
-            text={Column {Text(eventTimeLabel(event));Text(event.optString("location"));EventActions(state,event,model)}},
-            confirmButton={TextButton(onClick={selected=null}){Text("Close")}})
+        if(model!=null)EventEditor(state,date.toString(),event,model){selected=null}
     }
     if(model!=null)data.entries.firstOrNull{it.optString("id")==study}?.let { event ->
         StudyEditor(state,event,model){study=null}

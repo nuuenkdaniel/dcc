@@ -1,6 +1,12 @@
 package online.captnuu.dcc
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,40 +25,11 @@ internal fun calendarSources(state:WorkspaceState)=state.snapshots["calendar"]?.
  JSONObject(it).optJSONArray("calendars").objects()
 }.orEmpty()
 
-@Composable fun CalendarControls(state:WorkspaceState,date:String,model:WorkspaceModel?) {
- var open by rememberSaveable{mutableStateOf(false)}
- var recover by rememberSaveable{mutableStateOf<String?>(null)}
- val failed=state.failedWrite?.let(::JSONObject)?.takeIf{it.optString("kind")=="calendar"}?.optJSONObject("body")
- val sources=remember(state.snapshots["calendar"]){calendarSources(state)}
- sources.filter{it.optBoolean("readOnly")}.forEach{
-  Text(it.optString("name")+" · Read-only",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
- }
- Row{
-  TextButton(onClick={recover=null;open=true},enabled=model!=null&&state.online&&sources.any{!it.optBoolean("readOnly")}){Text("New event")}
-  if(failed!=null)TextButton(onClick={recover=failed.toString();open=true},enabled=model!=null&&state.online){Text("Edit failed event")}
- }
- val draft=recover?.let(::JSONObject)
- val current=state.snapshots["calendar"]?.let{JSONObject(it).optJSONArray("events").objects()}.orEmpty()
- val original=draft?.optString("eventId")?.takeIf(String::isNotBlank)?.let{id->current.find{it.optString("id")==id}}
- if(open&&model!=null){
-  if(draft?.has("eventId")==true&&original==null)AlertDialog(onDismissRequest={open=false},title={Text("Event unavailable")},text={Text("The original event is unavailable. Your draft is retained.")},confirmButton={TextButton(onClick={open=false}){Text("Close")}})
-  else EventEditor(state,date,original,model,draft){open=false}
- }
-
-}
-@Composable fun EventActions(state:WorkspaceState,event:JSONObject,model:WorkspaceModel?){
- var edit by rememberSaveable(event.optString("id")){mutableStateOf(false)};var prepare by rememberSaveable(event.optString("id")){mutableStateOf(false)}
- val source=remember(state.snapshots["calendar"],event.optString("calendarId")){
-  calendarSources(state).find{it.optString("id")==event.optString("calendarId")}
- }
- val readOnly=source?.optBoolean("readOnly")==true
- if(readOnly)Text(source.optString("name")+" · Read-only",style=MaterialTheme.typography.bodySmall)
- Row{if(!readOnly)TextButton(onClick={edit=true},enabled=model!=null&&state.online&&!event.optBoolean("pending")){Text("Edit event")};TextButton(onClick={prepare=true},enabled=model!=null&&state.online&&!event.optBoolean("pending")){Text("Prepare")}}
- if(edit&&!readOnly)EventEditor(state,event.optString("start").take(10),event,model!!){edit=false}
- if(prepare)StudyEditor(state,event,model!!){prepare=false}
-}
 @Composable internal fun EventEditor(state:WorkspaceState,date:String,event:JSONObject?,model:WorkspaceModel,draft:JSONObject?=null,dismiss:()->Unit){
- val calendars=calendarSources(state).filterNot{it.optBoolean("readOnly")}
+ val sources=remember(state.snapshots["calendar"]){calendarSources(state)}
+ val calendars=sources.filterNot{it.optBoolean("readOnly")}
+ val source=sources.find{it.optString("id")==event?.optString("calendarId")}
+ val readOnly=event!=null&&(source?.optBoolean("readOnly")!=false||event.optBoolean("pending"))
  var title by rememberSaveable{mutableStateOf((draft?:event)?.optString("title")?:"")};var description by rememberSaveable{mutableStateOf((draft?:event)?.optString("description")?:"")};var location by rememberSaveable{mutableStateOf((draft?:event)?.optString("location")?:"")}
  var allDay by rememberSaveable{mutableStateOf((draft?:event)?.optBoolean("allDay")?:false)}
  fun local(value:String)=runCatching{Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDateTime().toString()}.getOrDefault(value)
@@ -60,26 +37,100 @@ internal fun calendarSources(state:WorkspaceState)=state.snapshots["calendar"]?.
  var end by rememberSaveable{mutableStateOf((draft?:event)?.optString("end")?.let{if(allDay)it else local(it)}?:"${date}T10:00")}
  var calendar by rememberSaveable{mutableStateOf((draft?:event)?.optString("calendarId")?:calendars.firstOrNull()?.optString("id").orEmpty())}
  var mutation by rememberSaveable{mutableStateOf(UUID.randomUUID().toString())};var error by rememberSaveable{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var confirm by remember{mutableStateOf(false)};val scope=rememberCoroutineScope()
- fun save(delete:Boolean=false){busy=true;scope.launch{try{
+ fun save(delete:Boolean=false){if(readOnly||busy||!state.online)return;busy=true;scope.launch{try{
   val from=calendarInstant(start,allDay);val to=calendarInstant(end,allDay);require(title.isNotBlank()&&calendar.isNotBlank()&&(if(allDay)LocalDate.parse(to)>LocalDate.parse(from) else Instant.parse(to)>Instant.parse(from))){"Choose a calendar, title and an end after the start."}
   val body=JSONObject().put("id",mutation).put("calendarId",calendar).put("title",title).put("description",description).put("location",location).put("start",from).put("end",to).put("allDay",allDay)
   event?.let{body.put("eventId",it.getString("id")).put("etag",it.optString("etag"))};if(delete)body.put("operation","delete")
   model.mutate("/api/v1/calendar/changes",body);dismiss()
  }catch(e:Exception){error=e.message?:"Save failed; draft retained"}finally{busy=false}}}
- Dialog(onDismissRequest={if(!busy)dismiss()},properties=DialogProperties(usePlatformDefaultWidth=false)){Surface(Modifier.fillMaxSize()){Column(Modifier.safeDrawingPadding().padding(16.dp)){
-  Text(if(event==null)"New event" else "Edit event",style=MaterialTheme.typography.titleLarge)
-  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   if(event==null)items(calendars){c->FilterChip(calendar==c.optString("id"),{calendar=c.optString("id");mutation=UUID.randomUUID().toString()},label={Text(c.optString("name",c.optString("id")))})}
-   item{OutlinedTextField(title,{title=it.take(500);mutation=UUID.randomUUID().toString()},label={Text("Title")},enabled=!busy,modifier=Modifier.fillMaxWidth())}
-   item{Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(allDay,{checked->allDay=checked;start=if(checked)start.take(10) else start.take(10)+"T09:00";end=if(checked)LocalDate.parse(start.take(10)).plusDays(1).toString() else start.take(10)+"T10:00";mutation=UUID.randomUUID().toString()},enabled=!busy);Text("All day")}}
-   item{OutlinedTextField(start,{start=it;mutation=UUID.randomUUID().toString()},label={Text(if(allDay)"Start · YYYY-MM-DD" else "Start · YYYY-MM-DDTHH:MM")},enabled=!busy,modifier=Modifier.fillMaxWidth())}
-   item{OutlinedTextField(end,{end=it;mutation=UUID.randomUUID().toString()},label={Text(if(allDay)"End date (exclusive)" else "End · local date and time")},enabled=!busy,modifier=Modifier.fillMaxWidth())}
-   item{OutlinedTextField(location,{location=it.take(1000);mutation=UUID.randomUUID().toString()},label={Text("Location")},enabled=!busy,modifier=Modifier.fillMaxWidth())}
-   item{OutlinedTextField(description,{description=it.take(20000);mutation=UUID.randomUUID().toString()},label={Text("Description")},enabled=!busy,modifier=Modifier.fillMaxWidth(),maxLines=8)}
-   if(event!=null)item{TextButton(onClick={confirm=true},enabled=!busy){Text("Delete this occurrence")}}
-   if(error.isNotBlank())item{Text(error,color=MaterialTheme.colorScheme.error)}
-  }
-  Row{TextButton(onClick=dismiss,enabled=!busy){Text("Cancel")};Button(onClick={save()},enabled=!busy&&state.online){Text("Save")}}
- }}}
- if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Delete event?")},text={Text("Only this occurrence is cancelled. Other recurring occurrences are preserved.")},confirmButton={TextButton(onClick={confirm=false;save(true)}){Text("Delete")}},dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
+ var dirty by rememberSaveable{mutableStateOf(false)}
+ var preparing by rememberSaveable{mutableStateOf(false)}
+ val form=EventForm(title,location,description,allDay,start,end,calendar)
+ val options=calendars.map { it.optString("id") to it.optString("name",it.optString("id")) }
+ EditorOverlay(false,dirty,dismiss,busy){close->
+    EventPage(form,options,if(event!=null)source?.optString("name")?:"Calendar" else null,readOnly,
+        state.online&&!busy,error,close,{next->
+            title=next.title.take(500);location=next.location.take(1000);description=next.description.take(20000)
+            allDay=next.allDay;start=next.start;end=next.end;calendar=next.calendar
+            mutation=UUID.randomUUID().toString();dirty=true
+        },{save()},{confirm=true},{preparing=true})
+ }
+ if(confirm)EditorOverlay(true,false,{confirm=false}){
+    DeleteEventSheet(form,it){confirm=false;save(true)}
+ }
+ if(preparing&&event!=null)StudyEditor(state,event,model){preparing=false}
+}
+
+internal data class EventForm(val title:String,val location:String,val description:String,val allDay:Boolean,
+    val start:String,val end:String,val calendar:String)
+
+@Composable internal fun DeleteEventSheet(form:EventForm,close:()->Unit,
+    inset:Dp=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),delete:()->Unit){
+    SheetBody("Delete this event?",close,inset=inset){
+        Text("${form.title} on ${runCatching{LocalDate.parse(form.start.take(10)).label("EEE, MMM d")}.getOrDefault(form.start)} will be cancelled. Other weeks stay on your calendar.",
+            style=fig(15,line=22.5f),color=LocalDccColors.current.ink)
+        Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)){
+            ActionButton("Keep it",Modifier.weight(1f),primary=false,click=close)
+            ActionButton("Delete",Modifier.weight(1f),danger=true,click=delete)
+        }
+    }
+}
+
+@Composable private fun EventTime(label:String,raw:String,allDay:Boolean,enabled:Boolean,update:(String)->Unit){
+    val c=LocalDccColors.current
+    val context=LocalContext.current
+    val date=runCatching{LocalDate.parse(raw.take(10))}.getOrNull()
+    if(date==null){DccField(label,raw,enabled=enabled,change=update);return}
+    val time=runCatching{LocalTime.parse(raw.substringAfter("T"))}.getOrDefault(LocalTime.NOON)
+    @Composable fun Picker(modifier:Modifier,name:String,value:String,icon:Int,click:()->Unit){
+        Column(modifier,Arrangement.spacedBy(6.dp)){
+            Label(name)
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).dccPress(RoundedCornerShape(14.dp),enabled,onClick=click)
+                .background(c.sf2).padding(horizontal=14.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
+                Glyph(icon,20,c.ac)
+                Text(value,color=c.ink,style=fig(16,500,true))
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)){
+        Picker(Modifier.weight(1f),label,date.label(if(date.year==LocalDate.now().year)"EEE, MMM d" else "EEE, MMM d, yyyy"),R.drawable.dcc_cal){
+            DatePickerDialog(context,{_,y,m,d->update(LocalDate.of(y,m+1,d).toString()+if(allDay)"" else "T$time")},date.year,date.monthValue-1,date.dayOfMonth).show()
+        }
+        if(!allDay)Picker(Modifier.width(120.dp),"Time",time.toString().take(5),R.drawable.dcc_timer){
+            TimePickerDialog(context,{_,h,m->update(date.atTime(h,m).toString())},time.hour,time.minute,true).show()
+        }
+    }
+}
+
+@Composable internal fun EventPage(form:EventForm,options:List<Pair<String,String>>,source:String?,readOnly:Boolean,
+    enabled:Boolean,error:String,close:()->Unit,change:(EventForm)->Unit,save:()->Unit,delete:()->Unit,prepare:()->Unit,
+    top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),bottom:Dp=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()){
+    val c=LocalDccColors.current
+    val edit=source!=null
+    val canEdit=!readOnly && enabled
+    FullPage(if(readOnly)"Event" else if(edit)"Edit event" else "New event",close,top=top,bottom=bottom,
+        footer=if(readOnly)null else ({ActionButton(if(edit)"Save changes" else "Add to calendar",Modifier.fillMaxWidth(),enabled=canEdit,click=save)})){
+        DccField("Title",form.title,placeholder="What’s happening?",emphasis=true,enabled=canEdit){change(form.copy(title=it))}
+        if(source==null)Choices("Calendar",options.map{it.second},options.indexOfFirst{it.first==form.calendar},true){change(form.copy(calendar=options[it].first))}
+        else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Box(Modifier.size(8.dp).background(c.area(source),CircleShape))
+            Text(source+" calendar"+if(readOnly)" · Read-only" else "",color=c.area(source),style=fig(13,600))
+        }
+        Box(Modifier.background(c.sf,RoundedCornerShape(20.dp)).padding(horizontal=16.dp,vertical=6.dp)){
+            ToggleRow("All day",form.allDay,enabled=canEdit){active->
+                val day=runCatching{LocalDate.parse(form.start.take(10))}.getOrNull()?:return@ToggleRow
+                change(form.copy(allDay=active,start=if(active)day.toString() else "${day}T09:00",
+                    end=if(active)day.plusDays(1).toString() else "${day}T10:00"))
+            }
+        }
+        EventTime("Starts",form.start,form.allDay,canEdit){change(form.copy(start=it))}
+        EventTime(if(form.allDay)"Ends (exclusive)" else "Ends",form.end,form.allDay,canEdit){change(form.copy(end=it))}
+        DccField("Location",form.location,placeholder="Add a place",enabled=canEdit){change(form.copy(location=it))}
+        DccField("Description",form.description,placeholder="Add details",lines=3,enabled=canEdit){change(form.copy(description=it))}
+        if(edit)Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)){
+            ActionButton("Prepare for this",Modifier.weight(1f),primary=false,icon=R.drawable.dcc_book,enabled=enabled,click=prepare)
+            if(!readOnly)ActionButton("Delete",primary=false,danger=true,icon=R.drawable.dcc_trash,enabled=canEdit,click=delete)
+        }
+        if(error.isNotEmpty())Text(error,color=c.bad,style=fig(14))
+    }
 }

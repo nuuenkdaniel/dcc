@@ -69,10 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     if(row.planned) stepId=row.id else if(online)editing=find(row.id)?.toString()
   },offline=state.signedIn&&!state.online&&state.snapshots.isNotEmpty())
   stepId?.let { actions[it] }?.let { entry ->
-   val data=entry.getJSONObject("data")
-   AlertDialog(onDismissRequest={stepId=null},title={Text(data.optString("title"))},text={
-    Column { Text(data.optString("notes"));ActionControls(entry,model) }
-   },confirmButton={TextButton(onClick={stepId=null}) { Text("Close") }})
+   val group=day.groups.firstOrNull{group->group.steps.any{it.id==stepId}}
+   PlannedEditor(entry,group?.title.orEmpty(),model){stepId=null}
   }
   if(!online&&!state.signedIn)Text("Connect to make changes",style=MaterialTheme.typography.bodySmall)
   LaunchedEffect(reviewFailed,failed?.optString("id")){if(reviewFailed && failed!=null){editing=failed.toString();reviewed()}}
@@ -87,13 +85,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
    }
   }
   if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
-  editing?.let{value->val draft=JSONObject(value)
-   AlertDialog(onDismissRequest={editing=null},title={Text("Edit task")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-    OutlinedTextField(draft.optString("title"),{editing=JSONObject(value).put("title",it.take(240)).toString()},label={Text("Title")})
-    OutlinedTextField(draft.optString("notes"),{editing=JSONObject(value).put("notes",it.take(4000)).toString()},label={Text("Notes")},maxLines=5)
-    OutlinedTextField(draft.optString("date"),{editing=JSONObject(value).put("date",it).toString()},label={Text("Date · YYYY-MM-DD")})
-    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(draft.optBoolean("important"),{editing=JSONObject(value).put("important",it).toString()});Text("Important")}
-   }},confirmButton={TextButton(onClick={if(save(draft))editing=null},enabled=online&&draft.optString("title").isNotBlank()&&runCatching{java.time.LocalDate.parse(draft.optString("date"))}.isSuccess){Text("Save")}},dismissButton={Row{TextButton(onClick={if(save(draft.put("deleted",true)))editing=null},enabled=online){Text("Delete")};TextButton(onClick={editing=null}){Text("Cancel")}}})
+  editing?.let { value ->
+   val original=rememberSaveable{value}
+   val draft=remember(value){JSONObject(value)}
+   EditorOverlay(true,value!=original,{editing=null}) { close ->
+    TaskSheet(draft.form(),{form->
+     editing=JSONObject(value).put("title",form.title).put("notes",form.notes).put("date",form.date).put("important",form.important).toString()
+    },close,{remove->
+     val submitted=JSONObject(value)
+     if(remove)submitted.put("deleted",true)
+     if(save(submitted))editing=null
+    },online,error=error)
+   }
   }
  }
 }

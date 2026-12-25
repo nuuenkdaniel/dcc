@@ -679,6 +679,8 @@ class HermesShellTest {
                 compose.onNodeWithText("Tasks",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
                 compose.onNodeWithTag("task-tools").performScrollTo().assertIsDisplayed().performClick()
                 compose.onNodeWithText("Sync tasks").assertDoesNotExist()
+                compose.onNodeWithContentDescription("Close search").performScrollTo().performClick()
+                compose.waitUntil(5000){compose.onAllNodesWithTag("main-navigation").fetchSemanticsNodes().isNotEmpty()}
                 compose.onNodeWithText("Review previous device tasks").performScrollTo().performClick()
                 compose.onNodeWithText("Unsent phone edit").assertExists()
                 assertEquals(local,preferences.getString("tasks",null))
