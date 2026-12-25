@@ -45,7 +45,7 @@ def schema_snapshot(tools, valid_names, selected, namespace, toolset_for, *, mem
         short = name.removeprefix('mcp__' + namespace + '__')
         properties = parameters['properties']
         if name == 'memory':
-            if not memory or toolset_for(name) != 'memory' or not {'action','target','content','old_text'}.issubset(properties):
+            if not memory or toolset_for(name) != 'memory' or not valid_memory_schema(parameters):
                 raise ValueError('Wrong memory scope')
             names.append(name)
             continue
@@ -63,6 +63,22 @@ def schema_snapshot(tools, valid_names, selected, namespace, toolset_for, *, mem
     if len(set(names)) != len(expected) or set(names) != expected:
         raise ValueError('Wrong scope')
     return json.dumps(sorted(tools, key=lambda t:t['function']['name']), sort_keys=True, allow_nan=False)
+
+
+def valid_memory_schema(parameters):
+    """DCC permits only Hermes built-in user and memory batch operations."""
+    props = parameters['properties']
+    if set(props) != {'target', 'operations'} or set(parameters.get('required', [])) != set(props):
+        return False
+    target, operations = props['target'], props['operations']
+    item = operations.get('items', {})
+    fields = item.get('properties', {})
+    return (target.get('type') == 'string' and set(target.get('enum', [])) == {'user', 'memory'}
+            and operations.get('type') == 'array' and item.get('type') == 'object'
+            and item.get('additionalProperties') is False and item.get('required') == ['action']
+            and set(fields) == {'action', 'content', 'old_text'}
+            and all(field.get('type') == 'string' for field in fields.values())
+            and set(fields['action'].get('enum', [])) == {'add', 'patch', 'remove'})
 
 
 def capability_environment():
@@ -133,8 +149,8 @@ def run_action(token, expiry, prompt, product=False, *, test_stdio_proxy=None, r
         raise ValueError('Invalid chat version')
     # Parent-verified APIs; the existing profile's tool_search setting is off.
     # Require direct schemas. Never monkeypatch raw schemas or permit the bridge.
-    from tools.mcp_tool_discovery import register_mcp_servers
-    from tools.mcp_tool_lifecycle import shutdown_mcp_servers
+    from tools.mcp.manager import register_mcp_servers
+    from tools.mcp.runtime import shutdown_mcp_servers
     from tools.registry import registry
     agent = None
     invalid = False

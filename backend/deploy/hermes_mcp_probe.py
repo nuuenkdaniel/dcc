@@ -156,7 +156,7 @@ class InstalledRuntime:
             raise ProbeFailure("standalone_process_required")
 
     def register(self, argv):
-        from tools.mcp_tool_discovery import register_mcp_servers
+        from tools.mcp.manager import register_mcp_servers
         # Verified explicit in-memory stdio config. No profile config edits.
         return register_mcp_servers({"dcc_probe": {
             "command": argv[0], "args": argv[1:],
@@ -311,7 +311,7 @@ class InstalledRuntime:
             raise ProbeFailure("malformed_completion_result") from None
 
     def shutdown(self):
-        from tools.mcp_tool_lifecycle import shutdown_mcp_servers
+        from tools.mcp.runtime import shutdown_mcp_servers
         shutdown_mcp_servers(timeout=15.0)
 
 

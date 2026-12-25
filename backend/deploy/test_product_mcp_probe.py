@@ -119,8 +119,8 @@ class ProductProbeTests(unittest.TestCase):
             return {'final':'never used as evidence'}
         agent.run_conversation=Mock(side_effect=conversation)
         modules={'tools':types.ModuleType('tools'),
-            'tools.mcp_tool_discovery':types.SimpleNamespace(register_mcp_servers=Mock(return_value=names)),
-            'tools.mcp_tool_lifecycle':types.SimpleNamespace(shutdown_mcp_servers=Mock()),
+            'tools.mcp.manager':types.SimpleNamespace(register_mcp_servers=Mock(return_value=names)),
+            'tools.mcp.runtime':types.SimpleNamespace(shutdown_mcp_servers=Mock()),
             'tools.registry':types.SimpleNamespace(registry=types.SimpleNamespace(get_toolset_for_tool=lambda _n:'mcp-dcc_product_probe')),
             'run_agent':types.SimpleNamespace(AIAgent=factory)}
         modules['tools'].__path__=[]
@@ -160,14 +160,14 @@ class ProductProbeTests(unittest.TestCase):
             return {'final':'not an effect receipt'}
         agent.run_conversation=Mock(side_effect=conversation)
         modules={'tools':types.ModuleType('tools'),
-            'tools.mcp_tool_discovery':types.SimpleNamespace(register_mcp_servers=register),
-            'tools.mcp_tool_lifecycle':types.SimpleNamespace(shutdown_mcp_servers=shutdown),
+            'tools.mcp.manager':types.SimpleNamespace(register_mcp_servers=register),
+            'tools.mcp.runtime':types.SimpleNamespace(shutdown_mcp_servers=shutdown),
             'tools.registry':types.SimpleNamespace(registry=types.SimpleNamespace(get_toolset_for_tool=lambda _n:'mcp-dcc_product_probe')),
             'run_agent':types.SimpleNamespace(AIAgent=factory)}
         modules['tools'].__path__=[]
         with patch.dict(sys.modules,modules):
             result=probe.run_probe(['/synthetic/node'],'cached-reads',True)
-            self.assertTrue(result['journey_pass']);self.assertEqual(result['catalog_count'],36)
+            self.assertTrue(result['journey_pass']);self.assertEqual(result['catalog_count'],len(probe.PRODUCT_TOOLS))
             self.assertEqual(register.call_args.args[0]['dcc_product_probe']['tools']['include'],sorted(probe.PRODUCT_TOOLS))
             self.assertEqual(options['max_iterations'],8)
             agent.run_conversation=Mock(return_value={'final':'all done'})

@@ -74,8 +74,8 @@ class ContextTests(unittest.TestCase):
         agent.run_conversation=Mock(side_effect=conversation)
         factory=Mock(return_value=agent)
         modules={'tools':types.ModuleType('tools'),
-            'tools.mcp_tool_discovery':types.SimpleNamespace(register_mcp_servers=register),
-            'tools.mcp_tool_lifecycle':types.SimpleNamespace(shutdown_mcp_servers=shutdown),
+            'tools.mcp.manager':types.SimpleNamespace(register_mcp_servers=register),
+            'tools.mcp.runtime':types.SimpleNamespace(shutdown_mcp_servers=shutdown),
             'tools.registry':types.SimpleNamespace(registry=types.SimpleNamespace(get_toolset_for_tool=lambda _name:'mcp-dcc_context')),
             'run_agent':types.SimpleNamespace(AIAgent=factory)}
         modules['tools'].__path__=[]

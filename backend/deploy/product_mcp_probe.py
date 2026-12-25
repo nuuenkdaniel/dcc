@@ -230,8 +230,8 @@ def validate_fixture_argv(argv):
 
 
 def run_probe(argv, phase, model=False):
-    from tools.mcp_tool_discovery import register_mcp_servers
-    from tools.mcp_tool_lifecycle import shutdown_mcp_servers
+    from tools.mcp.manager import register_mcp_servers
+    from tools.mcp.runtime import shutdown_mcp_servers
     from tools.registry import registry
     from run_agent import AIAgent
     agent = None

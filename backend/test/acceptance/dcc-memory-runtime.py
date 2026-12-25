@@ -27,8 +27,8 @@ from tools.registry import registry
 store=MemoryStore(memory_char_limit=6000,user_char_limit=4000)
 store.load_from_disk()
 phase=sys.argv[1]
-def change(**args):
-    result=json.loads(memory_tool(store=store,**args))
+def change(target,**args):
+    result=json.loads(memory_tool(store=store,target=target,operations=[args]))
     assert result.get('success') and not result.get('staged'), result
 if phase=='write':
     change(action='add',target='user',content='Synthetic preference: meetings last 30 minutes.')
@@ -42,7 +42,7 @@ elif phase=='catalog':
     import task_action_runtime as runtime
     from run_agent import AIAgent
     from tools.registry import registry
-    from tools import mcp_tool_discovery,mcp_tool_lifecycle
+    from tools.mcp import manager, runtime as mcp_runtime
     selected=runtime.PRODUCT_TOOLS-{'request_clarification'}
     def register(config):
         names=[]
@@ -60,7 +60,7 @@ elif phase=='catalog':
         called.append(True)
         return {'completed':True,'final_response':'Synthetic initialization passed.'}
     policy=lambda:{'provider':'openai','requested_provider':'openai','model':'synthetic-memory-test','api_key':'synthetic-not-a-credential','base_url':'http://127.0.0.1:1/v1'}
-    with patch.object(runtime,'require_dcc_profile',side_effect=lambda: validate_profile(Path(os.environ['HERMES_HOME']),Path(os.environ['HERMES_HOME']))),patch.object(mcp_tool_discovery,'register_mcp_servers',side_effect=register),patch.object(mcp_tool_lifecycle,'shutdown_mcp_servers'),patch.object(runtime,'agent_policy',side_effect=policy),patch.object(AIAgent,'run_conversation',model_stub):
+    with patch.object(runtime,'require_dcc_profile',side_effect=lambda: validate_profile(Path(os.environ['HERMES_HOME']),Path(os.environ['HERMES_HOME']))),patch.object(manager,'register_mcp_servers',side_effect=register),patch.object(mcp_runtime,'shutdown_mcp_servers'),patch.object(runtime,'agent_policy',side_effect=policy),patch.object(AIAgent,'run_conversation',model_stub):
         try:
             evidence=runtime.run_action('a'*64,int(time.time()*1000)+60000,'Synthetic startup, do not execute tools.',True,reply_version=1,chat_version=1)
             assert evidence['schemaCount']==35 and called
@@ -89,7 +89,7 @@ elif phase=='correct':
         agent.close()
     assert '30 minutes' in store.format_for_system_prompt('user')
     assert 'all pages' in store.format_for_system_prompt('memory')
-    change(action='replace',target='user',old_text='meetings last 30 minutes',content='Synthetic preference: meetings last 45 minutes.')
+    change(action='patch',target='user',old_text='meetings last 30 minutes',content='meetings last 45 minutes')
 elif phase=='forget':
     assert '45 minutes' in store.format_for_system_prompt('user')
     assert '30 minutes' not in store.format_for_system_prompt('user')
@@ -101,7 +101,7 @@ elif phase=='empty':
 else:
     raise AssertionError('Unknown test phase')
 assert registry.get_toolset_for_tool('memory')=='memory'
-assert {'action','target','content','old_text'} <= MEMORY_SCHEMA['parameters']['properties'].keys()
+assert set(MEMORY_SCHEMA['parameters']['properties']) == {'target','operations'}
 print(json.dumps({'phase':phase,'success':True}))
 '''
 
@@ -124,7 +124,7 @@ def main():
             result=subprocess.run([*command,phase,str(deploy)],env=env,text=True,capture_output=True,timeout=30)
             if result.returncode:
                 # Fixture errors are safe; no model/provider/auth was invoked.
-                raise AssertionError(result.stderr[-4000:])
+                raise AssertionError((phase, result.stdout[-500:], result.stderr[-2000:]))
             assert '"success": true' in result.stdout, result.stdout[-1000:]
             print(json.dumps({'phase':phase,'isolated_profile':home.name,'success':True}))
     print('PASS: full DCC+memory startup, cross-process remember/correct/forget and profile isolation; no model calls.')
