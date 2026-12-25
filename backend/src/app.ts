@@ -6,7 +6,7 @@ import {mailRoutes} from './mail.js'
 import {extractMaterial} from './study-material.js'
 import {validateOutline} from './study.js'
 import type {Pool} from 'pg'
-import {plannerSnapshot,saveEntity,requestPlan,callCurator,previewCustomProjectTasks,type Entity} from './planner.js'
+import {clearProjectTasks,type ProjectClear,plannerSnapshot,saveEntity,requestPlan,callCurator,previewCustomProjectTasks,type Entity} from './planner.js'
 import Fastify, {type FastifyServerOptions} from 'fastify'
 import type { EventChange } from './calendar-write.js'
 import { registerAuth, type AuthConfig } from './auth.js'
@@ -117,6 +117,21 @@ export function buildApp(options: { taskActions?:TaskActions; workspaceCalendar?
     priceRoutes(scope) // Retired compatibility endpoints never touch storage.
     if(options.plannerPool){manualTaskRoutes(scope,options.plannerPool);mailRoutes(scope,options.plannerPool);workspaceWriteRoutes(scope,options.plannerPool,authenticatedOwner,options.workspaceCalendar)}
     scope.get('/api/v1/planner/snapshot',async(_request,reply)=>options.plannerPool?plannerSnapshot(options.plannerPool):reply.code(503).send({error:'Planner unavailable'}))
+    const revision={type:'integer',minimum:1,maximum:2147483647}
+    const identifier={type:'string',format:'uuid'}
+    scope.post<{Body:ProjectClear}>('/api/v1/planner/clear-project-tasks',{schema:{body:{
+      type:'object',required:['projectId','version','tasks'],properties:{
+        projectId:identifier,version:revision,tasks:{type:'array',minItems:1,items:{
+          type:'object',required:['id','version'],properties:{id:identifier,version:revision}
+        }}
+      }
+    }}},async(request,reply)=>{
+      const owner=authenticatedOwner(request)
+      if(!owner||request.headers['x-dcc-workspace-owner']!==owner)return reply.code(409).send({error:'Workspace changed'})
+      if(!options.plannerPool)return reply.code(503).send({error:'Planner unavailable'})
+      const result=await clearProjectTasks(options.plannerPool,request.body)
+      return reply.code(result.code).send(result)
+    })
     scope.post<{Body:{kind:string;version:number;data:Entity}}>('/api/v1/planner/entity',{schema:{body:{type:'object',required:['kind','version','data'],additionalProperties:false,properties:{kind:{enum:['project','action','preparation']},version:{type:'integer',minimum:0},data:{type:'object',required:['id','title'],properties:{id:{type:'string',format:'uuid'},title:{type:'string',minLength:1,maxLength:240}}}}}}},async(request,reply)=>{
       if(!options.plannerPool)return reply.code(503).send({error:'Planner unavailable'})
       const result=await saveEntity(options.plannerPool,request.body.kind,request.body.version,request.body.data);return reply.code(result.code).send(result)

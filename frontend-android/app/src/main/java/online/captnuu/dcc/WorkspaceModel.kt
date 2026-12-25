@@ -204,7 +204,8 @@ class WorkspaceModel internal constructor(application:Application,private val de
         refreshAll()
     }
     internal suspend fun request(path:String,body:JSONObject?=null,ownerFence:HermesOwnerFence?=null,boundedRead:Boolean=false,maxBodyBytes:Int?=null):String {
-      val workspaceWrite=path.startsWith(workspaceWritesPath)
+      val clearing=path=="/api/v1/planner/clear-project-tasks"
+      val workspaceWrite=clearing||path.startsWith(workspaceWritesPath)
       val scoped=path=="/api/v1/hermes/conversation"||ownerFence!=null
       val fence=ownerFence?:if(scoped)hermes.ownerFence()?.takeIf{it.owner==body?.optString("workspaceOwner")} else null
       return withContext(Dispatchers.IO) {
@@ -228,7 +229,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
                 throw IllegalStateException("Sign-in required. Check credentials or sign in again.")
             }
             if(conversation&&response.code !in 200..299)throw HermesHttpFailure(status=response.code)
-            if(workspaceWrite&&response.code in listOf(400,404,409))return@withContext JSONObject().put("state",if(response.code==404)"missing" else "failed").put("code",response.code).toString()
+            if(workspaceWrite&&!clearing&&response.code in listOf(400,404,409))return@withContext JSONObject().put("state",if(response.code==404)"missing" else "failed").put("code",response.code).toString()
             if(response.code==409) throw IllegalStateException("Changed on another device. Refresh before retrying.")
             check(response.code in 200..299) { "Request failed (HTTP ${response.code})." }
             response.body
@@ -478,6 +479,23 @@ class WorkspaceModel internal constructor(application:Application,private val de
         }
     }
 
+    internal suspend fun clearProjectTasks(plan:ProjectRemoval):String {
+        check(hermes.isCurrent(plan.fence))
+        val result=try {
+            val response=withContext(Dispatchers.IO){
+                JSONObject(request("/api/v1/planner/clear-project-tasks",plan.body(),plan.fence))
+            }
+            check(response.getInt("removed")==plan.tasks.size)
+            "All tasks removed from ${plan.title}."
+        } catch(e:IllegalStateException){
+            e.message?:"Removal unconfirmed."
+        } catch(e:java.io.IOException){
+            "Removal unconfirmed. Review tasks before retrying."
+        }
+        check(hermes.isCurrent(plan.fence))
+        return try{refreshDataset("planner",plan.fence);result}
+        catch(e:Exception){"$result Refresh to see the latest tasks."}
+    }
     private suspend fun refreshDataset(name:String,fence:HermesOwnerFence?=hermes.ownerFence()){
         val path=when(name){"task"->"/api/v1/planner/manual-tasks";"mail"->"/api/v1/mail/page";else->"/api/v1/$name/snapshot"}
         val generation=(readGenerations[name]?:0L)+1

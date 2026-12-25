@@ -132,3 +132,29 @@ export async function runPlanner(pool:Pool,generate:(input:unknown)=>Promise<unk
  await c.query('UPDATE planner_runs SET day=$1,last_success=now(),error=NULL,summary=$2,requested=false,next_attempt=now() WHERE id=1',[day,plan.summary]);await c.query('COMMIT');return 'generated'
  }catch{await c.query('ROLLBACK');await c.query("UPDATE planner_runs SET error='Planning failed: check curator connection, calendar freshness, or retry after edits. Previous plan preserved.',next_attempt=now()+interval '5 minutes' WHERE id=1");return 'failed'}finally{if(locked)await c.query('SELECT pg_advisory_unlock(817341)');c.release()}
 }
+
+export type ProjectClear = {projectId:string;version:number;tasks:{id:string;version:number}[]}
+
+export async function clearProjectTasks(pool:Pool,input:ProjectClear){
+ const expected=new Map(input.tasks.map(task=>[task.id,task.version]))
+ if(!expected.size||expected.size!==input.tasks.length)return {code:400}
+ const client=await pool.connect()
+ try{
+  await client.query('BEGIN')
+  await client.query('SELECT pg_advisory_xact_lock(817340)')
+  const project=await client.query("SELECT id FROM planner_entities WHERE kind='project' AND id=$1 AND version=$2 FOR UPDATE",[input.projectId,input.version])
+  const scope="kind='action' AND data->>'projectId'=$1 AND NOT (data ? 'preparationId')"
+  const current=await client.query<{id:string;version:number}>(`SELECT id,version FROM planner_entities WHERE ${scope} FOR UPDATE`,[input.projectId])
+  if(!project.rowCount||current.rows.length!==expected.size||current.rows.some(row=>expected.get(row.id)!==row.version)){
+   await client.query('ROLLBACK')
+   return {code:409}
+  }
+  const result=await client.query(`DELETE FROM planner_entities WHERE ${scope} AND id=ANY($2::uuid[])`,[input.projectId,[...expected.keys()]])
+  if(result.rowCount!==expected.size)throw new Error('Project task count changed')
+  await client.query('COMMIT')
+  return {code:200,removed:result.rowCount}
+ }catch(error){
+  await client.query('ROLLBACK')
+  throw error
+ }finally{client.release()}
+}

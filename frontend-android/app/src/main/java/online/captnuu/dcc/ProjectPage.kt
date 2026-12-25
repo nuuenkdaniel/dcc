@@ -52,6 +52,7 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
  val projects=planner.optJSONArray("projects").objects().filter{filter=="all"||it.getJSONObject("data").optString("status")==filter}.sortedBy{it.getJSONObject("data").optString("deadline").ifBlank{"9999"}}
  fun setStatus(entry:JSONObject,status:String){if(model==null)return;working=true;scope.launch {try{model.saveProject(JSONObject(entry.getJSONObject("data").toString()).put("status",status),entry.getInt("version"));message=""}catch(e:Exception){message=e.message?:"Could not update project."}finally{working=false}}}
  var selected by rememberSaveable{mutableStateOf<String?>(null)}
+ var removal by remember { mutableStateOf<ProjectRemoval?>(null) }
  var menu by remember{mutableStateOf<String?>(null)}
  val failed=state.failedWrite?.let(::JSONObject)?.takeIf{it.optString("kind")=="planner"}?.optJSONObject("body")?.takeIf{it.optString("kind")=="project"}
  val all=planner.optJSONArray("projects").objects()
@@ -64,23 +65,58 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
   }
   if(message.isNotBlank())Text(message,style=fig(14),color=LocalDccColors.current.mu)
   ProjectList(planner,projects,filter,{filter=it},onSettings,{version=0;draft=newProjectDraft().toString()},
-   enabled,queued,{selected=it},{menu=it}){
+   enabled,queued,{message="";selected=it},{menu=it}){
    working=true;scope.launch{try{model!!.requestPlanning();message="Planning requested."}catch(e:Exception){message=e.message?:"Could not request planning."}finally{working=false}}
   }
  }
  entry(selected)?.let{e->
   EditorOverlay(false,false,{selected=null}){close->
-   ProjectDetail(e,planner,enabled,close,{edit(e)},{menu=selected},complete)
+   ProjectDetail(e,planner,enabled,close,{edit(e)},{menu=selected},complete,feedback=message)
   }
  }
  entry(menu)?.let{e->
   EditorOverlay(true,false,{menu=null}){close->
-   ProjectActions(e.getJSONObject("data"),close,{menu=null;edit(e)}){status->menu=null;selected=null;setStatus(e,status)}
+   val plan=projectRemoval(planner,e,model?.hermes?.ownerFence())
+   ProjectActions(e.getJSONObject("data"),close,{menu=null;edit(e)},removeAll=plan?.let{{menu=null;removal=it}}){status->menu=null;selected=null;setStatus(e,status)}
+  }
+ }
+ removal?.let{plan->
+  val current=entry(plan.id)?.let{projectRemoval(planner,it,model?.hermes?.ownerFence())}
+  val ready=enabled && current==plan
+  val count=plan.tasks.size
+  val prompt=when{
+   !enabled->"Reconnect and try again."
+   !ready->"The project changed. Close this and review the tasks again."
+   else->"Permanently delete $count ${if(count==1)"task" else "tasks"} from “${plan.title}” (${plan.completed} completed)? The project stays. Planning can add new tasks later."
+  }
+  DecisionSheet("Remove all tasks?",prompt,"Cancel","Remove all",{removal=null},destructive=true,enabled=ready){
+   if(ready && removal==plan){
+    removal=null
+    working=true
+    message="Saving…"
+    scope.launch{
+     try{message=model!!.clearProjectTasks(plan)}
+     catch(e:Exception){message="Removal unconfirmed. Refresh before trying again."}
+     finally{working=false}
+    }
+   }
   }
  }
  draft?.let {raw->ProjectEditor(raw,version,enabled,model,{draft=null},{draft=it},{message="";draft=null})}
 }
 
+internal data class ProjectRemoval(val id:String,val title:String,val version:Int,val tasks:Map<String,Int>,val completed:Int,val fence:HermesOwnerFence){
+ fun body()=JSONObject().put("projectId",id).put("version",version).put("tasks",JSONArray().also{array->
+  tasks.forEach{(key,revision)->array.put(JSONObject().put("id",key).put("version",revision))}
+ })
+}
+internal fun projectRemoval(planner:JSONObject,entry:JSONObject,fence:HermesOwnerFence?):ProjectRemoval?{
+ val d=entry.getJSONObject("data")
+ val tasks=projectTasks(planner,d).filterNot{it.getJSONObject("data").has("preparationId")}
+ if(fence==null||entry.optBoolean("pending")||tasks.isEmpty()||tasks.any{it.optBoolean("pending")})return null
+ return ProjectRemoval(d.getString("id"),d.optString("title"),entry.optInt("version"),
+  tasks.associate{it.getJSONObject("data").getString("id") to it.optInt("version")},tasks.count{it.done()},fence)
+}
 private fun projectTasks(planner:JSONObject,d:JSONObject)=planner.optJSONArray("actions").objects().filter{
  it.getJSONObject("data").optString("projectId")==d.getString("id")
 }.sortedBy{it.getJSONObject("data").optString("date")}
@@ -162,14 +198,15 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
  }
 }
 
-@Composable internal fun ProjectActions(d:JSONObject,close:()->Unit,edit:()->Unit,change:(String)->Unit){
+@Composable internal fun ProjectActions(d:JSONObject,close:()->Unit,edit:()->Unit,removeAll:(()->Unit)?=null,change:(String)->Unit){
  val status=d.optString("status")
  SheetBody(d.optString("title"),close){
   @Composable fun option(label:String,tag:String,icon:Int,click:()->Unit){
    Row(Modifier.fillMaxWidth().heightIn(min=44.dp).testTag("project-$tag").dccPress(RoundedCornerShape(12.dp),onClick=click),
     Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
-    Glyph(icon,20,LocalDccColors.current.ink)
-    Text(label,style=fig(16,600),color=LocalDccColors.current.ink)
+    val tint=if(tag=="remove-all")LocalDccColors.current.bad else LocalDccColors.current.ink
+    Glyph(icon,20,tint)
+    Text(label,style=fig(16,600),color=tint)
    }
   }
   option("Edit","edit",R.drawable.dcc_edit,edit)
@@ -177,12 +214,13 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
   if(status=="complete"||status=="archived")option("Reopen","reopen",R.drawable.dcc_reset){change("active")}
   if(status!="archived")option("Archive","archive",R.drawable.dcc_archive){change("archived")}
   else option("Restore","restore",R.drawable.dcc_reset){change("active")}
+  if(removeAll!=null)option("Remove all tasks","remove-all",R.drawable.dcc_trash,removeAll)
   ActionButton("Cancel",Modifier.fillMaxWidth(),false,click=close)
  }
 }
 
 @Composable internal fun ProjectDetail(entry:JSONObject,planner:JSONObject,enabled:Boolean,close:()->Unit,edit:()->Unit,menu:()->Unit,
- complete:(JSONObject,Boolean)->Unit,today:LocalDate=LocalDate.now(),top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()){
+ complete:(JSONObject,Boolean)->Unit,today:LocalDate=LocalDate.now(),top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),feedback:String=""){
  val c=LocalDccColors.current
  val d=entry.getJSONObject("data")
  val tasks=remember(planner,d){projectTasks(planner,d)}
@@ -200,6 +238,7 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
   Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp,6.dp),Arrangement.spacedBy(12.dp)){
    AreaLabel(area)
    Text(d.optString("title"),style=DccType.sheet,color=c.ink)
+   if(feedback.isNotBlank())Text(feedback,style=fig(14),color=c.mu)
    if(d.optString("description").isNotBlank())Text(d.optString("description"),style=fig(15),color=c.mu)
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
     @Composable fun RowScope.stat(label:String,value:String,weight:Float){

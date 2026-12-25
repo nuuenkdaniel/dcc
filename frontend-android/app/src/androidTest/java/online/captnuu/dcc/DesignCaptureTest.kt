@@ -158,7 +158,7 @@ class DesignCaptureTest {
                                 ProjectDetail(entries.first(),planner,true,{},{},{},{_,_->},today,0.dp)
                                 if(frame=="ProjectMenu"){
                                     Box(Modifier.fillMaxSize().background(c.scrim))
-                                    ProjectActions(d,{},{},{})
+                                    ProjectActions(d,{},{},change={})
                                 }
                             }
                         }
