@@ -780,6 +780,7 @@ class HermesShellTest {
                 compose.onNodeWithText("Tasks",useUnmergedTree=true).performClick()
             }
             for(i in 1..12)compose.onNodeWithText("Synthetic created task $i").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Review previous device tasks").performScrollTo().performClick()
             compose.onNodeWithText("Unsent phone edit").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Task deleted on phone").assertDoesNotExist()
             assertTrue(requests.contains("GET /api/v1/planner/manual-tasks"))
@@ -1021,6 +1022,10 @@ class HermesShellTest {
                 !startupFinished.get()&&call=="GET /api/v1/auth/session"->JSONObject().put("authenticated",true).put("workspaceOwner",owner)
                 !startupFinished.get()&&call=="GET /api/v1/hermes/action-capabilities"->JSONObject()
                     .put("conversation",true).put("conversationContextVersion",1).put("conversationReplyVersion",1).put("conversationChatVersion",1).put("workspaceOwner",owner)
+                call=="GET /api/v1/planner/manual-tasks"&&
+                    (!startupFinished.get()||conversationCalls.size==3)&&
+                    requests.count{it==call}==(if(startupFinished.get())2 else 1)->
+                    JSONObject().put("version",3).put("data",JSONObject().put("tasks",JSONArray()))
                 !startupFinished.get()&&call=="GET /api/v1/planner/snapshot"->JSONObject().put("projects",JSONArray()).put("preparations",JSONArray()).put("actions",JSONArray())
                 !startupFinished.get()&&call=="GET /api/v1/calendar/snapshot"->JSONObject().put("calendars",JSONArray()).put("events",JSONArray())
                 !startupFinished.get()&&call=="GET /api/v1/mail/page"->JSONObject().put("messages",JSONArray()).put("briefing",JSONArray()).put("accounts",JSONArray()).put("total",0).put("nextCursor",JSONObject.NULL)

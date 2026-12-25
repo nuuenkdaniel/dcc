@@ -431,7 +431,7 @@ internal fun formatHermesReply(text: String): AnnotatedString = buildAnnotatedSt
                 Text(if(entry.role=="user")"You" else "Hermes",style=MaterialTheme.typography.labelSmall)
                 val body=entry.text.ifEmpty{if(entry.kind=="receipt"&&receipt!=null)receipt.getString("line") else "Message text expired."}
                 val display=remember(entry.id,body){if(entry.id.startsWith("reply:"))formatHermesReply(body) else AnnotatedString(body)}
-                if(entry.kind=="pending")HermesThinking() else SelectionContainer{Text(display,fontSize=16.sp,lineHeight=24.sp,color=MaterialTheme.colorScheme.onSurface)}
+                if(entry.kind=="pending"&&entry.id.startsWith("chat-status:"))HermesThinking() else SelectionContainer{Text(display,fontSize=16.sp,lineHeight=24.sp,color=MaterialTheme.colorScheme.onSurface)}
                 if(entry.id.startsWith("reply:") && receipt!=null){
                     val targets=receipt.getJSONArray("targets").objects()
                     if(targets.any{it.optString("verification")=="unavailable"||it.optString("state")=="uncertain"}){

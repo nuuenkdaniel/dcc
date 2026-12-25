@@ -110,6 +110,7 @@ class MailReaderTest {
    when {
     call=="GET /api/v1/auth/session" -> json(JSONObject().put("authenticated",true).put("workspaceOwner",owner))
     call=="GET /api/v1/hermes/action-capabilities" -> json(JSONObject().put("conversation",true).put("conversationChatVersion",1).put("conversationDisplaySyncVersion",1).put("workspaceOwner",owner))
+    call=="GET /api/v1/planner/manual-tasks"&&requests.count{it==call}==1 -> json(JSONObject().put("version",0).put("data",JSONObject().put("tasks",JSONArray())))
     call=="GET /api/v1/planner/snapshot" -> json(JSONObject().put("projects",JSONArray()).put("preparations",JSONArray()).put("actions",JSONArray()))
     call=="GET /api/v1/calendar/snapshot" -> json(JSONObject().put("calendars",JSONArray()).put("events",JSONArray()))
     call=="GET /api/v1/mail/page" -> {

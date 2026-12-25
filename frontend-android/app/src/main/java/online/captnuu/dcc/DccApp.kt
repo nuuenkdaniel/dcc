@@ -41,14 +41,6 @@ enum class Destination(val label:String,val description:String) {
 }
 fun restoredDestination(name:String)=Destination.entries.firstOrNull{it.name==name}?:Destination.Today
 fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
-@Composable fun DccTheme(content:@Composable ()->Unit) {
- val context=androidx.compose.ui.platform.LocalContext.current
- val prefs=remember{context.getSharedPreferences("dcc-preferences",0)}
- var preference by remember{mutableStateOf(prefs.getString("theme","dark")?:"dark")}
- DisposableEffect(prefs){val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,key->if(key=="theme")preference=prefs.getString("theme","dark")?:"dark"};prefs.registerOnSharedPreferenceChangeListener(listener);onDispose{prefs.unregisterOnSharedPreferenceChangeListener(listener)}}
- val dark=preference=="dark"||(preference=="system"&&androidx.compose.foundation.isSystemInDarkTheme())
- MaterialTheme(colorScheme=if(dark)darkColorScheme(primary=Color(0xFFB4A5F5),background=Color(0xFF10111D),surface=Color(0xFF191A2A),onSurface=Color(0xFFE7E8F1)) else lightColorScheme(primary=Color(0xFF6750A4)),content=content)
-}
 @Composable fun DccApp(model:WorkspaceModel=viewModel(),showTasks:Boolean=false) {
  val state by model.state.collectAsStateWithLifecycle()
  val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
