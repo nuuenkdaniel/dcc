@@ -21,6 +21,64 @@ import org.junit.Rule
 import org.junit.Test
 
 class DesignCaptureTest {
+    @Test fun projects(){
+        val frames=mapOf("Projects" to 1010,"Project" to 1080,"ProjectMenu" to 844,"ProjectEdit" to 1144)
+        var frame by mutableStateOf("Projects")
+        var dark by mutableStateOf(true)
+        val today=java.time.LocalDate.parse("2026-12-03")
+        val tasks=org.json.JSONArray()
+        val entries=listOf("Operating systems project","Internship applications","Robotics club demo","Sort out the apartment move").mapIndexed{i,title->
+            val project=newProjectDraft().put("id","$i").put("title",title).put("category",listOf("school","work","club","personal")[i])
+                .put("deadline",listOf("2026-12-11","2026-12-18","2027-01-15","")[i]).put("remainingMinutes",270).put("importance",3)
+                .put("description","Build a small preemptive scheduler and write up how it behaves under load.")
+                .put("resources",org.json.JSONArray().put(org.json.JSONObject().put("name","assignment-brief.pdf")))
+            repeat(listOf(9,6,4,5)[i]){j->
+                val name=if(i==0)listOf("Read the assignment brief","Set up the repo","Sketch the ready queue","First working scheduler","Write scheduler tests","Fix the round-robin edge case","Measure context switches","Write the report","Final read-through")[j]
+                    else listOf("","Rewrite the summary","Order the motor mounts","Book the van")[i]
+                val action=org.json.JSONObject().put("id","$i-$j").put("projectId","$i").put("title",name).put("completed",j<listOf(4,2,1,3)[i])
+                    .put("date",today.plusDays(listOf(-9L,-8L,-6L,-2L,0L,0L,2L,5L,7L)[j]).toString()).put("minutes",listOf(10,10,10,10,45,45,60,90,30)[j])
+                tasks.put(org.json.JSONObject().put("data",action))
+            }
+            org.json.JSONObject().put("data",project).put("version",1)
+        }
+        val planner=org.json.JSONObject().put("projects",org.json.JSONArray(entries)).put("actions",tasks)
+        val d=entries.first().getJSONObject("data")
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3f,1f)){
+                DccTheme(dark){key(frame,dark){
+                    val c=LocalDccColors.current
+                    Box(Modifier.requiredSize(390.dp,frames.getValue(frame).dp).background(c.bg).testTag("capture"),contentAlignment=androidx.compose.ui.Alignment.BottomCenter){
+                        when(frame){
+                            "Projects"->Column{
+                                Box(Modifier.weight(1f).padding(horizontal=20.dp)){
+                                    ProjectList(planner,entries,"active",{},{},{},true,false,{},{},today,0.dp){}
+                                }
+                                TabBar(Destination.Projects,{},inset=0.dp){
+                                    Box(Modifier.padding(start=14.dp,end=14.dp,top=12.dp,bottom=6.dp)){
+                                        HermesPill(androidx.compose.ui.text.input.TextFieldValue(),{},{},{},Modifier.fillMaxWidth())
+                                    }
+                                }
+                            }
+                            "ProjectEdit"->ProjectForm(d,1,"270",true,false,"",{},{_,_->},{},{},{})
+                            else->{
+                                ProjectDetail(entries.first(),planner,true,{},{},{},{_,_->},today,0.dp)
+                                if(frame=="ProjectMenu"){
+                                    Box(Modifier.fillMaxSize().background(c.scrim))
+                                    ProjectActions(d,{},{},{})
+                                }
+                            }
+                        }
+                    }
+                }}
+            }
+        }
+        for(name in frames.keys)for(night in listOf(true,false)){
+            compose.runOnIdle{frame=name;dark=night}
+            compose.waitForIdle()
+            capture(name+if(night)"" else "Light")
+        }
+    }
     private fun focusSample()=TimerState(steps=listOf(FocusStep("Eigenvalues practice",30),FocusStep("Diagonalization notes",25),FocusStep("Past paper, questions 1–4",20)),remaining=1800)
     @Test fun focusInterrupt(){
         var timer by mutableStateOf(focusSample())

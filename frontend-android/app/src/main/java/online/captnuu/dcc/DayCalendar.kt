@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.time.*
@@ -28,7 +29,7 @@ internal fun DccColors.area(name:String) = when(name.trim().lowercase()) {
 internal data class Appointment(val id:String, val title:String, val start:String, val end:String, val calendar:String,
     val location:String="", val readOnly:Boolean=false, val saving:Boolean=false)
 
-@Composable internal fun Segment(labels:List<String>, current:Int, select:(Int)->Unit) {
+@Composable internal fun Segment(labels:List<String>, current:Int, tag:String?=null, select:(Int)->Unit) {
     val c = LocalDccColors.current
     val index = animateFloatAsState(current.toFloat(), Motion.move(),label="Selection")
     Box(Modifier.fillMaxWidth().height(44.dp).background(c.sf2,CircleShape).padding(4.dp)) {
@@ -38,7 +39,7 @@ internal data class Appointment(val id:String, val title:String, val start:Strin
             labels.forEachIndexed { i,label ->
                 val active = current==i
                 val color by animateColorAsState(if(active)c.onac else c.mu,Motion.move(Motion.Fast),label="Selection text")
-                Box(Modifier.weight(1f).fillMaxHeight().semantics { selected=active }.dccPress(CircleShape,role=Role.Tab){select(i)},Alignment.Center) {
+                Box(Modifier.weight(1f).fillMaxHeight().then(if(tag==null)Modifier else Modifier.testTag(tag+label.lowercase())).semantics { selected=active }.dccPress(CircleShape,role=Role.Tab){select(i)},Alignment.Center) {
                     val style=fig(14,if(active)700 else 600)
                     Text(label,Modifier.lineBox(style,14f),color,style=style)
                 }

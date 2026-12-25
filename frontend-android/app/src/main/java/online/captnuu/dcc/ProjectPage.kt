@@ -1,6 +1,10 @@
 package online.captnuu.dcc
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalView
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,7 +41,7 @@ fun projectFieldError(title:String,deadline:String,minutes:String):String? = whe
 fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("title","").put("kind","project").put("category","school").put("description","").put("deadline","").put("importance",2).put("remainingMinutes",60).put("progress","").put("status","active").put("resources",JSONArray())
 
 @Composable fun ProjectPage(state:WorkspaceState,model:WorkspaceModel?,refresh:()->Unit,complete:(JSONObject,Boolean)->Unit,onSettings:()->Unit={}) {
- val planner=workspaceSnapshot(state,"planner")
+ val planner=remember(state.snapshots["planner"],state.pending){workspaceSnapshot(state,"planner")}
  var filter by rememberSaveable {mutableStateOf("active")}
  var draft by rememberSaveable {mutableStateOf<String?>(null)}
  var version by rememberSaveable {mutableIntStateOf(0)}
@@ -47,80 +51,203 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
  val enabled=state.online && !working && model!=null
  val projects=planner.optJSONArray("projects").objects().filter{filter=="all"||it.getJSONObject("data").optString("status")==filter}.sortedBy{it.getJSONObject("data").optString("deadline").ifBlank{"9999"}}
  fun setStatus(entry:JSONObject,status:String){if(model==null)return;working=true;scope.launch {try{model.saveProject(JSONObject(entry.getJSONObject("data").toString()).put("status",status),entry.getInt("version"));message=""}catch(e:Exception){message=e.message?:"Could not update project."}finally{working=false}}}
- Column(Modifier.fillMaxSize()) {
-  val queued=planner.optJSONObject("status")?.optBoolean("requested")==true
-  var pageMenu by remember{mutableStateOf(false)}
-  LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-   item(key="projects-header") {
-    val active=planner.optJSONArray("projects").objects().count{it.optJSONObject("data")?.optString("status")=="active"}
-    TabHeader("Projects","$active active",onSettings,{version=0;draft=newProjectDraft().toString()},enabled)
-   }
-   item(key="projects-filter") {
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {listOf("active","complete","all").forEach{value->FilterChip(filter==value,{filter=value},label={Text(value.replaceFirstChar{it.uppercase()})},modifier=Modifier.testTag("project-filter-$value"))}
-   Box{IconButton(onClick={pageMenu=true}){Icon(Icons.Default.MoreVert,"Page actions")}
-    DropdownMenu(expanded=pageMenu,onDismissRequest={pageMenu=false}){
-     DropdownMenuItem(text={Text(if(queued)"Planning queued" else "Request planning")},onClick={pageMenu=false;working=true;scope.launch {try{model!!.requestPlanning();message="Planning requested."}catch(e:Exception){message=e.message?:"Could not request planning."}finally{working=false}}},enabled=enabled&&!queued)
-    }}
+ var selected by rememberSaveable{mutableStateOf<String?>(null)}
+ var menu by remember{mutableStateOf<String?>(null)}
+ val failed=state.failedWrite?.let(::JSONObject)?.takeIf{it.optString("kind")=="planner"}?.optJSONObject("body")?.takeIf{it.optString("kind")=="project"}
+ val all=planner.optJSONArray("projects").objects()
+ fun entry(id:String?)=all.firstOrNull{it.getJSONObject("data").optString("id")==id}
+ fun edit(e:JSONObject){version=e.getInt("version");draft=e.getJSONObject("data").toString()}
+ val queued=planner.optJSONObject("status")?.optBoolean("requested")==true
+ Column{
+  SaveBanner(failed!=null,"Project didn’t save",message.ifBlank{"Review your changes."}){
+   failed?.getJSONObject("data")?.let{data->version=entry(data.optString("id"))?.optInt("version")?:0;draft=data.toString()}
   }
-  if(!state.signedIn)Text("Sign in to manage projects.",style=MaterialTheme.typography.bodySmall)
-  if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
-  }
-   if(projects.isEmpty())item {Text(if(state.snapshots.containsKey("planner"))"No projects in this view." else "Projects haven’t loaded yet.")}
-   items(projects,key={it.getJSONObject("data").getString("id")}) {entry->
-    val d=entry.getJSONObject("data")
-    var open by rememberSaveable(d.getString("id")){mutableStateOf(false)}
-    var menu by remember{mutableStateOf(false)}
-    val tasks=planner.optJSONArray("actions").objects().filter{it.getJSONObject("data").optString("projectId")==d.getString("id")}.sortedBy{it.getJSONObject("data").optString("date")}
-    val status=d.optString("status")
-    OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-      Column(Modifier.weight(1f).clickable{open=!open}) {
-       Text(d.optString("title"),style=MaterialTheme.typography.titleMedium)
-       Text(listOf(d.optString("category"),if(entry.optBoolean("pending"))"Saving…" else status,d.optString("deadline").takeIf{it.isNotBlank()}?.let{"Due $it"}).filterNotNull().joinToString(" · "),style=MaterialTheme.typography.bodySmall)
-       Text("${tasks.count{it.getJSONObject("data").optBoolean("completed")}} / ${tasks.size} tasks",style=MaterialTheme.typography.bodySmall)
-      }
-      Box {
-       IconButton(onClick={menu=true},enabled=enabled&&!entry.optBoolean("pending"),modifier=Modifier.testTag("project-actions-${d.getString("id")}")){Icon(Icons.Default.MoreVert,"Project actions")}
-       DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
-        DropdownMenuItem(text={Text("Edit")},onClick={menu=false;version=entry.getInt("version");draft=d.toString()})
-        if(status!="complete")DropdownMenuItem(text={Text("Mark complete")},onClick={menu=false;setStatus(entry,"complete")},modifier=Modifier.testTag("project-mark-complete"))
-        if(status=="complete"||status=="archived")DropdownMenuItem(text={Text("Reopen")},onClick={menu=false;setStatus(entry,"active")},modifier=Modifier.testTag("project-reopen"))
-        if(status!="archived")DropdownMenuItem(text={Text("Archive")},onClick={menu=false;setStatus(entry,"archived")},modifier=Modifier.testTag("project-archive"))
-        if(status=="archived")DropdownMenuItem(text={Text("Restore")},onClick={menu=false;setStatus(entry,"active")},modifier=Modifier.testTag("project-restore"))
-       }
-      }
-     }
-     if(open) {
-      if(d.optString("description").isNotBlank())Text(d.optString("description"),style=MaterialTheme.typography.bodyMedium)
-      if(d.optString("progress").isNotBlank())Text("Progress: ${d.optString("progress")}",style=MaterialTheme.typography.bodySmall)
-      Text("${d.optInt("remainingMinutes")} min allowance · Priority ${d.optInt("importance")}",style=MaterialTheme.typography.bodySmall)
-      d.optJSONArray("resources").objects().forEach{r->var show by remember{mutableStateOf(false)};TextButton(onClick={show=!show}){Text(r.optString("name"))};if(show)Text(r.optString("text"),style=MaterialTheme.typography.bodySmall)}
-      if(tasks.isEmpty())Text("No generated tasks yet.",style=MaterialTheme.typography.bodySmall)
-      tasks.forEach {task->val a=task.getJSONObject("data");var notes by rememberSaveable(a.getString("id")){mutableStateOf(false)}
-       Row(verticalAlignment=Alignment.CenterVertically) {
-        Checkbox(a.optBoolean("completed"),{complete(task,it)},enabled=enabled&&!a.optBoolean("dismissed"))
-        Column(Modifier.weight(1f)) {Text(a.optString("title"));Text("${a.optString("date").ifBlank{"Unscheduled"}} · ${a.optInt("minutes")} min${if(a.optBoolean("dismissed"))" · Dismissed" else ""}",style=MaterialTheme.typography.bodySmall)}
-       }
-       if(a.optString("notes").isNotBlank()){TextButton(onClick={notes=!notes}){Text(if(notes)"Hide notes" else "Task notes")};if(notes)Text(a.optString("notes"),style=MaterialTheme.typography.bodySmall)}
-      }
-      listOf("planError","planSummary").forEach{key->if(!d.isNull(key)&&d.optString(key).isNotBlank())Text(d.optString(key),style=MaterialTheme.typography.bodySmall)}
-     }
-    }}
-   }
+  if(message.isNotBlank())Text(message,style=fig(14),color=LocalDccColors.current.mu)
+  ProjectList(planner,projects,filter,{filter=it},onSettings,{version=0;draft=newProjectDraft().toString()},
+   enabled,queued,{selected=it},{menu=it}){
+   working=true;scope.launch{try{model!!.requestPlanning();message="Planning requested."}catch(e:Exception){message=e.message?:"Could not request planning."}finally{working=false}}
   }
  }
- val failed=state.failedWrite?.let(::JSONObject)?.takeIf{it.optString("kind")=="planner"}?.optJSONObject("body")?.takeIf{it.optString("kind")=="project"}
- if(failed!=null)TextButton(onClick={
-  val data=failed.getJSONObject("data")
-  version=planner.optJSONArray("projects").objects().firstOrNull{it.getJSONObject("data").optString("id")==data.optString("id")}?.optInt("version")?:0
-  draft=data.toString()
- },enabled=enabled){Text("Edit failed project")}
+ entry(selected)?.let{e->
+  EditorOverlay(false,false,{selected=null}){close->
+   ProjectDetail(e,planner,enabled,close,{edit(e)},{menu=selected},complete)
+  }
+ }
+ entry(menu)?.let{e->
+  EditorOverlay(true,false,{menu=null}){close->
+   ProjectActions(e.getJSONObject("data"),close,{menu=null;edit(e)}){status->menu=null;selected=null;setStatus(e,status)}
+  }
+ }
  draft?.let {raw->ProjectEditor(raw,version,enabled,model,{draft=null},{draft=it},{message="";draft=null})}
 }
 
+private fun projectTasks(planner:JSONObject,d:JSONObject)=planner.optJSONArray("actions").objects().filter{
+ it.getJSONObject("data").optString("projectId")==d.getString("id")
+}.sortedBy{it.getJSONObject("data").optString("date")}
+private fun JSONObject.done()=getJSONObject("data").optBoolean("completed")
+private fun JSONObject.dateOf(field:String)=runCatching{LocalDate.parse(optString(field))}.getOrNull()
+private fun LocalDate.shortDay()=format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+private val priorities=listOf("Low","Medium","High")
+private val statuses=listOf("active","complete","archived")
+private val areas=listOf("school","work","personal","club")
+private fun String.cap()=replaceFirstChar{it.uppercase()}
+
+@Composable private fun AreaLabel(area:String){
+ val c=LocalDccColors.current
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+  Box(Modifier.size(8.dp).background(c.area(area),CircleShape))
+  Text(area.cap(),style=fig(13,600),color=c.ink)
+ }
+}
+@Composable private fun ProjectProgress(area:String,tasks:List<JSONObject>,detail:Boolean=false){
+ val c=LocalDccColors.current
+ val done=tasks.count{it.done()}
+ val amount=androidx.compose.animation.core.animateFloatAsState(done.toFloat()/tasks.size.coerceAtLeast(1),Motion.move(),label="Project progress")
+ Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+  androidx.compose.foundation.Canvas(Modifier.weight(1f).height(if(detail)8.dp else 6.dp)){
+   val radius=androidx.compose.ui.geometry.CornerRadius(size.height/2)
+   drawRoundRect(c.sf2,cornerRadius=radius)
+   drawRoundRect(c.area(area),size=size.copy(width=size.width*amount.value),cornerRadius=radius)
+  }
+  Text("$done of ${tasks.size}"+if(detail)" done" else "",style=fig(13,600),color=c.mu)
+ }
+}
+
+@Composable internal fun ProjectList(planner:JSONObject,projects:List<JSONObject>,filter:String,change:(String)->Unit,settings:()->Unit,
+ create:()->Unit,enabled:Boolean,queued:Boolean,open:(String)->Unit,menu:(String)->Unit,today:LocalDate=LocalDate.now(),
+ top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),plan:()->Unit){
+ val c=LocalDccColors.current
+ val shape=RoundedCornerShape(20.dp)
+ val active=planner.optJSONArray("projects").objects().count{it.getJSONObject("data").optString("status")=="active"}
+ LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  item("header"){TabHeader("Projects","$active active",settings,create,enabled,top)}
+  item("filter"){
+   val options=listOf("active","complete","all")
+   Segment(options.map{it.cap()},options.indexOf(filter),"project-filter-"){change(options[it])}
+  }
+  if(projects.isEmpty())item{Text(if(planner.has("projects"))"No projects in this view." else "Projects haven’t loaded yet.",color=c.mu,style=fig(15))}
+  items(projects,key={it.getJSONObject("data").getString("id")}){entry->
+   val d=entry.getJSONObject("data")
+   val id=d.getString("id")
+   val tasks=remember(planner,id){projectTasks(planner,d)}
+   val area=d.optString("category")
+   val deadline=d.dateOf("deadline")
+   val days=deadline?.let{java.time.temporal.ChronoUnit.DAYS.between(today,it)}
+   Column(Modifier.fillMaxWidth().animateItem(fadeInSpec=null,placementSpec=Motion.move(),fadeOutSpec=Motion.leave()).dccPress(shape){open(id)}.background(c.sf).padding(16.dp,12.dp),Arrangement.spacedBy(8.dp)){
+    Row(verticalAlignment=Alignment.CenterVertically){
+     AreaLabel(area)
+     Spacer(Modifier.weight(1f))
+     Text(when{
+      entry.optBoolean("pending")->"Saving…"
+      d.optString("status")!="active"->d.optString("status").cap()
+      deadline==null->"No due date"
+      days==0L->"Due today"
+      days==1L->"Due tomorrow"
+      days!=null&&days in 2L..30L->"Due in $days days"
+      else->"Due "+deadline.format(DateTimeFormatter.ofPattern("MMM d"))
+     },style=fig(13),color=c.mu)
+     Box(Modifier.size(32.dp).testTag("project-actions-$id").dccPress(CircleShape,enabled&&!entry.optBoolean("pending")){menu(id)},Alignment.Center){Glyph(R.drawable.dcc_more,18,c.mu,"Project actions")}
+    }
+    Text(d.optString("title"),style=fig(18,700),color=c.ink)
+    ProjectProgress(area,tasks)
+    tasks.firstOrNull{!it.done()&&!it.getJSONObject("data").optBoolean("dismissed")}?.let{
+     Text("Next: "+it.getJSONObject("data").optString("title"),style=fig(14),color=c.mu)
+    }
+   }
+  }
+  item("plan"){ActionButton(if(queued)"Planning queued" else "Plan my projects",Modifier.fillMaxWidth(),false,enabled&&!queued,click=plan)}
+ }
+}
+
+@Composable internal fun ProjectActions(d:JSONObject,close:()->Unit,edit:()->Unit,change:(String)->Unit){
+ val status=d.optString("status")
+ SheetBody(d.optString("title"),close){
+  @Composable fun option(label:String,tag:String,icon:Int,click:()->Unit){
+   Row(Modifier.fillMaxWidth().heightIn(min=44.dp).testTag("project-$tag").dccPress(RoundedCornerShape(12.dp),onClick=click),
+    Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
+    Glyph(icon,20,LocalDccColors.current.ink)
+    Text(label,style=fig(16,600),color=LocalDccColors.current.ink)
+   }
+  }
+  option("Edit","edit",R.drawable.dcc_edit,edit)
+  if(status!="complete")option("Mark complete","mark-complete",R.drawable.dcc_check){change("complete")}
+  if(status=="complete"||status=="archived")option("Reopen","reopen",R.drawable.dcc_reset){change("active")}
+  if(status!="archived")option("Archive","archive",R.drawable.dcc_archive){change("archived")}
+  else option("Restore","restore",R.drawable.dcc_reset){change("active")}
+  ActionButton("Cancel",Modifier.fillMaxWidth(),false,click=close)
+ }
+}
+
+@Composable internal fun ProjectDetail(entry:JSONObject,planner:JSONObject,enabled:Boolean,close:()->Unit,edit:()->Unit,menu:()->Unit,
+ complete:(JSONObject,Boolean)->Unit,today:LocalDate=LocalDate.now(),top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()){
+ val c=LocalDccColors.current
+ val d=entry.getJSONObject("data")
+ val tasks=remember(planner,d){projectTasks(planner,d)}
+ val view=LocalView.current
+ val area=d.optString("category")
+ val mins=d.optInt("remainingMinutes")
+ val canEdit=enabled&&!entry.optBoolean("pending")
+ Column(Modifier.fillMaxSize().background(c.bg).navigationBarsPadding()){
+  Row(Modifier.padding(start=16.dp,end=16.dp,top=maxOf(44.dp,top+12.dp),bottom=12.dp),Arrangement.spacedBy(12.dp)){
+   RoundAction(R.drawable.dcc_back,"Back",onClick=close)
+   Spacer(Modifier.weight(1f))
+   RoundAction(R.drawable.dcc_edit,"Edit project",canEdit,edit)
+   RoundAction(R.drawable.dcc_more,"Project actions",canEdit,menu)
+  }
+  Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp,6.dp),Arrangement.spacedBy(12.dp)){
+   AreaLabel(area)
+   Text(d.optString("title"),style=DccType.sheet,color=c.ink)
+   if(d.optString("description").isNotBlank())Text(d.optString("description"),style=fig(15),color=c.mu)
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    @Composable fun RowScope.stat(label:String,value:String,weight:Float){
+     Column(Modifier.weight(weight).background(c.sf,RoundedCornerShape(20.dp)).padding(10.dp,12.dp)){
+      Text(label,color=c.mu,style=fig(13))
+      Text(value,color=c.ink,style=fig(15,600))
+     }
+    }
+    stat("Due",d.dateOf("deadline")?.shortDay()?:"None",1f)
+    stat("Time left to plan","${mins/60} h ${mins%60} min",1.1f)
+    stat("Priority",priorities.getOrNull(d.optInt("importance")-1)?:"—",.68f)
+   }
+   ProjectProgress(area,tasks,true)
+   if(tasks.isEmpty())Label("No generated tasks yet.")
+   val groups=tasks.groupBy{when{
+    it.done()->"Done"
+    it.getJSONObject("data").dateOf("date")?.isBefore(today.plusDays((8-today.dayOfWeek.value).toLong()))==true->"This week"
+    else->"Later"
+   }}
+   listOf("This week","Later","Done").forEach{group->groups[group]?.let{rows->
+    Column{
+     Text(group,color=c.ink,style=fig(17,700))
+     rows.forEach{task->
+      val a=task.getJSONObject("data")
+      key(a.getString("id")){
+       var notes by rememberSaveable{mutableStateOf(false)}
+       val date=a.dateOf("date")
+       val dismissed=a.optBoolean("dismissed")
+       val label=when{date==null->"Unscheduled";task.done()->date.format(DateTimeFormatter.ofPattern("MMM d"));date==today->"Today";else->date.shortDay()}
+       CheckRow(DayTask(a.getString("id"),a.optString("title"),task.done(),saving=task.optBoolean("pending")),enabled&&!dismissed,
+        {if(!it.completed)view.lightTick();complete(task,!it.completed)},{notes=!notes},detail=label+(if(!task.done())" · ${a.optInt("minutes")} min" else "")+(if(dismissed)" · Dismissed" else ""))
+       if(a.optString("notes").isNotBlank())TextButton(onClick={notes=!notes}){Text(if(notes)"Hide notes" else "Task notes")}
+       if(notes&&a.optString("notes").isNotBlank())Text(a.optString("notes"),color=c.mu,style=fig(14))
+      }
+     }
+    }
+   }}
+   if(d.optString("progress").isNotBlank())Text("Progress: "+d.optString("progress"),style=fig(14),color=c.mu)
+   listOf("planError","planSummary").forEach{if(!d.isNull(it)&&d.optString(it).isNotBlank())Text(d.optString(it),style=fig(14),color=c.mu)}
+   val resources=d.optJSONArray("resources").objects()
+   if(resources.isNotEmpty())Text("Materials",color=c.ink,style=fig(17,700))
+   resources.forEach{r->
+    var show by remember{mutableStateOf(false)}
+    ActionButton(r.optString("name"),Modifier.fillMaxWidth(),false,icon=R.drawable.dcc_clip){show=!show}
+    if(show)Text(r.optString("text"),style=fig(14),color=c.ink)
+   }
+  }
+ }
+}
 @Composable private fun ProjectEditor(raw:String,version:Int,enabled:Boolean,model:WorkspaceModel?,dismiss:()->Unit,update:(String)->Unit,saved:()->Unit) {
  val d=JSONObject(raw)
- var more by rememberSaveable {mutableStateOf(false)}
  var busy by remember {mutableStateOf(false)}
  var error by rememberSaveable {mutableStateOf("")}
  var minutes by rememberSaveable(d.getString("id")){mutableStateOf(d.optInt("remainingMinutes").toString())}
@@ -140,27 +267,61 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
   require(resources.size<=20&&resources.sumOf{it.optString("text").length}<=100000){"Maximum 20 resources / 100,000 characters."}
   update(current.put("resources",JSONArray(resources)).toString());error=""
  }catch(e:Exception){error=e.message?:"Attachment failed"}finally{busy=false}}}}
- Dialog(onDismissRequest={if(!busy)dismiss()},properties=DialogProperties(usePlatformDefaultWidth=false)) {
-  Surface(Modifier.fillMaxSize()) {Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-   Text(if(version==0)"New project" else "Edit project",style=MaterialTheme.typography.titleLarge)
-   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-    item{OutlinedTextField(d.optString("title"),{field("title",it.take(240))},label={Text("Title")},enabled=!busy,modifier=Modifier.fillMaxWidth())}
-    item{OutlinedTextField(d.optString("deadline"),{field("deadline",it)},label={Text("Due date · YYYY-MM-DD (optional)")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth())}
-    item{OutlinedTextField(d.optString("description"),{field("description",it.take(12000))},label={Text("Instructions")},enabled=!busy,minLines=3,maxLines=8,modifier=Modifier.fillMaxWidth())}
-    item{TextButton(onClick={picker.launch(arrayOf("application/pdf","text/plain","text/markdown","text/x-markdown"))},enabled=!busy&&enabled){Text("Attach instructions")};Text("PDF, TXT, Markdown · up to 5 MB",style=MaterialTheme.typography.bodySmall)}
-    items(d.optJSONArray("resources").objects().withIndex().toList()){(i,r)->Row(verticalAlignment=Alignment.CenterVertically){Text(r.optString("name"),Modifier.weight(1f));TextButton(onClick={field("resources",JSONArray(d.optJSONArray("resources").objects().filterIndexed{index,_->index!=i}))},enabled=!busy){Text("Remove")}}}
-    item{TextButton(onClick={more=!more}){Text(if(more)"Fewer options" else "More options")}}
-    if(more){
-     item{ProjectChoice("Category",d.optString("category"),listOf("school","work","personal","club"),!busy){field("category",it)}}
-     item{ProjectChoice("Priority",d.optInt("importance").toString(),listOf("1","2","3"),!busy){field("importance",it.toInt())}}
-     item{OutlinedTextField(minutes,{minutes=it},label={Text("Planning allowance (minutes)")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth())}
-     item{OutlinedTextField(d.optString("progress"),{field("progress",it.take(4000))},label={Text("Progress notes")},enabled=!busy,modifier=Modifier.fillMaxWidth())}
-     item{ProjectChoice("Status",d.optString("status"),listOf("active","complete","archived"),!busy){field("status",it)}}
-    }
-    if(error.isNotBlank())item{Text(error,color=MaterialTheme.colorScheme.error)}
+ val original=rememberSaveable{raw}
+ EditorOverlay(false,original!=raw||minutes!=JSONObject(original).optInt("remainingMinutes").toString(),dismiss,busy){close->
+  ProjectForm(d,version,minutes,enabled,busy,error,close,::field,{minutes=it},
+   {picker.launch(arrayOf("application/pdf","text/plain","text/markdown","text/x-markdown"))}){
+   val validation=projectFieldError(d.optString("title"),d.optString("deadline"),minutes)
+   if(validation!=null)error=validation else {
+    busy=true
+    scope.launch{try{model!!.saveProject(JSONObject(raw).put("remainingMinutes",minutes.toInt()),version);saved()}
+     catch(e:Exception){error=e.message?:"Save failed. Your draft is retained."}finally{busy=false}}
    }
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick=dismiss,enabled=!busy){Text("Cancel")};Button(onClick={val validation=projectFieldError(d.optString("title"),d.optString("deadline"),minutes);if(validation!=null)error=validation else {busy=true;scope.launch {try{model!!.saveProject(JSONObject(raw).put("remainingMinutes",minutes.toInt()),version);saved()}catch(e:Exception){error=e.message?:"Save failed. Your draft is retained."}finally{busy=false}}}},enabled=enabled&&!busy){Text(if(busy)"Working…" else "Save")}}
-  }}
+  }
  }
 }
-@Composable private fun ProjectChoice(label:String,value:String,options:List<String>,enabled:Boolean,change:(String)->Unit){Column{Text(label,style=MaterialTheme.typography.labelMedium);Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){options.forEach{v->FilterChip(value==v,{change(v)},enabled=enabled,label={Text(v)})}}}}
+
+@Composable internal fun ProjectForm(d:JSONObject,version:Int,minutes:String,enabled:Boolean,busy:Boolean,error:String,
+ close:()->Unit,field:(String,Any)->Unit,time:(String)->Unit,attach:()->Unit,save:()->Unit){
+ val c=LocalDccColors.current
+ val context=LocalContext.current
+ FullPage(if(version==0)"New project" else "Edit project",close,footer={
+  Column{
+   if(error.isNotBlank())Text(error,color=c.bad,style=fig(14))
+   ActionButton(if(busy)"Saving…" else "Save project",Modifier.fillMaxWidth(),enabled=enabled&&!busy,click=save)
+  }
+ }){
+  DccField("Title",d.optString("title"),enabled=!busy,emphasis=true){field("title",it.take(240))}
+  Choices("Category",areas.map{it.cap()},areas.indexOf(d.optString("category")),true){if(!busy)field("category",areas[it])}
+  Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+   Column(Modifier.weight(1f),Arrangement.spacedBy(6.dp)){
+    Label("Due date")
+    val date=d.dateOf("deadline")
+    ActionButton(date?.shortDay()?:"Pick date",Modifier.fillMaxWidth(),false,!busy){
+     val start=date?:LocalDate.now()
+     val picker=android.app.DatePickerDialog(context,{_,y,m,day->field("deadline",LocalDate.of(y,m+1,day).toString())},start.year,start.monthValue-1,start.dayOfMonth)
+     picker.setButton(android.content.DialogInterface.BUTTON_NEUTRAL,"Clear"){_,_->field("deadline","")}
+     picker.show()
+    }
+   }
+   DccField("Time to plan (min)",minutes,Modifier.weight(1f),enabled=!busy,change=time)
+  }
+  Column(verticalArrangement=Arrangement.spacedBy(6.dp)){Label("Priority");Segment(priorities,d.optInt("importance")-1){if(!busy)field("importance",it+1)}}
+  DccField("Instructions",d.optString("description"),lines=4,enabled=!busy){field("description",it.take(12000))}
+  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Label("Materials")
+   val resources=d.optJSONArray("resources").objects()
+   resources.forEachIndexed{i,r->
+    Row(Modifier.fillMaxWidth().background(c.sf,RoundedCornerShape(16.dp)).padding(start=12.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
+     Glyph(R.drawable.dcc_clip,20,c.ac)
+     Text(r.optString("name"),Modifier.weight(1f),style=fig(15),color=c.ink)
+     RoundAction(R.drawable.dcc_x,"Remove "+r.optString("name"),!busy){field("resources",JSONArray(resources.filterIndexed{index,_->index!=i}))}
+    }
+   }
+   ActionButton("Attach a file",Modifier.fillMaxWidth(),false,enabled&&!busy,icon=R.drawable.dcc_plus,click=attach)
+   Text("PDF, text or Markdown, up to 5 MB",style=fig(13),color=c.mu)
+  }
+  DccField("Progress notes",d.optString("progress"),placeholder="Where are you with this?",lines=3,enabled=!busy){field("progress",it.take(4000))}
+  Column(verticalArrangement=Arrangement.spacedBy(6.dp)){Label("Status");Segment(statuses.map{it.cap()},statuses.indexOf(d.optString("status"))){if(!busy)field("status",statuses[it])}}
+ }
+}
