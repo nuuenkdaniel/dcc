@@ -1,4 +1,5 @@
 package online.captnuu.dcc
+import androidx.compose.ui.layout.layout
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clipToBounds
@@ -81,7 +83,8 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   }
   val keyboardVisible=!modalOwnsIme&&imeBottom>0
    Box(Modifier.fillMaxSize().windowInsetsPadding(if(modalOwnsIme)WindowInsets(0,0,0,0) else workspaceIme)) {
- Scaffold(bottomBar={Column {
+ val showTabs = !state.restoring && (state.signedIn || local || destination == Destination.Focus)
+ Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={Column {
   if(state.signedIn&&(projectModel!=null||hermesContent!=null))Surface(modifier=Modifier.testTag("hermes-dock"),tonalElevation=3.dp) {
     val dockModifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=2.dp)
     CompositionLocalProvider(LocalHermesModalVisibility provides modalVisibility){
@@ -100,10 +103,17 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   }
  }}}) { padding ->
   Column(Modifier.fillMaxSize().padding(padding).testTag("workspace-page").clipToBounds().padding(horizontal=20.dp)) {
+   val topInset = if (showTabs) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
+   Column(Modifier.layout { measurable, constraints ->
+    val content = measurable.measure(constraints.offset(vertical = -topInset.roundToPx()))
+    val inset = if (content.height == 0) 0 else topInset.roundToPx()
+    layout(content.width, content.height + inset) { content.placeRelative(0, inset) }
+   }) {
    if(!keyboardVisible&&!androidx.compose.ui.platform.LocalInspectionMode.current)UpdateControl(compact=true)
    if(state.notice.isNotBlank() && state.notice!="Workspace refreshed" && state.notice!="Signed in") Text(state.notice,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=8.dp))
    if(selected=="Prices")Text("Price tracker retired; stored history is preserved.",style=MaterialTheme.typography.bodySmall)
+   }
    if(state.restoring) {
     Text("Checking saved sign-in…")
    } else if(state.restorePending&&state.snapshots.isEmpty()&&!local&&!state.signedIn) {
@@ -149,18 +159,19 @@ private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,n
  val planner=snapshot(state,"planner")
  val actions=planner.optJSONArray("actions").objects().filter { it.getJSONObject("data").optString("date")==date&&!it.getJSONObject("data").optBoolean("dismissed") }
  val groups=actions.groupBy { entry -> val d=entry.getJSONObject("data");d.optString("preparationId").takeIf{it.isNotBlank()} ?: if(d.optBoolean("assignmentStep"))d.optString("projectId") else d.optString("id") }
-  Column(Modifier.fillMaxSize()) {
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-   FilterChip(selected=!tasksVisible,onClick={tasksVisible=false},label={Text("Calendar")},modifier=Modifier.weight(1f))
-   FilterChip(selected=tasksVisible,onClick={tasksVisible=true},label={Text("Tasks")},modifier=Modifier.weight(1f))
-   var todayMenu by remember{mutableStateOf(false)}
-   Box{IconButton(onClick={todayMenu=true},modifier=Modifier.size(40.dp)){Icon(Icons.Default.MoreVert,"Page actions")}
-    DropdownMenu(expanded=todayMenu,onDismissRequest={todayMenu=false}){
-     DropdownMenuItem(text={Text("Settings")},onClick={todayMenu=false;onSettings()})
-    }}
-  }
-  key(tasksVisible) {
-  LazyColumn(modifier=Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
+ val selectedDay=LocalDate.parse(date)
+ key(tasksVisible) {
+  LazyColumn(modifier=Modifier.fillMaxSize().testTag("today-list"),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=20.dp)) {
+   item(key="today-header") {
+    TabHeader(selectedDay.format(java.time.format.DateTimeFormatter.ofPattern("EEEE",Locale.ENGLISH)),
+     selectedDay.format(java.time.format.DateTimeFormatter.ofPattern("MMMM d",Locale.ENGLISH)),onSettings)
+   }
+   item(key="today-view") {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+     FilterChip(selected=!tasksVisible,onClick={tasksVisible=false},label={Text("Calendar")},modifier=Modifier.weight(1f))
+     FilterChip(selected=tasksVisible,onClick={tasksVisible=true},label={Text("Tasks")},modifier=Modifier.weight(1f))
+    }
+   }
   if(!tasksVisible) item { CalendarControls(state,date,model) }
   if(!tasksVisible) item { MonthCalendar(date,month,{date=it},{month=it}) }
   item { Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -216,7 +227,6 @@ private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,n
 }
  }
  }
- }
 
 @Composable private fun InboxScreen(state:WorkspaceState,onFeedback:(String,Boolean)->Unit,model:WorkspaceModel?,onRefresh:()->Unit={},onSettings:()->Unit={},onMailModal:(Boolean)->Unit={}) {
  var search by rememberSaveable { mutableStateOf("") };var account by rememberSaveable { mutableStateOf("all") };var important by rememberSaveable { mutableStateOf(false) }
@@ -227,6 +237,11 @@ private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,n
  val activeFilters=account!="all"||important
  reading?.let{id-> val entry=snapshot(state,"mail").optJSONArray("messages").objects().firstOrNull{it.getJSONObject("data").optString("id")==id} ?: snapshot(state,"mail").optJSONArray("briefing").objects().firstOrNull{it.getJSONObject("data").optString("id")==id}; if(entry!=null) MailReader(mailMessage(entry),model,busy=state.busy,onFeedback=onFeedback){reading=null; onMailModal(false)} else {reading=null; onMailModal(false)} }
  LazyColumn(Modifier.fillMaxSize().testTag("inbox-list"),state=listState) {
+  item(key="inbox-header") {
+   val mail=snapshot(state,"mail")
+   val count=mail.optJSONArray("messages")?.length()?:0
+   TabHeader("Inbox",if(mail.has("total"))"$count of ${mail.optInt("total")} messages on this phone" else "$count messages on this phone",onSettings)
+  }
   item(key="mail-search") {
    OutlinedTextField(search,{search=it},label={Text("Search email")},modifier=Modifier.fillMaxWidth().testTag("mail-search"),singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={model?.loadMoreMail(search,account,important)}),trailingIcon={if(search.isNotBlank()||activeFilters)TextButton(onClick={model?.loadMoreMail(search,account,important)},enabled=state.signedIn&&!state.busy){Text("Search all")}else null})
   }
@@ -235,7 +250,7 @@ private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,n
     FilterChip(selected=filtersOpen||activeFilters,onClick={filtersOpen=!filtersOpen},label={Text(if(activeFilters)"Filters · active" else "Filters")})
     if(activeFilters||search.isNotBlank())TextButton(onClick={search="";account="all";important=false;filtersOpen=false;model?.loadMoreMail("","all",false)}){Text("Reset")}
     Spacer(Modifier.weight(1f))
-    IconButton(onClick=onSettings,modifier=Modifier.size(40.dp)){Icon(Icons.Default.Settings,"Settings")}
+
    }
   }
   if(filtersOpen) item(key="mail-filters") {
@@ -276,17 +291,10 @@ private fun snapshot(state:WorkspaceState,name:String)=workspaceSnapshot(state,n
  val timerLifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
  LaunchedEffect(model,timerLifecycle){timerLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED){if(model!=null)while(true){model.refreshDisplay();delay(1000)}}}
  var setup by rememberSaveable {mutableStateOf(false)};var permissions by rememberSaveable {mutableStateOf(false)}
- Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=16.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-  Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-   Spacer(Modifier.weight(1f))
-   Text(timer.label,style=MaterialTheme.typography.titleLarge)
-   Spacer(Modifier.weight(1f))
-   var focusMenu by remember{mutableStateOf(false)}
-   Box{IconButton(onClick={focusMenu=true},modifier=Modifier.size(40.dp)){Icon(Icons.Default.MoreVert,"Page actions")}
-    DropdownMenu(expanded=focusMenu,onDismissRequest={focusMenu=false}){
-     DropdownMenuItem(text={Text("Settings")},onClick={focusMenu=false;onSettings()})
-    }}
-  }
+ Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=16.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+  val minutes=timer.steps.sumOf{it.minutes}.takeIf{it>0}?:timer.focus
+  TabHeader("Focus","$minutes minutes",onSettings)
+  if(timer.onBreak||timer.steps.isNotEmpty())Text(timer.label,style=MaterialTheme.typography.titleLarge)
   Text(String.format(Locale.US,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge)
   if(timer.steps.isNotEmpty()&&!timer.onBreak)Text("${timer.index+1} of ${timer.steps.size}",style=MaterialTheme.typography.labelMedium)
   Button(onClick={model?.toggle()},modifier=Modifier.defaultMinSize(minWidth=160.dp,minHeight=48.dp)){Text(if(timer.running)"Pause" else "Start")}

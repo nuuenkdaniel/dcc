@@ -50,19 +50,21 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
  Column(Modifier.fillMaxSize()) {
   val queued=planner.optJSONObject("status")?.optBoolean("requested")==true
   var pageMenu by remember{mutableStateOf(false)}
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-   Button(onClick={version=0;draft=newProjectDraft().toString()},enabled=enabled){Text("New project")}
-   Spacer(Modifier.weight(1f))
+  LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+   item(key="projects-header") {
+    val active=planner.optJSONArray("projects").objects().count{it.optJSONObject("data")?.optString("status")=="active"}
+    TabHeader("Projects","$active active",onSettings,{version=0;draft=newProjectDraft().toString()},enabled)
+   }
+   item(key="projects-filter") {
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {listOf("active","complete","all").forEach{value->FilterChip(filter==value,{filter=value},label={Text(value.replaceFirstChar{it.uppercase()})},modifier=Modifier.testTag("project-filter-$value"))}
    Box{IconButton(onClick={pageMenu=true}){Icon(Icons.Default.MoreVert,"Page actions")}
     DropdownMenu(expanded=pageMenu,onDismissRequest={pageMenu=false}){
      DropdownMenuItem(text={Text(if(queued)"Planning queued" else "Request planning")},onClick={pageMenu=false;working=true;scope.launch {try{model!!.requestPlanning();message="Planning requested."}catch(e:Exception){message=e.message?:"Could not request planning."}finally{working=false}}},enabled=enabled&&!queued)
-     DropdownMenuItem(text={Text("Settings")},onClick={pageMenu=false;onSettings()})
     }}
   }
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {listOf("active","complete","all").forEach{value->FilterChip(filter==value,{filter=value},label={Text(value.replaceFirstChar{it.uppercase()})},modifier=Modifier.testTag("project-filter-$value"))}}
   if(!state.signedIn)Text("Sign in to manage projects.",style=MaterialTheme.typography.bodySmall)
   if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
-  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+  }
    if(projects.isEmpty())item {Text(if(state.snapshots.containsKey("planner"))"No projects in this view." else "Projects haven’t loaded yet.")}
    items(projects,key={it.getJSONObject("data").getString("id")}) {entry->
     val d=entry.getJSONObject("data")

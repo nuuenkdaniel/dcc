@@ -188,12 +188,13 @@ internal fun DccTheme(dark: Boolean, content: @Composable () -> Unit) {
 
 /** Chrome rounds the ascent at CSS pixel precision. Align the native baseline
  * inside the specified line box instead of moving the entire row. */
-internal fun Modifier.lineBox(style: TextStyle, baselineSp: Float) = layout { measurable, constraints ->
+internal fun Modifier.lineBox(style: TextStyle, baselineSp: Float, roundDown: Boolean = false) = layout { measurable, constraints ->
     val text = measurable.measure(constraints.copy(minHeight = 0))
     val first = text[FirstBaseline]
     val last = text[LastBaseline]
     val baseline = baselineSp.sp.roundToPx()
-    val height = constraints.constrainHeight(style.lineHeight.roundToPx() + last - first)
+    val line = if (roundDown) style.lineHeight.toPx().toInt() else style.lineHeight.roundToPx()
+    val height = constraints.constrainHeight(line + last - first)
     layout(text.width, height, mapOf(FirstBaseline to baseline, LastBaseline to baseline + last - first)) {
         text.placeRelative(0, baseline - first)
     }
