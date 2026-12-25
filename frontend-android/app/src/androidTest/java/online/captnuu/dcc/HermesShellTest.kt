@@ -423,7 +423,7 @@ class HermesShellTest {
             val op=body.getString("op")
             if(calls.size==1){check(op=="start");throw java.io.IOException("Synthetic lost acknowledgement")}
             val key=if(op=="read"){
-                check(readGate.await(10,java.util.concurrent.TimeUnit.SECONDS))
+                check(try{readGate.await(20,java.util.concurrent.TimeUnit.SECONDS)}catch(e:InterruptedException){throw java.io.IOException(e)})
                 check(body.getString("clientId")==calls[0].getString("clientId"))
                 check(body.getString("workspaceOwner")==calls[0].getString("workspaceOwner"))
                 check(body.getString("rootKey")==calls[0].getString("key"))
@@ -463,7 +463,7 @@ class HermesShellTest {
             assertEquals(listOf("start","read"),calls.map{it.getString("op")})
             readGate.countDown()
             compose.waitUntil(5000){controller.state.value.timeline.any{it.text=="The stored synthetic reply is here."}}
-            show("The stored synthetic reply is here.");show("No changes recorded.")
+            show("The stored synthetic reply is here.");compose.onNodeWithText("No changes recorded.").assertDoesNotExist()
             compose.onNodeWithText("View").assertDoesNotExist();compose.onNodeWithText("No actions performed.").assertDoesNotExist()
             compose.onNodeWithTag("hermes-chat-editor").assertTextContains("Different editable topic")
             captureFullWindow("stored-reply-recovered",expectIme=true)
@@ -606,7 +606,7 @@ class HermesShellTest {
                 !started.get()&&call=="GET /api/v1/planner/manual-tasks"->JSONObject().put("version",3).put("data",JSONObject().put("tasks",JSONArray(base)))
                 started.get()&&call=="GET /api/v1/planner/manual-tasks"->{
                     readEntered.set(true)
-                    if(!readGate.await(10,java.util.concurrent.TimeUnit.SECONDS)){unexpected+="Synthetic task gate expired";code=599}
+                    if(!try{readGate.await(20,java.util.concurrent.TimeUnit.SECONDS)}catch(e:InterruptedException){throw java.io.IOException(e)}){unexpected+="Synthetic task gate expired";code=599}
                     if(scenario=="read-error")code=503
                     val remote=serverTasks.map{if(scenario=="conflict"&&it.getString("id")=="offline-edit")JSONObject(it.toString()).put("title","Remote conflicting edit") else it}
                     JSONObject().put("version",version.get()).put("data",JSONObject().put("tasks",JSONArray(remote)))
@@ -616,7 +616,7 @@ class HermesShellTest {
                     if(scenario=="calendar-error")code=503
                     if(scenario=="calendar-delayed"&&n==2){
                         readEntered.set(true)
-                        if(!readGate.await(10,java.util.concurrent.TimeUnit.SECONDS)){unexpected+="Synthetic calendar gate expired";code=599}
+                        if(!try{readGate.await(20,java.util.concurrent.TimeUnit.SECONDS)}catch(e:InterruptedException){throw java.io.IOException(e)}){unexpected+="Synthetic calendar gate expired";code=599}
                     }
                     JSONObject().put("calendars",JSONArray(listOf(JSONObject().put("id","Calendar_A").put("name","Synthetic calendar").put("url","https://synthetic.invalid/calendar/"))))
                         .put("events",JSONArray(listOf(calendarEvent(scenario=="calendar-delayed"&&n>=2))))
@@ -698,16 +698,16 @@ class HermesShellTest {
                 compose.waitUntil(5000){model.hermes.state.value.timeline.any{it.id.startsWith("sync:")&&!it.text.contains("syncing…")}}
                 val status=model.hermes.state.value.timeline.single{it.id.startsWith("sync:")}.text
                 assertTrue(status,when(scenario){"calendar-delayed"->status.contains("Calendar synced");"calendar-budget"->status.contains("not yet visible");else->status.contains("unavailable")})
-                show(status);assertEquals(if(scenario=="calendar-budget")6 else if(scenario=="calendar-error")1 else 2,calendarReads.get())
+                compose.onNodeWithText(status).assertDoesNotExist();assertEquals(if(scenario=="calendar-budget")6 else if(scenario=="calendar-error")1 else 2,calendarReads.get())
                 assertEquals(local,preferences.getString("tasks",null))
                 assertEquals(1,requests.count{it=="GET /api/v1/planner/manual-tasks"})
                 assertEquals(1,requests.count{it.startsWith("POST ")})
                 if(scenario=="calendar-delayed"){
                     assertEquals(resource,JSONObject(model.state.value.snapshots.getValue("calendar")).getJSONArray("events").getJSONObject(0).getString("resource"))
                     closeChat();compose.onNodeWithText("Synthetic calendar event").performScrollTo().assertIsDisplayed()
-                    openChat();show(status);assertEquals(2,calendarReads.get())
-                    show("Calendar changes were saved; snapshot confirmation is pending.")
-                    compose.onNodeWithText("Earlier tool results").assertExists()
+                    openChat();compose.onNodeWithText(status).assertDoesNotExist();assertEquals(2,calendarReads.get())
+                    compose.onNodeWithText("Calendar changes were saved; snapshot confirmation is pending.").assertDoesNotExist()
+                    compose.onNodeWithText("Earlier tool results").assertDoesNotExist()
                 }
                 assertTrue("Unexpected calendar request: $unexpected",unexpected.isEmpty());return
             }

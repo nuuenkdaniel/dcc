@@ -244,8 +244,11 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                 LaunchedEffect(signature,imeBottom>0){
                     val following=list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let{it>=list.layoutInfo.totalItemsCount-1}?:true
                     if(entries.isNotEmpty()){
-                        if(displayed.isEmpty())list.scrollToItem(bottom)
-                        else if(following||latest?.kind=="pending"&&signature!=displayed)list.animateScrollToItem(bottom)
+                        if(displayed.isEmpty())list.requestScrollToItem(bottom)
+                        else if(following||latest?.kind=="pending"&&signature!=displayed){
+                            withFrameNanos { }
+                            list.animateScrollToItem(bottom)
+                        }
                     }
                     displayed=signature
                 }
@@ -259,7 +262,18 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                     }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("hermes-chat-history"),state=list,contentPadding=PaddingValues(if(shortViewport)4.dp else 12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                         if(shortViewport)item(key="chat-heading"){Text("Hermes",style=MaterialTheme.typography.titleLarge)}
-                        if(more)item(key="older"){TextButton(onClick={limit+=20},modifier=Modifier.fillMaxWidth()){Text("Load more messages")}}
+                        if(more)item(key="older"){
+                            TextButton(onClick={
+                                val anchor=list.layoutInfo.visibleItemsInfo.firstOrNull { it.key==entries.first().id }
+                                val added=minOf(20,history.size-limit)
+                                limit+=added
+                                if(anchor!=null){
+                                    val heading=if(shortViewport)1 else 0
+                                    val button=if(history.size>limit)1 else 0
+                                    list.requestScrollToItem(heading+button+added,-anchor.offset)
+                                }
+                            },modifier=Modifier.fillMaxWidth()){Text("Load more messages")}
+                        }
                         if(entries.isEmpty())item{Text("What can I help with?",style=MaterialTheme.typography.titleMedium)}
                         items(entries,key={it.id}){entry->HermesChatBubble(entry,state,entry==latest&&displayed.startsWith("chat-status:"))}
                         if(shortViewport){
