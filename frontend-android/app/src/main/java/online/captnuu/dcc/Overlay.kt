@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
@@ -53,7 +54,7 @@ import kotlinx.coroutines.*
             }catch(cancel:CancellationException){scope.launch{progress.animateTo(1f,Motion.settle())}}
         }
         Box(Modifier.fillMaxSize().imePadding(),contentAlignment=Alignment.BottomCenter){
-            if(sheet)Box(Modifier.fillMaxSize().graphicsLayer{alpha=progress.value}.background(LocalDccColors.current.scrim)
+            if(sheet)Box(Modifier.fillMaxSize().testTag("sheet-scrim").graphicsLayer{alpha=progress.value}.background(LocalDccColors.current.scrim)
                 .clickable(remember{MutableInteractionSource()},indication=null,onClick=close))
             val drag=rememberDraggableState{delta->scope.launch{progress.snapTo((progress.value-delta/height).coerceIn(0f,1f))}}
             Box(Modifier.onSizeChanged{height=it.height.coerceAtLeast(1).toFloat()}.graphicsLayer {
@@ -102,7 +103,12 @@ import kotlinx.coroutines.*
 @Composable internal fun SheetBody(title:String,close:()->Unit,subtitle:String="",inset:Dp=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
     action:(@Composable ()->Unit)?=null,body:@Composable ColumnScope.()->Unit){
     val c=LocalDccColors.current
-    Column(Modifier.fillMaxWidth().heightIn(min=1.dp).wrapContentHeight().fillMaxHeight(.92f).wrapContentHeight(Alignment.Bottom)
+    // Cap tall sheets without stretching the draggable hit area over the scrim.
+    Column(Modifier.fillMaxWidth().layout { measurable, bounds ->
+        val limit=if(bounds.hasBoundedHeight)(bounds.maxHeight*.92f).toInt().coerceAtLeast(bounds.minHeight) else bounds.maxHeight
+        val sheet=measurable.measure(bounds.copy(maxHeight=limit))
+        layout(sheet.width,sheet.height){sheet.placeRelative(0,0)}
+    }
         .background(c.sf,RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).verticalScroll(rememberScrollState())
         .padding(start=20.dp,end=20.dp,top=10.dp,bottom=maxOf(inset,16.dp)),Arrangement.spacedBy(12.dp)){
         Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp,4.dp).background(c.ln,CircleShape))

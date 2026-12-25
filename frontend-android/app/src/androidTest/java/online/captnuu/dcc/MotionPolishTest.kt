@@ -67,6 +67,35 @@ class MotionPolishTest {
         compose.onNodeWithText("Second").assertDoesNotExist()
     }
 
+    @Test fun outsideTapClosesFocusSetupWithoutSavingOrResetting() {
+        var visible by mutableStateOf(true)
+        var dirty by mutableStateOf(false)
+        var saves = 0
+        compose.setContent {
+            DccTheme(true) {
+                if (visible) EditorOverlay(true, dirty, { visible = false }) { close ->
+                    TimerSetup(TimerState(), close, { dirty = it }) { _, _, _ -> saves++ }
+                }
+            }
+        }
+        fun tapOutside() {
+            compose.onNodeWithTag("sheet-scrim").performTouchInput {
+                click(androidx.compose.ui.geometry.Offset(centerX, height * .15f))
+            }
+        }
+        compose.onNodeWithText("Set up your session").performTouchInput { click() }
+        compose.onNodeWithText("Set up your session").assertIsDisplayed()
+        tapOutside()
+        compose.onNodeWithText("Set up your session").assertDoesNotExist()
+        compose.runOnIdle { visible = true }
+        compose.onAllNodesWithText("+")[0].performClick()
+        tapOutside()
+        compose.onNodeWithText("Discard changes?").assertIsDisplayed()
+        compose.onNodeWithText("Keep editing").performClick()
+        compose.onNodeWithText("26 min").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, saves) }
+    }
+
     @Test fun firstDecisionWinsDuringExit() {
         var result = ""
         var visible by mutableStateOf(true)
