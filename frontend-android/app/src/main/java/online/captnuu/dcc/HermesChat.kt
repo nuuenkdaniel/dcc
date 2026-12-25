@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -251,11 +252,24 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                     }
                     pageAnchor=null
                 }
-                LaunchedEffect(signature,imeBottom>0){
+                // The Samsung keyboard can resize the dialog after the first list layout.
+                // Follow its opening frames until the reader starts scrolling.
+                var opening by remember { mutableStateOf(true) }
+                val dragged by list.interactionSource.collectIsDraggedAsState()
+                LaunchedEffect(dragged,limit,keyboardDismissed){
+                    if(dragged||limit>20||keyboardDismissed)opening=false
+                }
+                LaunchedEffect(maxHeight,imeBottom){
+                    if(opening&&imeBottom>0&&entries.isNotEmpty()){
+                        list.requestScrollToItem(bottom)
+                    }
+                }
+                LaunchedEffect(signature){
                     val following=list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let{it>=list.layoutInfo.totalItemsCount-1}?:true
                     if(entries.isNotEmpty()){
                         if(displayed.isEmpty())list.requestScrollToItem(bottom)
                         else if(following||latest?.kind=="pending"&&signature!=displayed){
+                            opening=false
                             withFrameNanos { }
                             list.animateScrollToItem(bottom)
                         }
