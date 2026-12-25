@@ -100,15 +100,12 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
         // This is a typeable entrance, not a second selection owner. Focus/click
         // and blur may collapse its cursor without editing text; those callbacks
         // must not replace the chat's saved range or reopen a dismissed window.
-        BasicTextField(value,{v->if(v.text!=text){showChat();change(v)}},modifier=modifier.height(48.dp).background(MaterialTheme.colorScheme.primary.copy(alpha=.08f),RoundedCornerShape(50)).border(1.dp,MaterialTheme.colorScheme.primary.copy(alpha=.25f),RoundedCornerShape(50)).testTag("hermes-editor").onFocusChanged{if(it.isFocused)showChat()}.semantics{contentDescription="Hermes"},singleLine=true,textStyle=LocalTextStyle.current.copy(fontSize=16.sp,color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),decorationBox={editor->
-            Row(Modifier.fillMaxSize().padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.weight(1f)){
-                    if(text.isEmpty())Text("Hermes",fontSize=16.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    editor()
-                }
-                if(state.busy||state.rootKey!=null||state.timeline.isNotEmpty()||state.archive.isNotEmpty()||state.receipt!=null)Text(if(state.busy)"…" else "•",modifier=Modifier.semantics{contentDescription=if(state.busy)"Chat request pending" else "Resume local chat"})
-            }
-            },keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}))
+        HermesPill(value, { v -> if (v.text != text) { showChat(); change(v) } }, showChat, send, modifier,
+            when {
+                state.busy -> "Chat request pending"
+                state.rootKey != null || state.timeline.isNotEmpty() || state.archive.isNotEmpty() || state.receipt != null -> "Resume local chat"
+                else -> null
+            })
         LaunchedEffect(open){if(open)workspaceFocus.clearFocus(force=true)}
         if(open)Dialog(onDismissRequest={},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnClickOutside=false,dismissOnBackPress=false)){
             // Menu ownership must outlive either adaptive trigger/editor node.

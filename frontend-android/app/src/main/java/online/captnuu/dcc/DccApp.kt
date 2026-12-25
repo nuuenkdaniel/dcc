@@ -84,9 +84,9 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   val keyboardVisible=!modalOwnsIme&&imeBottom>0
    Box(Modifier.fillMaxSize().windowInsetsPadding(if(modalOwnsIme)WindowInsets(0,0,0,0) else workspaceIme)) {
  val showTabs = !state.restoring && (state.signedIn || local || destination == Destination.Focus)
- Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={Column {
-  if(state.signedIn&&(projectModel!=null||hermesContent!=null))Surface(modifier=Modifier.testTag("hermes-dock"),tonalElevation=3.dp) {
-    val dockModifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=2.dp)
+ Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={TabBar(destination,{selected=it.name},keyboardVisible) {
+  if(state.signedIn&&(projectModel!=null||hermesContent!=null))Box(modifier=Modifier.fillMaxWidth().testTag("hermes-dock").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,top=12.dp,bottom=if(keyboardVisible)0.dp else 6.dp)) {
+    val dockModifier=Modifier.fillMaxWidth()
     CompositionLocalProvider(LocalHermesModalVisibility provides modalVisibility){
    if(hermesContent!=null)hermesContent(dockModifier)
    else if(projectModel!=null){
@@ -95,13 +95,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     }
     }
   }
-  // Keyboard owns the lower inset while editing; restore the same selection
-  // afterwards, rather than covering navigation or consuming another nav height.
-  if(!keyboardVisible)NavigationBar(modifier=Modifier.testTag("main-navigation")) { Destination.entries.forEach { item ->
-   val icon=when(item) { Destination.Today->Icons.Default.Home;Destination.Inbox->Icons.Default.Email;Destination.Focus->Icons.Default.PlayArrow;Destination.Projects->Icons.AutoMirrored.Filled.List }
-   NavigationBarItem(selected=destination==item,onClick={selected=item.name},icon={Icon(icon,null)},label={Text(item.label)})
-  }
- }}}) { padding ->
+ }}) { padding ->
   Column(Modifier.fillMaxSize().padding(padding).testTag("workspace-page").clipToBounds().padding(horizontal=20.dp)) {
    val topInset = if (showTabs) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() else 0.dp
    Column(Modifier.layout { measurable, constraints ->
@@ -122,12 +116,12 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     TextButton(onClick={local=true}){Text("Continue locally")}
    } else if(!state.signedIn&&!state.restorePending&&!local&&destination!=Destination.Focus) {
     LoginForm(state.busy,onLogin);TextButton(onClick={local=true}) { Text("Continue locally") }
-   } else pages.SaveableStateProvider(destination.name) { when(destination) {
+   } else TabBody(destination) { tab -> pages.SaveableStateProvider(tab.name) { when(tab) {
     Destination.Focus->FocusScreen(onRefresh=onRefresh,onSettings={settings=true})
     Destination.Today->TodayScreen(state,onComplete,projectModel,onRefresh=onRefresh,onSettings={settings=true},initialTasksVisible=initialTasksVisible)
     Destination.Inbox->InboxScreen(state,onFeedback,projectModel,onRefresh=onRefresh,onSettings={settings=true},onMailModal={open->mailModalOpen=open;if(open)modalOwnsIme=true})
     Destination.Projects->ProjectPage(state,projectModel,onRefresh,onComplete,onSettings={settings=true})
-   } }
+   } } }
   }
  }
  }

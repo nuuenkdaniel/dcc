@@ -234,7 +234,7 @@ class HermesShellTest {
                 })
             }}
         }}
-        trace.stage("assert compact field"){compose.onNodeWithText("Hermes").assertIsDisplayed()}
+        trace.stage("assert compact field"){compose.onNodeWithText("Ask Hermes to plan, move or add…").assertIsDisplayed()}
         trace.stage("capture full-window-compact"){captureFullWindow("full-window-compact",expectIme=false)}
         trace.stage("open chat: compact field click"){compose.onNodeWithTag("hermes-editor").performClick()}
         trace.stage("open chat: assert modal displayed"){compose.onNodeWithTag("hermes-chat").assertIsDisplayed()}
@@ -825,7 +825,7 @@ class HermesShellTest {
         compose.onNodeWithTag("inbox-list").performScrollToNode(hasText("Synthetic message 29"))
         compose.onNodeWithText("Synthetic message 29").assertIsDisplayed()
         for(label in listOf("Search email","personal","Important only","Search all mail","Mail settings","Daily brief",))compose.onNodeWithText(label,substring=label=="Daily brief").assertDoesNotExist()
-        compose.onNodeWithText("Hermes").assertIsDisplayed();assertReservedGeometry()
+        compose.onNodeWithText("Ask Hermes to plan, move or add…").assertIsDisplayed();assertReservedGeometry()
         val scrollBefore=compose.onNodeWithTag("inbox-list").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         val q=fixtures().getJSONObject("question")
         compose.runOnIdle{hermes=HermesState(draft=q.getString("original"),view=q.toString(),rootKey=q.getString("rootKey"),available=true)}

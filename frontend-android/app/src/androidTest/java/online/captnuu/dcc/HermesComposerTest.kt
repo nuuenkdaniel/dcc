@@ -59,7 +59,7 @@ class HermesComposerTest {
         openChat();compose.onNodeWithTag("hermes-chat-editor").assertTextContains("Lectures; practice problems; review")
         show(wording)
     }
-    @Test fun compactHasNoLauncherOrChatPage(){compose.setContent{DccTheme{HermesComposer(HermesState(),{},{},{},{})}};compose.onNodeWithText("Hermes").assertIsDisplayed();compose.onNodeWithText("View").assertDoesNotExist();compose.onNodeWithText("Show question").assertDoesNotExist()}
+    @Test fun compactHasNoLauncherOrChatPage(){compose.setContent{DccTheme{HermesComposer(HermesState(),{},{},{},{})}};compose.onNodeWithText("Ask Hermes to plan, move or add…").assertIsDisplayed();compose.onNodeWithText("View").assertDoesNotExist();compose.onNodeWithText("Show question").assertDoesNotExist()}
     @Test fun compactPillHas48dpTargetAndRecoveryIsAvailableOnlyThroughAccessibleOverflow(){
         var reads=0;var fences=0
         compose.setContent{DccTheme{HermesComposer(HermesState(rootKey="synthetic_root_01"),{},{},{fences++},{},onRead={reads++})}}
