@@ -1,9 +1,9 @@
-"""Read-only IMAP adapter using existing Himalaya credentials. No mailbox writes."""
+"""Read-only IMAP adapter using Himalaya or Microsoft delegated OAuth. No mailbox writes."""
 from pathlib import Path
 import base64, datetime, email, email.policy, hashlib, imaplib, re, ssl, tomllib, sys
-sys.path.insert(0,str(next((Path("/root/.local/share/daymark/mail-venv/lib")).glob("python*/site-packages"))))
+for packages in (Path.home()/'.local/share/daymark/mail-venv/lib').glob('python*/site-packages'):
+    sys.path.insert(0,str(packages))
 from imapclient.response_parser import parse_response
-from pathlib import Path
 from html.parser import HTMLParser
 from zoneinfo import ZoneInfo
 ACCOUNTS={'personal':'config-gmail.toml','school':'config-sb.toml','work':'config.toml'}
@@ -18,6 +18,9 @@ class Text(HTMLParser):
         if not self.hidden:self.out.append(d)
 def connect(account):
     if account not in ACCOUNTS:raise ValueError('Unknown account')
+    if account=='work':
+        from microsoft_mail import active, connect_work
+        if active():return connect_work()
     config=tomllib.loads((Path.home()/'.config/himalaya'/ACCOUNTS[account]).read_text())['accounts']['primary']
     b=config['backend']; auth=b['auth']
     if auth.get('type')!='password' or not isinstance(auth.get('raw'),str):raise ValueError('Unsupported stored authentication')
