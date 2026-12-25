@@ -62,14 +62,14 @@ class HermesShellTest {
         val history=compose.onNodeWithTag("hermes-chat-history")
         history.performScrollToIndex(0)
         compose.onNodeWithText("Response 23").assertIsDisplayed()
-        compose.onNodeWithText("Load more messages").performClick()
+        compose.onNodeWithText("Show earlier messages").performClick()
         compose.onNodeWithText("Response 23").assertIsDisplayed()
         history.performScrollToIndex(0)
         compose.onNodeWithText("Response 3").assertIsDisplayed()
-        compose.onNodeWithText("Load more messages").performClick()
+        compose.onNodeWithText("Show earlier messages").performClick()
         history.performScrollToIndex(0)
         compose.onNodeWithText("Response 1").assertIsDisplayed()
-        compose.onNodeWithText("Load more messages").assertDoesNotExist()
+        compose.onNodeWithText("Show earlier messages").assertDoesNotExist()
     }
 
     private val compose=createAndroidComposeRule<ComponentActivity>()

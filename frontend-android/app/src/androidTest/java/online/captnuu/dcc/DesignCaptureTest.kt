@@ -21,6 +21,55 @@ import org.junit.Rule
 import org.junit.Test
 
 class DesignCaptureTest {
+    @Test fun chatDesign(){
+        val frames=mapOf("Hermes" to 900,"HermesNew" to 844,"HermesThinking" to 844,"HermesMenu" to 844,"HermesClear" to 844,"HermesLog" to 844)
+        var frame by mutableStateOf("Hermes")
+        var dark by mutableStateOf(true)
+        fun target(title:String,date:String,confirmed:Boolean=true)=org.json.JSONObject().put("kind",if(confirmed)"event" else "task").put("title",title).put("date",date)
+            .put("state",if(confirmed)"applied" else "pending").put("verification",if(confirmed)"verified" else "snapshot_pending")
+        val sync=target("Team sync","2026-12-03").put("before",org.json.JSONObject().put("start","2026-12-03T18:00:00Z").put("end","2026-12-03T18:30:00Z"))
+            .put("after",org.json.JSONObject().put("start","2026-12-03T19:00:00Z").put("end","2026-12-03T19:30:00Z"))
+        val session=target("Diagonalization notes","2026-12-03").put("action","Added").put("after",org.json.JSONObject().put("start","2026-12-04T01:00:00Z").put("end","2026-12-04T02:00:00Z"))
+        val book=target("Return the library book","2026-12-04",false)
+        fun receipt(key:String,vararg targets:org.json.JSONObject)=org.json.JSONObject().put("key",key).put("targets",org.json.JSONArray(targets.toList())).toString()
+        fun message(key:String,text:String,role:String="user",receipt:String?=null)=HermesChatEntry(
+            (if(role=="user")"chat-user:" else "reply:")+key,key,key,role,if(role=="user")"user" else "reply",text,Long.MAX_VALUE,receipt=receipt)
+        val entries=listOf(message("a","Move team sync to 2 and block an hour for diagonalization tonight"),
+            message("a","Done. Team sync is now **2:00–2:30 PM**, and I put diagonalization at **8:00–9:00 PM**, after climbing.","assistant",receipt("a",sync,session)),
+            message("b","Also remind me to return the library book"),
+            message("b","Added for tomorrow. I couldn’t confirm the save yet, so check Today before asking again.","assistant",receipt("b",book)))
+        val thinking=listOf(message("t","What should I do first today?"),HermesChatEntry("chat-status:t","t","t","assistant","pending","",Long.MAX_VALUE))
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3f,1f)){
+                DccTheme(dark){key(frame,dark){
+                    val c=LocalDccColors.current
+                    val history=when(frame){"HermesNew"->emptyList();"HermesThinking"->thinking;else->entries}
+                    val state=HermesState(chatVersion=1,timeline=history,historyReady=true,submitted=HermesSubmitted("b","b","",false,Long.MAX_VALUE,chat=true))
+                    Box(Modifier.requiredSize(390.dp,frames.getValue(frame).dp).background(c.bg).testTag("capture"),contentAlignment=androidx.compose.ui.Alignment.BottomCenter){
+                        if(frame=="HermesLog")ChatLog(state){}
+                        else Column(Modifier.fillMaxSize().padding(top=36.dp,bottom=20.dp)){
+                            ChatHeader({}){HermesChatActionsTrigger({},{})}
+                            ChatHistory(state,history,androidx.compose.foundation.lazy.rememberLazyListState(),false,history.size>2,"",false,{},{})
+                            Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                ChatField(androidx.compose.ui.text.input.TextFieldValue(),{},Modifier.weight(1f).heightIn(min=48.dp),false,false){}
+                                ChatSend(false){}
+                            }
+                        }
+                        if(frame=="HermesMenu"||frame=="HermesClear"){
+                            Box(Modifier.fillMaxSize().background(c.scrim))
+                            if(frame=="HermesMenu")ChatMenu(state,{},{},{},{},{},{}) else ChatClear({},{})
+                        }
+                    }
+                }}
+            }
+        }
+        for(name in frames.keys)for(night in listOf(true,false)){
+            compose.runOnIdle{frame=name;dark=night}
+            compose.waitForIdle()
+            capture(name+if(night)"" else "Light")
+        }
+    }
     @Test fun projects(){
         val frames=mapOf("Projects" to 1010,"Project" to 1080,"ProjectMenu" to 844,"ProjectEdit" to 1144)
         var frame by mutableStateOf("Projects")

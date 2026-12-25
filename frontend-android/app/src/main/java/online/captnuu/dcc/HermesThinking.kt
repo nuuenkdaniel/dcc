@@ -20,7 +20,7 @@ import kotlin.math.sin
 internal fun HermesThinking() {
     val transition = rememberInfiniteTransition(label = "Hermes")
     val phase = transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "Orbit"
+        0f, 1f, infiniteRepeatable(Motion.move(Motion.Enter * 6)), label = "Orbit"
     )
     val primary = MaterialTheme.colorScheme.primary
     val accent = MaterialTheme.colorScheme.tertiary

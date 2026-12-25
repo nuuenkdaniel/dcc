@@ -2,7 +2,7 @@ package online.captnuu.dcc
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
@@ -216,7 +216,9 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                     menuSelectionFenced=false
                 }
             }
-            Surface(Modifier.fillMaxSize().testTag("hermes-chat").semantics{
+            val rise=remember{Animatable(0f)}
+            LaunchedEffect(Unit){rise.animateTo(1f,Motion.move(Motion.Enter))}
+            Surface(Modifier.fillMaxSize().graphicsLayer{alpha=rise.value;translationY=(1f-rise.value)*size.height}.testTag("hermes-chat").semantics{
                 this[HermesChatImeBottom]=imeBottom
                 this[HermesChatMenuState]="open=$menuOpen editorFocused=$editorFocused keyboardDismissed=$keyboardDismissed hidePending=$keyboardHidePending restoreIme=$restoreMenuKeyboard selectionFenced=$menuSelectionFenced layoutIme=$editorLayoutIme imeTarget=$imeTarget windowFocused=$windowFocused viewport=$menuViewport anchor=$menuAnchor events=${menuEvents.joinToString(" > ")}"
             },color=MaterialTheme.colorScheme.background){
@@ -275,27 +277,13 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                 }
                 Column(Modifier.fillMaxSize()){
                     if(!shortViewport){
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text("Hermes",style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
-                        HermesChatActionsTrigger(openMenu,{menuAnchor=it})
-                        IconButton(onClick=closeDialog,modifier=Modifier.size(48.dp).testTag("hermes-chat-close").semantics{contentDescription="Close chat"}){Text("×",fontSize=28.sp)}
+                    ChatHeader(closeDialog){HermesChatActionsTrigger(openMenu,{menuAnchor=it})}
                     }
-                    }
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("hermes-chat-history"),state=list,contentPadding=PaddingValues(if(shortViewport)4.dp else 12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                        if(shortViewport)item(key="chat-heading"){Text("Hermes",style=MaterialTheme.typography.titleLarge)}
-                        if(more)item(key="older"){
-                            TextButton(onClick={
+                    ChatHistory(state,entries,list,shortViewport,more,text,displayed.startsWith("chat-status:"),{prompt->editorChange(TextFieldValue(prompt,TextRange(prompt.length)))}){
                                 val firstMessageIndex=if(shortViewport)2 else 1
                                 val anchor=list.layoutInfo.visibleItemsInfo.firstOrNull{it.index==firstMessageIndex}
                                 pageAnchor=entries.first().id to (anchor?.offset?:0)
                                 limit+=20
-                            },modifier=Modifier.fillMaxWidth()){Text("Load more messages")}
-                        }
-                        if(entries.isEmpty())item{Text("What can I help with?",style=MaterialTheme.typography.titleMedium)}
-                        items(entries,key={it.id}){entry->HermesChatBubble(entry,state,entry==latest&&displayed.startsWith("chat-status:"))}
-                        if(shortViewport){
-                            if(state.notice.isNotBlank()&&state.notice!=state.receiptCheck.message&&entries.lastOrNull()?.text!=state.notice)item(key="chat-status"){Text(state.notice,Modifier.testTag("hermes-chat-status"),style=MaterialTheme.typography.bodySmall)}
-                        }
                     }
                     if(!shortViewport){
                     if(state.notice.isNotBlank()&&state.notice!=state.receiptCheck.message&&entries.lastOrNull()?.text!=state.notice)Text(state.notice,Modifier.padding(horizontal=12.dp,vertical=4.dp).testTag("hermes-chat-status"),style=MaterialTheme.typography.bodySmall)
@@ -325,16 +313,8 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                         }.testTag("hermes-chat-editor")
                         // A single BasicTextField/inner editor owns selection and
                         // its input connection across IME-driven layout changes.
-                        BasicTextField(value,editorChange,modifier=editorModifier.then(if(shortViewport)Modifier.height(48.dp) else Modifier).background(if(shortViewport)MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background,MaterialTheme.shapes.small).border(1.dp,MaterialTheme.colorScheme.outline,MaterialTheme.shapes.small).semantics{contentDescription=if(answering(state))"Answer Hermes" else "Hermes"},singleLine=false,maxLines=if(shortViewport)1 else 4,textStyle=LocalTextStyle.current.copy(fontSize=16.sp,color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(MaterialTheme.colorScheme.primary),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={editor->
-                            Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=if(shortViewport)0.dp else 8.dp)){
-                                if(!shortViewport)Text(if(answering(state))"Answer Hermes" else "Hermes",style=MaterialTheme.typography.labelSmall)
-                                Box(Modifier.fillMaxWidth().heightIn(min=if(shortViewport)48.dp else 32.dp),contentAlignment=Alignment.CenterStart){
-                                    if(shortViewport&&text.isEmpty())Text(if(answering(state))"Answer Hermes" else "Hermes",fontSize=16.sp)
-                                    editor()
-                                }
-                            }
-                        })
-                        Button(onClick=send,enabled=canSend,modifier=Modifier.height(48.dp).testTag("hermes-chat-send"),contentPadding=PaddingValues(horizontal=12.dp,vertical=0.dp)){Text("Send",maxLines=1)}
+                        ChatField(value,editorChange,editorModifier,shortViewport,answering(state),send)
+                        ChatSend(canSend,send)
                         if(shortViewport)HermesChatActionsTrigger(openMenu,{menuAnchor=it})
                         if(shortViewport)IconButton(onClick=closeDialog,modifier=Modifier.size(48.dp).testTag("hermes-chat-close").semantics{contentDescription="Close chat"}){Text("×",fontSize=28.sp)}
                     }
@@ -344,17 +324,12 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
             }
             // One stable popup callsite, outside both adaptive layout branches.
             var clearHistory by remember { mutableStateOf(false) }
-            if(clearHistory)AlertDialog(
-                onDismissRequest={clearHistory=false},
-                title={Text("Start a new conversation?")},
-                text={Text("This clears saved chat messages on this phone. Your tasks and calendar stay as they are.")},
-                confirmButton={TextButton(onClick={clearHistory=false;onClearChat()}){Text("Clear chat")}},
-                dismissButton={TextButton(onClick={clearHistory=false}){Text("Cancel")}}
-            )
+            if(clearHistory)EditorOverlay(true,false,{clearHistory=false}){dismiss->
+                ChatClear(dismiss){clearHistory=false;onClearChat()}
+            }
+            if(menuOpen)Box(Modifier.fillMaxSize().background(LocalDccColors.current.scrim))
             if(menuOpen)HermesChatActionsMenu(state,menuViewport,menuAnchor,dismissMenu,menuEvent,onRead,{confirmClose=true},{clearHistory=true},{confirmRecovery=true},{legacyDetails=true})
-            if(legacyDetails)AlertDialog(onDismissRequest={legacyDetails=false},title={Text("Previous action details")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){
-                (state.legacyTimeline+state.timeline.filter{it.kind=="receipt"}).forEach{entry->HermesChatBubble(entry,state)}
-            }},confirmButton={TextButton(onClick={legacyDetails=false}){Text("Done")}})
+            if(legacyDetails)EditorOverlay(false,false,{legacyDetails=false}){dismiss->ChatLog(state,dismiss)}
             if(confirmClose)AlertDialog(onDismissRequest={confirmClose=false},title={Text("Close unresolved request?")},text={Text("This fences further work, not a rollback. Earlier effects may have saved. The draft, history and recovery records are retained.")},confirmButton={TextButton(onClick={confirmClose=false;onNew()}){Text("Close request")}},dismissButton={TextButton(onClick={confirmClose=false}){Text("Keep request")}})
             if(confirmRecovery)AlertDialog(onDismissRequest={confirmRecovery=false},title={Text("Start separate local chat?")},text={Text("The original protected record will remain untouched. Earlier requests may have effects and are not reconciled. The current memory-only draft will be kept in a separate owner-bound record. Nothing is sent until a new explicit Send.")},confirmButton={TextButton(onClick={confirmRecovery=false;onRecover()}){Text("Start separate chat")}},dismissButton={TextButton(onClick={confirmRecovery=false}){Text("Keep original")}})
             if(continueChoice){
@@ -369,8 +344,8 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
     }
 }
 
-@Composable private fun HermesChatActionsTrigger(onOpen:()->Unit,onAnchor:(Rect)->Unit){
-    IconButton(onClick=onOpen,modifier=Modifier.size(48.dp).onGloballyPositioned{onAnchor(it.boundsInWindow())}.testTag("hermes-chat-actions").semantics{contentDescription="Conversation actions"}){Text("⋮",fontSize=24.sp)}
+@Composable internal fun HermesChatActionsTrigger(onOpen:()->Unit,onAnchor:(Rect)->Unit){
+    IconButton(onClick=onOpen,modifier=Modifier.size(48.dp).onGloballyPositioned{onAnchor(it.boundsInWindow())}.testTag("hermes-chat-actions").semantics{contentDescription="Conversation actions"}){Glyph(R.drawable.dcc_more,22,LocalDccColors.current.ink)}
 }
 
 @Composable private fun HermesChatActionsMenu(state:HermesState,viewport:Rect,anchor:Rect,onDismiss:(String)->Unit,onEvent:(String)->Unit,onRead:()->Unit,onCloseRequest:()->Unit,onClearChat:()->Unit,onRecover:()->Unit,onLegacy:()->Unit){
@@ -381,9 +356,7 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
             val right=(viewport.right.toInt()-popupContentSize.width).coerceAtLeast(left)
             val bottom=(viewport.bottom.toInt()-popupContentSize.height).coerceAtLeast(top)
             // The popup is hosted by the Dialog, not the replaceable icon node.
-            val x=if(layoutDirection==LayoutDirection.Ltr)anchor.right.toInt()-popupContentSize.width else anchor.left.toInt()
-            val y=if(anchor.bottom+popupContentSize.height<=viewport.bottom)anchor.bottom.toInt() else anchor.top.toInt()-popupContentSize.height
-            return IntOffset(x.coerceIn(left,right),y.coerceIn(top,bottom))
+            return IntOffset(left,bottom)
         }
     }}
     // The usable landscape height can be shorter than standard menu margins.
@@ -393,14 +366,8 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
     // the host restores it on ordinary dismissal only if it was visible on entry.
     if(viewport.width>0&&viewport.height>0)Popup(popupPositionProvider=position,onDismissRequest={onDismiss("popup")},properties=PopupProperties(focusable=true,clippingEnabled=false)){
         DisposableEffect(Unit){onEvent("popup:enter");onDispose{onEvent("popup:dispose")}}
-        Surface(modifier=Modifier.widthIn(max=with(density){viewport.width.toDp()}).heightIn(max=with(density){viewport.height.toDp()}).testTag("hermes-chat-actions-menu"),shape=MaterialTheme.shapes.extraSmall,tonalElevation=3.dp,shadowElevation=3.dp){
-            Column(Modifier.width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).testTag("hermes-chat-actions-list").padding(vertical=4.dp)){
-                if(!state.conversationFirst)DropdownMenuItem(text={Text("Check receipt")},enabled=!state.receiptChecking,onClick={onDismiss("receipt");onRead()})
-                if(state.legacyTimeline.isNotEmpty()||state.timeline.any{it.kind=="receipt"})DropdownMenuItem(text={Text("Previous action details")},onClick={onDismiss("legacy");onLegacy()})
-                DropdownMenuItem(text={Text("New conversation")},enabled=state.storageReady&&!state.busy&&state.rootKey==null,onClick={onDismiss("new");onClearChat()})
-                if(!state.conversationFirst&&state.rootKey!=null)DropdownMenuItem(text={Text("Close unresolved request")},enabled=state.storageReady&&!state.busy,onClick={onDismiss("close-request");onCloseRequest()})
-                if(state.canRecoverSeparately)DropdownMenuItem(text={Text("Start separate local chat")},onClick={onDismiss("recover");onRecover()})
-            }
+        Box(Modifier.width(with(density){viewport.width.toDp()}).heightIn(max=with(density){viewport.height.toDp()}).testTag("hermes-chat-actions-menu")){
+            ChatMenu(state,onDismiss,onRead,onCloseRequest,onClearChat,onRecover,onLegacy)
         }
     }
 }
@@ -417,20 +384,26 @@ internal fun formatHermesReply(text: String): AnnotatedString = buildAnnotatedSt
     append(text.substring(end))
 }
 
-@Composable private fun HermesChatBubble(entry:HermesChatEntry,state:HermesState,arriving:Boolean=false){
+@Composable internal fun HermesChatBubble(entry:HermesChatEntry,state:HermesState,arriving:Boolean=false){
     val reveal=remember(entry.id){Animatable(if(arriving&&entry.id.startsWith("reply:"))0f else 1f)}
-    LaunchedEffect(entry.id){if(reveal.value<1f)reveal.animateTo(1f,tween(260))}
+    LaunchedEffect(entry.id){if(reveal.value<1f)reveal.animateTo(1f,Motion.move())}
     var details by rememberSaveable(entry.id){mutableStateOf(false)}
-    val receipt=state.receipt?.let{JSONObject(it)}?.takeIf{it.optString("key")==entry.turnKey}?:entry.receipt?.let{JSONObject(it)}
-    Box(Modifier.fillMaxWidth(),contentAlignment=if(entry.role=="user")Alignment.CenterEnd else Alignment.CenterStart){
-        Surface(Modifier.fillMaxWidth(.92f).graphicsLayer{alpha=reveal.value;translationY=10.dp.toPx()*(1f-alpha)}.testTag("chat-${entry.id}"),shape=MaterialTheme.shapes.medium,color=if(entry.role=="user")MaterialTheme.colorScheme.primary.copy(alpha=.18f) else MaterialTheme.colorScheme.surfaceVariant){
-            Column(Modifier.padding(12.dp)){
-                Text(if(entry.role=="user")"You" else "Hermes",style=MaterialTheme.typography.labelSmall)
+    val receipt=remember(state.receipt,entry.receipt,entry.turnKey,state.timeline){
+        state.receipt?.let{JSONObject(it)}?.takeIf{it.optString("key")==entry.turnKey}
+            ?:(entry.receipt?:state.timeline.firstOrNull{it.kind=="receipt"&&it.turnKey==entry.turnKey}?.receipt)?.let{JSONObject(it)}
+    }
+    val user=entry.role=="user"
+    val c=LocalDccColors.current
+    Box(Modifier.fillMaxWidth(),contentAlignment=if(user)Alignment.CenterEnd else Alignment.CenterStart){
+        Row(Modifier.fillMaxWidth(if(user).88f else 1f).graphicsLayer{alpha=reveal.value;translationY=Motion.DayShift.toPx()*(1f-alpha)}.testTag("chat-${entry.id}"),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            if(!user&&entry.kind!="pending")HermesMark(24)
+            Column(if(user)Modifier.background(c.acs,RoundedCornerShape(20.dp,20.dp,6.dp,20.dp)).padding(14.dp,10.dp) else Modifier,Arrangement.spacedBy(8.dp)){
                 val body=entry.text.ifEmpty{if(entry.kind=="receipt"&&receipt!=null)receipt.getString("line") else "Message text expired."}
                 val display=remember(entry.id,body){if(entry.id.startsWith("reply:"))formatHermesReply(body) else AnnotatedString(body)}
-                if(entry.kind=="pending"&&entry.id.startsWith("chat-status:"))HermesThinking() else SelectionContainer{Text(display,fontSize=16.sp,lineHeight=24.sp,color=MaterialTheme.colorScheme.onSurface)}
+                if(entry.kind=="pending"&&entry.id.startsWith("chat-status:"))HermesThinking() else SelectionContainer{Text(display,style=fig(16),color=c.ink)}
                 if(entry.id.startsWith("reply:") && receipt!=null){
                     val targets=receipt.getJSONArray("targets").objects()
+                    if(state.conversationFirst)targets.forEach{ChatTarget(it)}
                     if(targets.any{it.optString("verification")=="unavailable"||it.optString("state")=="uncertain"}){
                         Text("I couldn’t verify every change. Check DCC before trying again.",style=MaterialTheme.typography.bodySmall)
                     }
@@ -451,6 +424,25 @@ internal fun formatHermesReply(text: String): AnnotatedString = buildAnnotatedSt
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable internal fun ColumnScope.ChatHistory(state:HermesState,entries:List<HermesChatEntry>,list:androidx.compose.foundation.lazy.LazyListState,
+ shortViewport:Boolean,more:Boolean,text:String,arriving:Boolean,suggest:(String)->Unit,earlier:()->Unit){
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("hermes-chat-history"),state=list,contentPadding=PaddingValues(if(shortViewport)4.dp else 20.dp),verticalArrangement=Arrangement.spacedBy(if(shortViewport)8.dp else 18.dp)){
+        if(shortViewport)item(key="chat-heading"){Text("Hermes",style=MaterialTheme.typography.titleLarge)}
+        if(more)item(key="older"){
+            TextButton(onClick=earlier,modifier=Modifier.fillMaxWidth()){Text("Show earlier messages")}
+        }
+        if(entries.isEmpty())item{
+            Box(Modifier.fillParentMaxHeight(),contentAlignment=Alignment.BottomStart){
+                NewChat{prompt->if(text.isBlank())suggest(prompt)}
+            }
+        }
+        items(entries,key={it.id}){entry->HermesChatBubble(entry,state,entry==entries.lastOrNull()&&arriving)}
+        if(shortViewport){
+            if(state.notice.isNotBlank()&&state.notice!=state.receiptCheck.message&&entries.lastOrNull()?.text!=state.notice)item(key="chat-status"){Text(state.notice,Modifier.testTag("hermes-chat-status"),style=MaterialTheme.typography.bodySmall)}
         }
     }
 }
