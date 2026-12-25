@@ -21,6 +21,47 @@ import org.junit.Rule
 import org.junit.Test
 
 class DesignCaptureTest {
+    @Test fun studyChangesDuringTransition(){
+        val data=org.json.JSONObject().put("title","Exam").put("topics",org.json.JSONArray()).put("startDate","2026-12-03")
+        compose.setContent {
+            DccTheme(true){
+                StudyPage(data,"2026-12-10","","","",false,false,true,"",{},{_,_->},{},{},{},{},{},{},{})
+            }
+        }
+        compose.mainClock.autoAdvance=false
+        compose.onNodeWithText("Topics").performClick()
+        compose.mainClock.advanceTimeBy(48)
+        compose.onNodeWithText("Materials").performClick()
+        compose.mainClock.advanceTimeBy(400)
+        compose.onNodeWithText("Enter topics manually").assertExists()
+        compose.onNodeWithText("Add a topic").assertDoesNotExist()
+        compose.mainClock.autoAdvance=true
+    }
+    @Test fun study(){
+        val frames=mapOf("Study" to 900,"StudyTopics" to 1070)
+        var frame by mutableStateOf("Study")
+        var dark by mutableStateOf(true)
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3f,1f)){
+                DccTheme(dark){key(frame,dark){
+                    Box(Modifier.requiredSize(390.dp,frames.getValue(frame).dp).testTag("capture")){
+                        val topics=org.json.JSONArray()
+                        if(frame=="StudyTopics") listOf("Eigenvalues and eigenvectors" to "Can find both for any 3×3 matrix without notes.","Diagonalization" to "Knows when it fails and can explain why.","Least squares" to "Past paper questions 3 and 4 done from scratch.").forEachIndexed{i,p->
+                            topics.put(org.json.JSONObject().put("title",p.first).put("notes",p.second).put("minutes",90-i*15).put("id","$i"))
+                        }
+                        val data=org.json.JSONObject().put("title","Linear algebra final").put("topics",topics).put("progress","Repeated roots still trip me up.").put("startDate","2026-12-03")
+                        StudyPage(data,"2026-12-10","Unit 4: eigenvalues and eigenvectors. Unit 5: diagonalization, symmetric matrices. Unit 6: least squares and projections.","syllabus.pdf","",frame=="StudyTopics",false,true,"",{},{_,_->},{},{},{},{},{},{},{},java.time.LocalDate.parse("2026-12-03"))
+                    }
+                }}
+            }
+        }
+        for(name in frames.keys)for(night in listOf(true,false)){
+            compose.runOnIdle{frame=name;dark=night}
+            compose.waitForIdle()
+            capture(name+if(night)"" else "Light")
+        }
+    }
     @Test fun editors() {
         val frames=mapOf("Task" to 844,"Step" to 844,"NewEvent" to 912,"Event" to 900,"DeleteEvent" to 844)
         var frame by mutableStateOf("Task")
