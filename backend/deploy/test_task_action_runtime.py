@@ -392,3 +392,25 @@ class BridgeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class ChatReadTests(unittest.TestCase):
+    def test_only_live_version_for_creates(self):
+        prompt = 'CURRENT AUTHENTICATED INPUT follows:\nRemind me to call tomorrow'
+        read = Mock(return_value=json.dumps({'source':'dcc-service','result':{'state':'ok','data':{'collectionVersion':9,'items':[{'notes':'private'}]}}}))
+        enriched = runtime.prime_chat(prompt, read)
+        self.assertTrue(enriched.endswith(prompt))
+        self.assertIn('"collectionVersion": 9', enriched)
+        self.assertNotIn('private', enriched)
+        self.assertEqual(read.call_args.args[0], 'mcp__dcc_task__list_tasks')
+        read.return_value = '{}'
+        self.assertEqual(runtime.prime_chat(prompt, read), prompt)
+        runtime.prime_chat(prompt + '\nCURRENT AUTHENTICATED INPUT follows:\nhi', read)
+        self.assertEqual(read.call_count, 2)
+
+    def test_partial_calendar_page_falls_back(self):
+        prompt = 'CURRENT AUTHENTICATED INPUT follows:\nSchedule a meeting'
+        data = {'items':[{'name':'Work','id':'a','writable':True}],'nextOffset':1}
+        read = Mock(return_value={'source':'dcc-service','result':{'state':'ok','data':data}})
+        self.assertEqual(runtime.prime_chat(prompt, read), prompt)
+        data['nextOffset'] = None
+        self.assertIn('Work', runtime.prime_chat(prompt, read))
