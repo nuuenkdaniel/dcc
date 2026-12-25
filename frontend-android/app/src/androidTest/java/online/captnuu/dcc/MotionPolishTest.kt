@@ -36,6 +36,18 @@ class MotionPolishTest {
         compose.mainClock.autoAdvance = true
     }
 
+    @Test fun updateNoticeCanOpenOrDismissWithoutOpeningAnotherApp() {
+        var visible by mutableStateOf(true)
+        var opened = 0
+        compose.setContent {
+            DccTheme(true) { UpdateNotice("v0.3.8", visible, { visible = false }, { opened++ }) }
+        }
+        compose.onNodeWithText("DCC v0.3.8 available").performClick()
+        compose.onNodeWithContentDescription("Dismiss this update").performClick()
+        compose.onNodeWithText("DCC v0.3.8 available").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, opened) }
+    }
+
     @Test fun interruptedRemovalKeepsOneRowAndAcceptsNewOrder() {
         var rows by mutableStateOf(listOf("First", "Second"))
         compose.setContent { MovingRows(rows, { it }) { name, _ -> Text(name) } }

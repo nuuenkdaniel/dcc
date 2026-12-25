@@ -59,7 +59,18 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   lifecycle.addObserver(observer)
   onDispose{lifecycle.removeObserver(observer);model.setWorkspaceForeground(false)}
  }
- Workspace(state,model::signIn,model::refresh,model::signOut,model::complete,model::feedback,projectModel=model,initialTasksVisible=showTasks)
+ val updates: UpdateModel = viewModel()
+ LaunchedEffect(lifecycle, updates) {
+  lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+   while (true) {
+    updates.checkForUpdates()
+    delay(15 * 60_000L)
+   }
+  }
+ }
+ CompositionLocalProvider(LocalUpdates provides updates) {
+  Workspace(state,model::signIn,model::refresh,model::signOut,model::complete,model::feedback,projectModel=model,initialTasksVisible=showTasks)
+ }
 }
 @Composable fun Workspace(state:WorkspaceState,onLogin:(String,String)->Unit,onRefresh:()->Unit,onLogout:()->Unit,onComplete:(JSONObject,Boolean)->Unit,onFeedback:(String,Boolean)->Unit,initialDestination:Destination=Destination.Today,projectModel:WorkspaceModel?=null,hermesContent:(@Composable (Modifier)->Unit)?=null,initialTasksVisible:Boolean=false) {
  var selected by rememberSaveable { mutableStateOf(initialDestination.name) }
@@ -90,6 +101,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
    Box(Modifier.fillMaxSize().windowInsetsPadding(if(modalOwnsIme)WindowInsets(0,0,0,0) else workspaceIme)) {
  val showTabs = (!state.restoring || state.snapshots.isNotEmpty()) && (state.signedIn || local || destination == Destination.Focus || state.snapshots.isNotEmpty())
  Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={if(showTabs)TabBar(destination,{selected=it.name},keyboardVisible) {
+  if(!keyboardVisible) UpdateControl(compact=true)
   if(state.signedIn&&(projectModel!=null||hermesContent!=null))Box(modifier=Modifier.fillMaxWidth().testTag("hermes-dock").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start=14.dp,end=14.dp,top=6.dp,bottom=if(keyboardVisible)0.dp else 2.dp)) {
     val dockModifier=Modifier.fillMaxWidth()
     CompositionLocalProvider(LocalHermesModalVisibility provides modalVisibility){
@@ -109,7 +121,6 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     val inset = if (content.height == 0) 0 else topInset.roundToPx()
     layout(content.width, content.height + inset) { content.placeRelative(0, inset) }
    }) {
-   if(showTabs&&!keyboardVisible&&!androidx.compose.ui.platform.LocalInspectionMode.current)UpdateControl(compact=true)
    if(showTabs && state.notice.isNotBlank() && state.notice !in listOf("Workspace refreshed","Signed in","Saving…","Saved")) Text(state.notice,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(state.busy&&state.snapshots.isEmpty()&&showTabs) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=8.dp))
    if(selected=="Prices")Text("Price tracker retired; stored history is preserved.",style=MaterialTheme.typography.bodySmall)
