@@ -44,3 +44,16 @@ test('a calendar event appears while sending and is removed on failure with its 
  fireEvent.click(screen.getByRole('button',{name:'Edit failed event'}))
  expect(screen.getByLabelText('Event title')).toHaveValue('Tentative event')
 })
+
+test('subscribed events are visible but cannot be edited or selected for creation',async()=>{
+ vi.mocked(protectedFetch).mockImplementation(async()=>Response.json({...snapshot,calendars:[
+  {id:'synthetic',name:'Subscribed',readOnly:true},{id:'mine',name:'Personal'}
+ ]}))
+ await mount()
+ fireEvent.click(screen.getByText('Cached event'))
+ expect(screen.getByText('Read-only')).toBeInTheDocument()
+ expect(screen.queryByText('Edit event')).toBeNull()
+ fireEvent.click(screen.getByRole('button',{name:'New event'}))
+ expect(screen.getByRole('option',{name:'Personal'})).toBeInTheDocument()
+ expect(screen.queryByRole('option',{name:'Subscribed'})).toBeNull()
+})

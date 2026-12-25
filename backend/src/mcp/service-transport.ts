@@ -274,7 +274,7 @@ export class ServiceTransport implements Transport {
     if(!this.options.calendarSnapshot)return rejected('transport_unconfigured')
     const snapshot=await this.options.calendarSnapshot()
     if(!Array.isArray(snapshot.calendars)||snapshot.calendars.length>10000||!Array.isArray(snapshot.events)||snapshot.events.length>100000)return rejected('cache_unavailable')
-    if(tool==='list_calendars')return page([...snapshot.calendars].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).slice(offset,offset+limit+1).map(c=>({id:c.id,name:c.name,writable:!!this.options.guardedCalendarWriter})),args)
+    if(tool==='list_calendars')return page([...snapshot.calendars].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).slice(offset,offset+limit+1).map(c=>({id:c.id,name:c.name,writable:!c.readOnly&&!!this.options.guardedCalendarWriter})),args)
     if(snapshot.events.some(e=>!e||typeof e.start!=='string'||typeof e.end!=='string'||(e.allDay?!validDate(e.start)||!validDate(e.end):!validInstant(instant(e.start))||!validInstant(instant(e.end)))||Date.parse(e.end)<=Date.parse(e.start)))return rejected('cache_unavailable')
     if(!this.covered(snapshot,String(args.from),String(args.to)))return rejected('cache_unavailable')
     if(!snapshot.calendars.some(c=>c.id===args.calendarId))return rejected('not_found')
@@ -507,6 +507,7 @@ export class ServiceTransport implements Transport {
     if(this.options.guardedCalendarWriter?.mode!=='scoped-v1'&&(args.scope!=='single'||recurrenceFields.some(k=>args[k]!==undefined)))return rejected('unsupported_recurrence')
     if(!(guarded?this.options.guardedCalendarWriter:this.options.calendarWriter)||!this.options.calendarSnapshot)return rejected('transport_unconfigured')
     if(!snapshot||!Array.isArray(snapshot.calendars)||snapshot.calendars.length>10000||!Array.isArray(snapshot.events)||snapshot.events.length>100000||!snapshot.calendars.some(c=>c.id===args.calendarId))return rejected('cache_unavailable')
+    if(snapshot.calendars.some(c=>c.id===args.calendarId&&c.readOnly))return rejected('transport_unconfigured')
     if(tool!=='create_calendar_event'){
       const event=snapshot.events.find(e=>e.id===args.eventId&&e.calendarId===args.calendarId)
       if(!event)return rejected('not_found')

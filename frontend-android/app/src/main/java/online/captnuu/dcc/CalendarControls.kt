@@ -15,12 +15,20 @@ import java.time.*
 import java.util.UUID
 
 fun calendarInstant(value:String,allDay:Boolean):String=if(allDay)LocalDate.parse(value).toString() else LocalDateTime.parse(value).atZone(ZoneId.systemDefault()).toInstant().toString()
+internal fun calendarSources(state:WorkspaceState)=state.snapshots["calendar"]?.let{
+ JSONObject(it).optJSONArray("calendars").objects()
+}.orEmpty()
+
 @Composable fun CalendarControls(state:WorkspaceState,date:String,model:WorkspaceModel?) {
  var open by rememberSaveable{mutableStateOf(false)}
  var recover by rememberSaveable{mutableStateOf<String?>(null)}
  val failed=state.failedWrite?.let(::JSONObject)?.takeIf{it.optString("kind")=="calendar"}?.optJSONObject("body")
+ val sources=remember(state.snapshots["calendar"]){calendarSources(state)}
+ sources.filter{it.optBoolean("readOnly")}.forEach{
+  Text(it.optString("name")+" · Read-only",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+ }
  Row{
-  TextButton(onClick={recover=null;open=true},enabled=model!=null&&state.online){Text("New event")}
+  TextButton(onClick={recover=null;open=true},enabled=model!=null&&state.online&&sources.any{!it.optBoolean("readOnly")}){Text("New event")}
   if(failed!=null)TextButton(onClick={recover=failed.toString();open=true},enabled=model!=null&&state.online){Text("Edit failed event")}
  }
  val draft=recover?.let(::JSONObject)
@@ -34,12 +42,17 @@ fun calendarInstant(value:String,allDay:Boolean):String=if(allDay)LocalDate.pars
 }
 @Composable fun EventActions(state:WorkspaceState,event:JSONObject,model:WorkspaceModel?){
  var edit by rememberSaveable(event.optString("id")){mutableStateOf(false)};var prepare by rememberSaveable(event.optString("id")){mutableStateOf(false)}
- Row{TextButton(onClick={edit=true},enabled=model!=null&&state.online&&!event.optBoolean("pending")){Text("Edit event")};TextButton(onClick={prepare=true},enabled=model!=null&&state.online&&!event.optBoolean("pending")){Text("Prepare")}}
- if(edit)EventEditor(state,event.optString("start").take(10),event,model!!){edit=false}
+ val source=remember(state.snapshots["calendar"],event.optString("calendarId")){
+  calendarSources(state).find{it.optString("id")==event.optString("calendarId")}
+ }
+ val readOnly=source?.optBoolean("readOnly")==true
+ if(readOnly)Text(source.optString("name")+" · Read-only",style=MaterialTheme.typography.bodySmall)
+ Row{if(!readOnly)TextButton(onClick={edit=true},enabled=model!=null&&state.online&&!event.optBoolean("pending")){Text("Edit event")};TextButton(onClick={prepare=true},enabled=model!=null&&state.online&&!event.optBoolean("pending")){Text("Prepare")}}
+ if(edit&&!readOnly)EventEditor(state,event.optString("start").take(10),event,model!!){edit=false}
  if(prepare)StudyEditor(state,event,model!!){prepare=false}
 }
 @Composable private fun EventEditor(state:WorkspaceState,date:String,event:JSONObject?,model:WorkspaceModel,draft:JSONObject?=null,dismiss:()->Unit){
- val calendars=state.snapshots["calendar"]?.let{JSONObject(it).optJSONArray("calendars").objects()}.orEmpty()
+ val calendars=calendarSources(state).filterNot{it.optBoolean("readOnly")}
  var title by rememberSaveable{mutableStateOf((draft?:event)?.optString("title")?:"")};var description by rememberSaveable{mutableStateOf((draft?:event)?.optString("description")?:"")};var location by rememberSaveable{mutableStateOf((draft?:event)?.optString("location")?:"")}
  var allDay by rememberSaveable{mutableStateOf((draft?:event)?.optBoolean("allDay")?:false)}
  fun local(value:String)=runCatching{Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDateTime().toString()}.getOrDefault(value)

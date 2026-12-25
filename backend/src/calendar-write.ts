@@ -47,6 +47,7 @@ export async function applyChange(pool:Pool,config:CalendarConfig,change:EventCh
   const snapshot:Snapshot=state.snapshot
   const calendar=snapshot.calendars.find(c=>c.id===change.calendarId)
   if(!calendar)return {code:400,error:'Unknown calendar'}
+  if(calendar.readOnly)return {code:403,error:'Subscribed calendar is read-only'}
   const occurrence=change.eventId?snapshot.events.find(e=>e.id===change.eventId&&e.calendarId===calendar.id):undefined
   if(change.eventId&&!occurrence)return {code:409,error:'Event is no longer in cache. Refresh before editing.'}
   const resource=occurrence?.resource??new URL(change.id+'.ics',calendar.url.endsWith('/')?calendar.url:calendar.url+'/').href
@@ -281,7 +282,7 @@ async function applyNonRecurringChange(pool:Pool,config:CalendarConfig,input:Eve
     const source=sourceHash(config)
     if(!state||state.source_hash!==source)return failure('cache_unavailable')
     const snapshot=state.snapshot as Snapshot,calendar=snapshot.calendars.find(item=>item.id===change.calendarId)
-    if(!calendar)return failure('not_found')
+    if(!calendar||calendar.readOnly)return failure('not_found')
     const occurrence=change.eventId?snapshot.events.find(event=>event.id===change.eventId&&event.calendarId===change.calendarId):undefined
     if(!pending&&change.eventId&&!occurrence)return failure('not_found')
     if(pending&&(pending.source!==source||pending.calendarId!==change.calendarId||pending.eventId!==(change.eventId??null)))return uncertain()

@@ -118,3 +118,16 @@ test('source can become recurring after GET, but changed strong ETag prevents gu
   assert.equal(h.appliedPuts,0)
   assert.match([...h.resources.values()][0]!.body,/RRULE:FREQ=WEEKLY/)
 })
+
+test('subscription rejects creates, edits and cancellations before provider access',async()=>{
+ for(const operation of ['create','edit','cancel']){
+  const h=new CalendarHarness()
+  const input=operation==='create'?change:h.seedEvent()
+  h.snapshot.calendars[0]!.readOnly=true
+  const request=operation==='cancel'?{...input,operation:'delete' as const}:input
+  assert.equal((await applyChange(h.pool,config,request,{fetch:h.fetch})).code,403)
+  const result=await createNonRecurringCalendarWriter(h.pool,config,h.fetch).write(request)
+  assert.equal(result.safeFailure,'not_found')
+  assert.equal(h.fetches.length,0)
+ }
+})

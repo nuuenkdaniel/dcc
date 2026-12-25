@@ -66,6 +66,7 @@ export function workspaceWriteRoutes(app:FastifyInstance,pool:Pool,ownerOf:(requ
       const occurrence=change.eventId?snapshot?.events.find(event=>event.id===change!.eventId&&event.calendarId===change!.calendarId):undefined
       const start=Date.parse(change.start)
       if(change.eventId&&!occurrence){code=409;change=null}
+      else if(snapshot?.calendars.some(item=>item.id===change?.calendarId&&item.readOnly)){code=403;change=null}
       else if(!snapshot?.calendars.some(item=>item.id===change?.calendarId)){code=503;change=null}
       else if(!snapshot.coverageStart||!snapshot.coverageEnd||start<Date.parse(snapshot.coverageStart)||start>=Date.parse(snapshot.coverageEnd)){
        change=null
