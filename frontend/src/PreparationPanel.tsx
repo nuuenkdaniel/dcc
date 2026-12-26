@@ -1,4 +1,5 @@
 import { Header, More, Toggle, Round } from './Parts'
+import { Mark } from './Mark'
 import { Icon } from './TicketIcon'
 import { useState } from 'react'
 import type { Planner, Preparation, Exam, Topic } from './usePlanner'
@@ -138,7 +139,7 @@ export function PreparationPanel({
                 />
                 <Round
                   label="Remove topic"
-                  icon="x"
+                  icon="trash"
                   onClick={() => update({ ...draft, topics: draft.topics.filter((x) => x.id !== t.id) })}
                 />
               </div>
@@ -226,7 +227,7 @@ export function PreparationPanel({
                 })
               }
             >
-              Suggest topics from this
+              <Mark /> Suggest topics from this
             </button>
             {busy && <p role="status">Working with your selected material…</p>}
             {message && <p role="status">{message}</p>}
@@ -290,7 +291,7 @@ export function PreparationPanel({
                 </button>
                 {history.length > 0 && (
                   <details>
-                    <summary>Study history</summary>
+                    <summary className="disclosure">Study history</summary>
                     {history.map((a) => (
                       <p key={a.id}>
                         {a.date} · {a.title} ·{' '}

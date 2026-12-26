@@ -39,7 +39,7 @@ function SchedulingWarnings({ planner: p }: { planner: Planner }) {
     <>
       {p.actions.some((a) => a.needsRescheduling && !a.completed && !a.dismissed) && (
         <details className="planner-conflict">
-          <summary>
+          <summary className="disclosure">
             Needs rescheduling ·{' '}
             {p.actions
               .filter((a) => a.needsRescheduling && !a.completed && !a.dismissed)
@@ -68,7 +68,7 @@ export function PlanControls({ planner: p }: { planner: Planner }) {
   const validTime = timestamp && Number.isFinite(Date.parse(timestamp))
   return (
     <details className="planner-details">
-      <summary>
+      <summary className="disclosure">
         Planning{p.status.error ? ' · needs attention' : p.status.requested ? ' · generating…' : ''}
       </summary>
       <div className="planning-control-row">

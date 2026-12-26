@@ -11,6 +11,8 @@
   color: var(--mu);
   font-weight: 400;
 }
+.prefs .tile:has(.conn) { gap: 8px; padding-block: 20px 12px; }
+.prefs .tile:has(.sign-out) > .row { min-height: 60px; gap: 12px; font-weight: 600; }
 .prefs .conn {
   display: flex;
   width: 100%;
@@ -20,9 +22,28 @@
   min-height: 76px;
   gap: 12px;
 }
-.prefs .conn + .conn {
-  border-top: 1px solid var(--ln);
+.prefs .conn > i, .prefs .tile > .row > i { color: var(--ac); }
+.prefs .attention { color: var(--bad); }
+.prefs .manage {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 99px;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--sf2);
+  color: var(--ink);
+  font-weight: 600;
 }
+.prefs .sign-out button {
+  padding: 0 20px;
+  min-height: 48px;
+  font: 700 15px/1.4 Figtree;
+  color: var(--bad);
+  background: var(--bads);
+  border-radius: 99px;
+}
+.prefs .chip .dot { width: 16px; height: 16px; }
+.prefs small.mu { font: 600 13px/1.4 Figtree; }
 .conn span:last-child {
   font-size: 14px;
 }
@@ -72,6 +93,8 @@
   background: var(--bads);
 }
 .offline {
+  padding: 8px 8px 8px 16px;
+  gap: 12px;
   position: absolute;
   left: calc(216px + 40px);
   right: 40px;
@@ -84,7 +107,7 @@
   min-height: 44px;
 }
 .offline ~ :is(.in, .jira) {
-  padding-top: 132px;
+  padding-top: 124px;
 }
 @media (max-width: 1080px) {
   .offline {
@@ -102,3 +125,15 @@
     padding-top: 172px;
   }
 }
+
+.side .foot .disconnected, .offline > i { color:var(--work); }
+.offline.banner button {
+  color:var(--ink);
+  font-size:14px;
+  background:var(--sf2);
+  border-radius:99px;
+  padding:0 16px;
+  min-height:44px;
+  font-weight:600;
+}
+.offline.banner .fill { min-width:min(100%, 180px); }

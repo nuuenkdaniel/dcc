@@ -36,7 +36,11 @@
   height: 100%;
   border-radius: inherit;
 }
-.stats > div,
+.stats > div {
+  background: var(--sf2);
+  padding: 14px;
+  border-radius: 14px;
+}
 .detail .add-row {
   background: var(--sf2);
   border-radius: 16px;
@@ -55,13 +59,22 @@
   color: var(--ac);
 }
 .projects-new .ticket-link {
-  gap: 4px;
+  gap: 12px;
+  min-height: 52px;
+  font-size:16px;
   color: var(--ink);
   text-decoration: none;
 }
 .panel .suggest {
   display: grid;
   grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  min-height: 60px;
+  padding: 8px 12px;
+  background: var(--sf2);
+  border-radius: 14px;
+  gap: 0 12px;
+  align-content: center;
   font-size: 15px;
   color: var(--ink);
 }
@@ -84,3 +97,26 @@
   flex: 1 1 220px;
   min-width: 0;
 }
+
+.projects-new .detail { gap: 20px; }
+.projects-new .detail > .row:has(a[href="/tickets"]) { min-height: 44px; }
+.projects-new .ticket-links { margin-top: -20px; }
+.project-description { margin-top: -12px !important; color: var(--mu); font-size: 16px; }
+.panel .suggestions { display:grid; gap:4px; }
+.panel button.suggest-tasks { min-height:48px; background:var(--acs); }
+.stats b { margin-top: 2px; font: 700 16px/1.4 Figtree; }
+.projects-new .project-add > button.text {
+  min-height: 52px;
+  padding: 0 16px;
+  background: var(--acs);
+  color: var(--ink);
+}
+.projects-new .ticket-link { --jpersonal:var(--personal); --jmu:var(--mu); --jac:var(--ac); }
+.ticket-link small { display: block; }
+.projects-new .row > a, .attachment a {
+  font: 600 14px/1.4 Figtree;
+  text-decoration: none;
+}
+.panel .chip .row { color: var(--ink) !important; }
+.suggest input { grid-row: span 2; align-self: center; }
+.suggest small { color: var(--mu); font-size: 13px; font-weight:400; }

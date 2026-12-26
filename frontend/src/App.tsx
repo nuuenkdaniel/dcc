@@ -148,7 +148,7 @@ export function Workspace() {
   const name = preferencesState.preferences.name.trim() || 'Workspace'
   const items: [PreviewView, string, string][] = [
     ['today', 'Today', 'sun'],
-    ['home', chat ? 'Hermes' : 'Home', ''],
+    ['home', 'Hermes', ''],
     ['inbox', 'Inbox', 'mail'],
     ['pomodoro', 'Focus', 'timer'],
     ['projects', 'Projects', 'folder'],
@@ -187,7 +187,7 @@ export function Workspace() {
         <b>{name[0].toUpperCase()}</b>
         <div className="lb">
           <b>{name}</b>
-          <span>{offlineSession ? 'Offline' : 'Connected'}</span>
+          <span className={offlineSession ? 'disconnected' : undefined}>{offlineSession ? 'Offline' : 'Connected'}</span>
         </div>
         <button
           className="fold"
@@ -221,7 +221,8 @@ export function Workspace() {
         {sidebar}
         {offlineSession && (
           <div className="offline banner" role="status">
-            You’re offline. This is your last saved copy. Connect to make changes.
+            <Icon name="cloud" size={20} />
+            <span className="fill">You’re offline. This is your last saved copy. Connect to make changes.</span>
             <button onClick={() => window.dispatchEvent(new Event('online'))}>Try again</button>
           </div>
         )}
@@ -266,7 +267,7 @@ export function Workspace() {
           <Today
             planner={planner}
             serverTasks={serverTasks}
-            mail={offlineSession ? undefined : mail}
+            mail={!offlineSession || mail.snapshot.briefing.length ? mail : undefined}
             showSampleData={showSampleData}
           >
             {previewView === 'home' && <TellHermes onCreated={onHermesCreated} />}

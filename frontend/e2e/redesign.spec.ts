@@ -14,7 +14,8 @@ if (handoff && dir) {
     test('compare ' + name, async ({ page }) => {
       const spec = fs.readFileSync(handoff + '/spec/' + file, 'utf8')
       const [, width, height] = spec.match(/frame (\d+)x(\d+)/)!
-      await page.setViewportSize({ width: +width, height: +height })
+      const ticketReference = process.env.POLISH_SPECS && /^L?Tickets$/.test(name)
+      await page.setViewportSize({ width: +width, height: ticketReference ? 1300 : +height })
       await setup(page, name)
       page.on('pageerror', (err) => console.log(name, err.message))
       page.setDefaultTimeout(3800)
@@ -107,7 +108,12 @@ if (handoff && dir) {
         return results.sort((a, b) => (b.px ?? 0) - (a.px ?? 0))
       }, spec)
       fs.writeFileSync(dir + '/' + name + '.json', JSON.stringify(report, null, 1))
-      execFileSync('bash', [handoff + '/compare.sh', dir + '/' + name + '.png', name, dir], {
+      if (ticketReference) {
+        const reference = process.env.POLISH_SPECS + '/reference/' + name + '.png'
+        const actual = dir + '/' + name + '.png'
+        execFileSync('magick', [reference, actual, '(', '-clone', '0,1', '-compose', 'difference', '-composite', ')',
+          '+append', dir + '/' + name + '-side.png'])
+      } else execFileSync('bash', [handoff + '/compare.sh', dir + '/' + name + '.png', name, dir], {
         env: { ...process.env, MAGICK_THREAD_LIMIT: '1' },
       })
     })
@@ -354,3 +360,45 @@ test('ticket section headings use the approved desktop geometry', async ({ page 
     expect(box.height).toBe(28)
   }
 })
+
+test('offline Today retains the saved important email briefing', async ({ page }) => {
+  await setup(page, 'Offline')
+  await show(page, 'Offline')
+  await expect(page.locator('.daily-email .email-brief')).toHaveCount(2)
+  for (const width of [320,390,560,561,800,1080,1440]) {
+    await page.setViewportSize({width,height:900})
+    const banner = (await page.locator('.offline.banner').boundingBox())!
+    const heading = (await page.locator('.in h1').first().boundingBox())!
+    expect.soft(banner.y + banner.height, String(width)).toBeLessThanOrEqual(heading.y)
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await expect(page.locator('.side a[href="/hermes"]')).toHaveText('Hermes')
+})
+
+for (const name of ['Tickets','Settings','Focus']) {
+  test(name + ' polish across themes and breakpoints', async ({ page }) => {
+    await setup(page, name)
+    await show(page, name)
+    for (const mode of ['dark','light']) for (const accent of ['violet','blue','sage']) {
+      await page.evaluate(([mode, theme]) => {
+        document.documentElement.dataset.mode = mode
+        document.documentElement.dataset.theme = theme
+      }, [mode, accent])
+      for (const width of [320,390,560,561,800,1080,1440]) {
+        await page.setViewportSize({width,height:900})
+        const issues = await page.evaluate(() => {
+          const errors = []
+          if (document.documentElement.scrollWidth > innerWidth) errors.push('scroll')
+          for (const group of document.querySelectorAll('.jtools, .timer-step, .length, .conn, .prefs .row.wrap, .jgroup, .jira header')) {
+            const boxes = Array.from(group.children, e => e.getBoundingClientRect()).filter(b => b.width && b.height)
+            for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
+              if (Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1) errors.push(group.className)
+            }
+          }
+          return errors
+        })
+        expect.soft(issues, [name,mode,accent,width].join(' ')).toEqual([])
+      }
+    }
+  })
+}

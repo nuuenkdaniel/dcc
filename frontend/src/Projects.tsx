@@ -178,7 +178,7 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
         </button>
       </div>
       <h2>{project.title}</h2>
-      {project.description && <p>{project.description}</p>}
+      {project.description && <p className="project-description">{project.description}</p>}
       {project.planSummary && <p className="mu">{project.planSummary}</p>}
       {project.planError && <p className="banner bad">{project.planError}</p>}
       <div className="row stats">
@@ -203,18 +203,20 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
             <span className="fill" />
             <a href="/tickets">Open Tickets</a>
           </div>
+          <div className="ticket-links">
           {actions.map((t) => (
             <a
-              className="stack ticket-link"
+              className="row ticket-link"
               key={t.id}
               href={'/tickets?ticket=' + encodeURIComponent(t.jiraSite + ':' + t.jiraKey)}
             >
-              {t.title}
-              <small>
-                {t.jiraKey} · {t.jiraStatus}
-              </small>
+              <i aria-hidden className={'mark ' + (t.completed ? 'done' : /^(to do|backlog|selected|open|new)$/i.test(t.jiraStatus ?? '') ? 'new' : 'indeterminate')} />
+              <span className={t.completed ? 'mu' : undefined}>{t.title}
+                <small>{t.jiraKey} · {t.jiraStatus}</small>
+              </span>
             </a>
           ))}
+          </div>
         </>
       ) : (
         <>
@@ -285,7 +287,7 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
         </>
       )}
       {project.resources?.map((r, i) => (
-        <div className="row mu" key={i}>
+        <div className="row attachment" key={i}>
           <Icon name="clip" />
           {r.name}
         </div>
@@ -342,7 +344,7 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
       )}
       {asking && (
         <Panel title="Plan with Hermes" close={close}>
-          <p>Hermes suggests tasks for {project.title}. Nothing is added until you say so.</p>
+          <p className="mu">Hermes suggests tasks for {project.title}. Nothing is added until you say so.</p>
           <label>
             What should it plan?
             <textarea required maxLength={4000} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
@@ -351,11 +353,11 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
             <button onClick={cancelPreview}>Cancel</button>
           ) : (
             <button
-              className="quiet"
+              className="quiet suggest-tasks"
               disabled={p.disabled || !prompt.trim() || !!windowStart !== !!windowEnd || windowStart > windowEnd}
               onClick={preview}
             >
-              Suggest tasks
+              <Mark /> Suggest tasks
             </button>
           )}
           <More open={more} change={M} />
@@ -372,6 +374,7 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
             </div>
           )}
           {previewError && <p role="alert">{previewError}</p>}
+          {!!suggestions.length && <div className="suggestions">
           {suggestions.map((t) => (
             <label key={t.id} className="suggest">
               <input
@@ -392,6 +395,7 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
               </small>
             </label>
           ))}
+          </div>}
           {!!suggestions.length && (
             <button
               className="solid"
@@ -419,7 +423,7 @@ function Category({ project }: { project: Project }) {
       className="row"
       style={{ color: 'var(--' + project.category + ')', textTransform: 'capitalize', fontSize: 13, gap: 6 }}
     >
-      <i className="dot" style={{ background: 'currentColor' }} />
+      <i className="dot" style={{ background: 'var(--' + project.category + ')' }} />
       {project.category}
     </span>
   )
@@ -607,6 +611,7 @@ export function Projects({ planner: p }: { planner: Planner }) {
               <input
                 required
                 maxLength={240}
+                placeholder="What are you working on?"
                 value={draft.title}
                 onChange={(e) => field({ title: e.target.value })}
               />
@@ -659,6 +664,7 @@ export function Projects({ planner: p }: { planner: Planner }) {
               Details
               <textarea
                 maxLength={12000}
+                placeholder="Optional"
                 value={draft.description}
                 onChange={(event) => field({ description: event.target.value })}
               />

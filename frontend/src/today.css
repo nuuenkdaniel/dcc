@@ -186,7 +186,7 @@
 .study > button.row {
   width: 100%;
   text-align: left;
-  padding: 14px 12px;
+  padding: 8px 12px;
   gap: 12px;
   font-size: 16px;
 }
@@ -291,6 +291,7 @@
   .section-title {
     flex-wrap: wrap;
   }
+  .task-line .task-name { justify-content: flex-start; }
   .task-name:has(.dot) span {
     min-width: 100%;
   }
@@ -502,16 +503,24 @@ fieldset.stack {
   align-self: start;
   font-size: 14px;
 }
-.prepare .cols > .fill > .tile b {
+.prepare .cols > .fill > .tile > .row:first-child > b {
+  background: var(--acs);
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: 50%;
   width: 32px;
   text-align: center;
 }
+.in.prepare .cols > .fill input[aria-label="Topic"] { font-weight: 600; }
 .in.prepare .cols > .fill input.fill {
   min-height: 44px;
   height: 44px;
   border-radius: 12px;
 }
 .prepare .tile > .row:first-child .round {
+  color: var(--mu);
   background: var(--sf);
 }
 .prepare .topic-time {
@@ -550,11 +559,7 @@ fieldset.stack {
   color: var(--ink);
   font: 400 15px/1.4 Figtree;
 }
-.prepare input[type='checkbox'] {
-  height: 26px;
-  width: 26px;
-  margin: 0;
-}
+
 .prepare .aside .text {
   padding: 0;
   align-self: start;
@@ -571,3 +576,10 @@ fieldset.stack {
     flex: 1 0 100%;
   }
 }
+
+.task-name .reschedule-meta { flex-basis:100%; }
+.task-line:has(.reschedule-meta) .task-name { justify-content:flex-start; }
+.task-line:has(.reschedule-meta) .quiet { flex:none; margin-left: 4px; }
+.study > button.row > i { color: var(--mu); }
+.picker .month .calendar-day b { font:700 15px/1.4 Figtree; font-variant-numeric:tabular-nums; }
+.picker .month .outside:not([aria-pressed='true']) b { color:var(--mu); }

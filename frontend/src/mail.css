@@ -42,11 +42,12 @@
 }
 .mail-page .email-card[aria-current='true'],
 .mail-summary {
-  background: var(--acs);
+  background: var(--sf2);
 }
-.mail-summary {
-  padding: 14px;
-  border-radius: 14px;
+.mail-page .mail-summary {
+  padding: 16px;
+  gap: 12px;
+  border-radius: 16px;
 }
 .in .detail {
   padding: 24px;
@@ -58,7 +59,7 @@
   padding: 16px;
   background: var(--sf2);
   border-radius: 16px;
-  font: 500 16px/1.4 Figtree;
+  font: 600 16px/1.4 Figtree;
 }
 .mail-page .email-html-frame {
   width: 100%;
@@ -108,7 +109,7 @@
   font: 600 14px/1.4 Figtree;
 }
 .mail-page .detail {
-  gap: 16px;
+  gap: 20px;
 }
 .mail-page .email-view-toggle {
   width: min(240px, 100%);
@@ -123,15 +124,9 @@
   align-self: start;
 }
 .email-frame-controls + .message-details {
-  margin: -60px 0 0 80px;
+  margin: -64px 0 0 80px;
 }
-.mail-page .detail > div:has(> .fill > a),
-.mail-page .detail > div:has(> a[href*='/attachment/']) {
-  background: var(--sf2);
-  padding: 0 16px;
-  min-height: 48px;
-  border-radius: 14px;
-}
+
 @media (max-width: 800px) {
   .mail-page .detail {
     padding: 16px;
@@ -140,3 +135,13 @@
     font-size: 28px;
   }
 }
+
+.mail-page .gold, .mail-page .importance i { color: var(--work); }
+.mail-page button.importance[aria-pressed='true'] { background: var(--acs); }
+.mail-page .account { display:flex; gap: 8px; align-items:center; }
+.mail-page .account .dot { background:currentColor; }
+.mail-page .address, .mail-label { font-size:13px; }
+.mail-page .email-view-toggle button[aria-pressed='false'], .mail-label, .panel .privacy { color: var(--mu); }
+.mail-label { display:block; }
+.panel p:has(.mail-label) { font-size:15px; }
+.panel .privacy { font-size:14px; }

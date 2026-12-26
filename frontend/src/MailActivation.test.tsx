@@ -24,6 +24,6 @@ it('enables mail networking only where mail is rendered',()=>{
  expect(mocks.useMail).toHaveBeenLastCalledWith(true)
  fireEvent.click(screen.getByRole('link',{name:'Focus'}))
  expect(mocks.useMail).toHaveBeenLastCalledWith(false)
- fireEvent.click(screen.getByRole('link',{name:'Home'}))
+ fireEvent.click(screen.getByRole('link',{name:'Hermes'}))
  expect(mocks.useMail).toHaveBeenLastCalledWith(true)
 })

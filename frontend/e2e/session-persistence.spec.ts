@@ -8,7 +8,7 @@ test('existing session skips login and reuses calendar access after reload',asyn
  await expect(page.getByRole('button',{name:'New event',exact:true})).toBeEnabled()
  await expect(page.getByLabel('Username',{exact:true})).toHaveCount(0)
  await page.getByRole('link',{name:'Focus',exact:true}).click()
- await page.getByRole('link',{name:'Home',exact:true}).click()
+ await page.getByRole('link',{name:'Hermes',exact:true}).click()
  await expect(page.getByRole('button',{name:'New event',exact:true})).toBeEnabled()
  await expect(page.getByLabel('Username',{exact:true})).toHaveCount(0)
 })

@@ -39,7 +39,7 @@ async function startThroughMockBridge(page:Page){
   })
   await page.goto('/pomodoro')
   await expect(page.getByRole('button',{name:'Start',exact:true})).toBeEnabled()
-  await page.getByRole('link',{name:'Home',exact:true}).click()
+  await page.getByRole('link',{name:'Hermes',exact:true}).click()
   const prompt=page.getByRole('textbox',{name:'Ask Hermes about tasks, projects, or calendar'})
   await expect(prompt).toBeEnabled()
   await prompt.fill('Start my Pomodoro focus session');await prompt.press('Enter')

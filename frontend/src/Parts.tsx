@@ -41,17 +41,19 @@ export function Header({ title, line, children }: { title: ReactNode; line?: Rea
 export function Round({
   icon,
   label,
+  size = 20,
   onClick,
   disabled,
 }: {
   icon: string
+  size?: number
   label: string
   onClick: () => void
   disabled?: boolean
 }) {
   return (
     <button type="button" className="round" aria-label={label} disabled={disabled} onClick={onClick}>
-      <Icon name={icon} size={20} />
+      <Icon name={icon} size={size} />
     </button>
   )
 }

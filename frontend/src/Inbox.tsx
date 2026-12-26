@@ -70,7 +70,7 @@ function InboxContent({ mail }: { mail: MailState }) {
         <span className="row">
           <span className="fill">{m.data.subject || '(no subject)'}</span>
           {!!m.data.attachments?.length && <Icon name="clip" size={16} />}
-          {isImportant(m) && <Icon name="star" size={16} />}
+          {isImportant(m) && <span className="gold"><Icon name="star" size={16} /></span>}
         </span>
       </span>
     </button>
@@ -170,7 +170,8 @@ function InboxContent({ mail }: { mail: MailState }) {
               {mail.snapshot.briefing.map((m) => (
                 <button className="brief-item" key={m.data.id} onClick={() => open(m.data.id)}>
                   {m.analysis?.summary || m.data.subject}
-                  <small>
+                  <small className="row">
+                    <i className="dot" style={{ background: 'var(--' + m.data.account + ',var(--ac))' }} />
                     {sender(m)}
                     {m.analysis?.reason && ' · ' + m.analysis.reason}
                   </small>
@@ -207,10 +208,10 @@ function Reader({ message: m, mail }: { message: MailMessage; mail: MailState })
           <Icon name="back" />
         </button>
         <span className="fill account" style={{ color: 'var(--' + m.data.account + ',var(--ac))' }}>
-          {accountLabel(m.data.account)}
+          <i className="dot" />{accountLabel(m.data.account)}
         </span>
         <button
-          className="quiet"
+          className="quiet importance"
           disabled={busy}
           aria-pressed={important}
           onClick={async () => {
@@ -228,10 +229,10 @@ function Reader({ message: m, mail }: { message: MailMessage; mail: MailState })
       </div>
       <h2>{m.data.subject}</h2>
       <div className="row">
-        <b className="round">{sender(m)?.[0]}</b>
+        <b className="round" style={{color: 'var(--' + m.data.account + ',var(--ac))'}}>{sender(m)?.[0]}</b>
         <div>
           <b>{sender(m)}</b>
-          <p className="mu">
+          <p className="mu address">
             {m.data.address} · {when(m)}
           </p>
         </div>
@@ -249,26 +250,24 @@ function Reader({ message: m, mail }: { message: MailMessage; mail: MailState })
       {details && (
         <Panel title="About this email" close={() => D(false)}>
           <p>
-            From
-            <br />
+            <span className="mail-label">From</span>
             {m.data.sender}
           </p>
           <p>
-            To
-            <br />
+            <span className="mail-label">To</span>
             {m.data.to}
           </p>
-          <p>{new Date(m.data.receivedAt).toLocaleString()}</p>
-          <p>{m.data.bodyNotice}</p>
+          <p><span className="mail-label">Received</span>{new Date(m.data.receivedAt).toLocaleString()}</p>
+          <p className="privacy">{m.data.bodyNotice}</p>
           <h3>Privacy details</h3>
-          <p>
+          <p className="privacy">
             Remote images load directly from your browser without a proxy and can reveal your IP. Basic URL checks
             do not verify reputation, DNS results, or redirects. Embedded CID images remain unavailable.
           </p>
         </Panel>
       )}
       {m.data.attachments?.map((a) => (
-        <div className="row" key={a.part}>
+        <div className="row attachment" key={a.part}>
           <Icon name="clip" />
           <span className="fill">{a.name}</span>
           <a href={'/api/v1/mail/attachment/' + encodeURIComponent(m.data.id) + '/' + encodeURIComponent(a.part)}>

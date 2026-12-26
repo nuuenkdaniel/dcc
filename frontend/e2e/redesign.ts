@@ -271,6 +271,24 @@ export async function setup(page: Page, name: string) {
         },
       ],
     }
+  if (name === 'Offline') {
+    await page.route('**/seed-mail', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
+    await page.goto('/seed-mail')
+    await page.evaluate(pageData => new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('daymark-mail-paged', 1)
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('pages')
+        request.result.createObjectStore('bodies')
+      }
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const tx = request.result.transaction('pages', 'readwrite')
+        tx.objectStore('pages').put(pageData, 'account=all&q=&important=false')
+        tx.oncomplete = () => { request.result.close(); resolve() }
+        tx.onabort = () => reject(tx.error)
+      }
+    }), mock['mail/page'])
+  }
   await page.route('**/api/v1/**', (r) => {
     if (name === 'Offline') return r.abort()
     const path = new URL(r.request().url()).pathname.slice(8)

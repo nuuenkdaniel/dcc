@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from './TicketIcon'
 import { Panel, Toggle, More } from './Parts'
 import type { Change } from './calendarOutbox'
 export type EditableEvent = {
@@ -201,12 +202,12 @@ export function CalendarEditor({
         {!confirming && event && prepare && (school || more) && (
           <button
             type="button"
-            className="quiet"
+            className="quiet plan-study"
             onClick={() => {
               if (!dirty || confirm('Discard changes?')) prepare()
             }}
           >
-            Plan study for this {school ? 'exam' : 'event'}
+            <Icon name="book" /> Plan study for this {school ? 'exam' : 'event'}
           </button>
         )}
         {error && <p role="alert">{error}</p>}
@@ -216,10 +217,10 @@ export function CalendarEditor({
           <div className="stack">
             <b>Delete this event? Anyone invited may be told.</b>
             <div className="row">
-              <button type="button" className="danger" onClick={() => save(true)}>
+              <button type="button" className="danger fill" onClick={() => save(true)}>
                 Delete event
               </button>
-              <button type="button" onClick={() => D(false)}>
+              <button type="button" className="quiet keep-event" onClick={() => D(false)}>
                 Keep it
               </button>
             </div>

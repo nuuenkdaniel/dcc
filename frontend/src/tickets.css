@@ -216,18 +216,18 @@
 .jira .jstatus.done {
   color: var(--jpersonal);
 }
-.jira .mark {
+:is(.jira, .ticket-link) .mark {
   width: 12px;
   height: 12px;
   flex: none;
   border: 2px solid var(--jmu);
   border-radius: 50%;
 }
-.jira .mark.indeterminate {
+:is(.jira, .ticket-link) .mark.indeterminate {
   border-color: var(--jac);
   background: linear-gradient(90deg, var(--jac) 50%, transparent 50%);
 }
-.jira .mark.done {
+:is(.jira, .ticket-link) .mark.done {
   background: var(--jpersonal);
   border-color: var(--jpersonal);
 }

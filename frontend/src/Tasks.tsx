@@ -56,6 +56,10 @@ export function TaskRow({
         <span className={t.completed ? 'finished fill' : 'fill'}>{t.title}</span>
         {pending ? (
           <small>Saving…</small>
+        ) : place ? (
+          <small className="reschedule-meta">
+            {[project?.title, 'minutes' in t ? t.minutes + ' min' : ''].filter(Boolean).join(' · ')}
+          </small>
         ) : (
           <>
             {source && <small>{source}</small>}

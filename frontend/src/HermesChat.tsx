@@ -138,6 +138,7 @@ function Changes({ targets }: { targets: ActionReceipt['targets'] }) {
         const saved = t.verification === 'verified' && ['applied', 'saved'].includes(t.state)
         return (
           <div key={i} className="row change">
+            {saved && <span className="confirmed"><Icon name="check" /></span>}
             <div className="fill">
               <b>{t.title}</b>
               <small>
@@ -145,7 +146,7 @@ function Changes({ targets }: { targets: ActionReceipt['targets'] }) {
                 {t.date ? ' · ' + t.date : ''}
               </small>
             </div>
-            <small style={{ color: saved ? 'var(--personal)' : 'var(--work)' }}>
+            <small style={{ fontWeight: saved ? 600 : 400, color: saved ? 'var(--personal)' : 'var(--work)' }}>
               {saved ? 'Saved' : 'Not confirmed'}
             </small>
           </div>
@@ -157,7 +158,7 @@ function Changes({ targets }: { targets: ActionReceipt['targets'] }) {
 function Details({ receipt, summary }: { receipt: ActionReceipt; summary?: string }) {
   return (
     <details className="chat-receipt">
-      <summary>{summary ? 'Action details' : 'Run details'}</summary>
+      <summary className={summary ? undefined : 'disclosure'}>{summary ? 'Action details' : 'Run details'}</summary>
       <p>{receipt.line}</p>
       {receipt.targets.length > 0 && (
         <ul>
@@ -595,7 +596,7 @@ export function HermesChat({
                     rows={1}
                     value={text}
                     maxLength={4000}
-                    placeholder="Message Hermes…"
+                    placeholder="Ask Hermes to plan, move or add…"
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

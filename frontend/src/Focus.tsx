@@ -128,7 +128,7 @@ export function PomodoroView() {
         >
           −
         </button>
-        {n} min
+        <span>{n} min</span>
         <button
           aria-label={'Increase ' + label}
           disabled={!owned || n >= max}
@@ -206,12 +206,12 @@ export function PomodoroView() {
         <div className="stack aside">
           <section className="tile stack" ref={timerListRef}>
             <h3>Steps</h3>
-            <div>
+            <div hidden={!miniTimers.length}>
               {miniTimers.map((t, i) => (
                 <div key={t.id} className="step-meter">
                   <div className="row timer-step" data-timer-id={t.id}>
                     <div className="fill">
-                      <b>{t.name}</b>
+                      <b className={t.remainingMs === 0 ? 'finished-step' : t === step ? 'current-step' : undefined}>{t.name}</b>
                       <small aria-label={formatTime(Math.ceil(t.remainingMs / 1000))}>
                         {t.duration / 60} min{' '}
                         <b style={{ color: t.remainingMs === 0 ? 'var(--personal)' : 'var(--ac)' }}>
@@ -221,7 +221,7 @@ export function PomodoroView() {
                     </div>
                     {[-1, 1].map((dir) => (
                       <Round
-                        key={dir}
+                        key={dir} size={16}
                         label={'Move ' + t.name + (dir < 0 ? ' up' : ' down')}
                         icon={dir < 0 ? 'up' : 'down'}
                         disabled={!canReorder || !miniTimers[i + dir]}
@@ -229,7 +229,7 @@ export function PomodoroView() {
                       />
                     ))}
                     <Round
-                      icon="x"
+                      icon="x" size={16}
                       label={'Remove ' + t.name}
                       disabled={!owned || running}
                       onClick={() =>

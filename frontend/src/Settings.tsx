@@ -50,11 +50,13 @@ export function Settings({ preferences: p, update, error }: ReturnType<typeof us
       <Icon name={icon} size={22} />
       <span className="fill">
         {name}
-        <small>{line}</small>
+        <small className={bad && name === 'Jira' ? 'attention' : undefined}>{line}</small>
       </span>
-      <span style={{ color: bad ? 'var(--bad)' : name === 'Jira' ? 'var(--ac)' : 'var(--personal)' }}>
-        {bad ? 'Needs attention' : name === 'Jira' ? 'Manage' : connected ? 'Connected' : 'Not connected'}
-      </span>
+      {name === 'Jira' ? <span className="manage">Manage</span> : (
+        <span style={{ color: bad ? 'var(--bad)' : 'var(--personal)' }}>
+          {bad ? 'Needs attention' : connected ? 'Connected' : 'Not connected'}
+        </span>
+      )}
     </button>
   )
   const expired = jira?.filter((a) => a.error === 'token').length
@@ -104,7 +106,7 @@ export function Settings({ preferences: p, update, error }: ReturnType<typeof us
               <input
                 maxLength={80}
                 value={p.name}
-                placeholder="Workspace"
+                placeholder="What should we call you?"
                 onChange={(e) => update({ ...p, name: e.target.value })}
               />
             </label>
@@ -118,7 +120,7 @@ export function Settings({ preferences: p, update, error }: ReturnType<typeof us
                 Signed in<small>Your dcc server</small>
               </div>
             </div>
-            <LogoutAction className="danger" />
+            <LogoutAction className="sign-out" />
           </section>
         </div>
         <div className="stack half">
