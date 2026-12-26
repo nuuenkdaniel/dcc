@@ -197,6 +197,6 @@ test('Jira tickets and manual tasks share a project with distinct source tags',(
  ]})}/>)
  expect(screen.getByText('Manual')).toBeTruthy()
  expect(screen.getByText('Jira')).toBeTruthy()
- expect(screen.getByText('PEB-42').getAttribute('href')).toBe('https://meet-pebble.atlassian.net/browse/PEB-42')
+ expect(screen.getByText('PEB-42').getAttribute('href')).toBe('/tickets?ticket=meet-pebble:PEB-42')
  expect(screen.queryByLabelText('Complete Imported ticket')).toBeNull()
 })

@@ -1,0 +1,84 @@
+.jira,.chat-navigation .sidebar{--jbg:#10111D;--jsf:#1A1B2C;--jsf2:#252740;--jln:#33354F;--jink:#ECECF6;--jmu:#A9ABC4;--jac:#B4A5F5;--jonac:#1B1433;--jacs:#2E2A4C;--jschool:#8CC4F2;--jwork:#EDB56F;--jpersonal:#8FD8B4;--jclub:#F2A0C6;--jbad:#FF9F9A;--jbads:#3D2430;--jscrim:rgba(6,6,14,.66);}
+@font-face{font-family:Figtree;src:url(/tickets/figtree.ttf);font-weight:400 700;font-display:swap}
+@font-face{font-family:Bricolage;src:url(/tickets/bricolagegrotesque.ttf);font-weight:400 700;font-display:swap}
+:root:is([data-theme=blue],[data-theme=sage]) :is(.jira,.chat-navigation .sidebar){--jbg:var(--bg);--jsf:var(--surface);--jln:var(--border);--jac:var(--accent);--jacs:var(--accent-soft)}
+.chat-navigation .sidebar,.jira{font:400 15px/1.4 Figtree,sans-serif;color:var(--jink);text-rendering:auto}
+.chat-navigation .sidebar{background:var(--jsf);border:0}
+.chat-navigation .sidebar .nav-item{color:var(--jmu);font:500 15px/21px Figtree;border:0;border-radius:12px}
+.chat-navigation .sidebar .nav-item.active{background:var(--jacs);color:var(--jink);font-weight:700}
+.chat-navigation .sidebar .nav-item.active i{color:var(--jac)}
+@media(min-width:801px){
+.chat-navigation .sidebar:not(.collapsed){width:216.66px;flex-basis:216.66px;padding:24px 16px}
+.chat-navigation .sidebar nav{display:grid;gap:4px}
+.chat-navigation .sidebar .nav-item{display:flex;align-items:center;min-height:44px;padding:0 12px;gap:12px}
+.chat-navigation .sidebar .sidebar-utilities{padding:0;margin:4px 0 0;border:0;display:contents}
+.chat-navigation .sidebar .settings-nav{margin-top:4px}
+.chat-navigation .sidebar .sidebar-toggle{margin-top:auto}
+.chat-navigation .sidebar .sidebar-foot{margin-top:12px}
+}
+@media(max-width:480px){.app-shell.chat-navigation .sidebar nav{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.jira{background:var(--jbg);display:flex;min-width:0;flex:1;flex-direction:column;gap:24px;padding:40px;overflow-wrap:anywhere}
+.jira :is(h1,h2,dl,dd,p){margin:0}
+.jira h1,.jira h2{font:600 32px/1.1 Bricolage,sans-serif;letter-spacing:-.02em}
+.jira h2{font-size:24px;line-height:1.2}
+.jira header p{color:var(--jmu);margin-top:4px}
+.jira :is(button,a),.jira :is(.between,.jtools,.jrow,.jgroup,.jsearch,.jbanner){display:flex;gap:8px;align-items:center}
+.jira :is(button,a){font:inherit;color:var(--jac);border:0;padding:0;background:none;min-height:44px;font-weight:600;text-decoration:none}
+.jira button:disabled{cursor:default}
+.jira .between,.jira .jbanner{justify-content:space-between}
+.jira .jtools{gap:16px}
+.jira .secondary,.jira .jgroup,.jira .jlabel{font:400 14px/1.4 Figtree;color:var(--jmu)}
+.jira .jfilters{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+.jira .jfilters button{background:var(--jsf);border-radius:20px;display:grid;padding:16px;gap:12px;color:inherit;font-size:14px;font-weight:400}
+.jira .jfilters [aria-pressed=true],.jira .chips [aria-pressed=true]{background:var(--jacs);box-shadow:inset 0 0 0 1.5px var(--jac)}
+.jira .jfilters b{font-size:16px}
+.jira small,.jira dt{font:400 13px/1.4 Figtree;color:var(--jmu)}
+.jira .segments{display:flex;height:6px;gap:4px}
+.jira .segments i{background:var(--jln);border-radius:9px}
+.jira .segments .done{background:var(--jpersonal)}
+.jira .segments .indeterminate{background:var(--jac)}
+.jira .jgrid{display:grid;grid-template-columns:minmax(0,1fr) 1fr;grid-template-columns:minmax(0,1fr) 38.034%;gap:24px;align-items:start}
+.jira :is(.jlist,.jpanel,.comments,.jchoices){display:flex;flex-direction:column;gap:16px;min-width:0}
+.jira .jsearch{background:var(--jsf);color:var(--jmu);border-radius:40px;height:48px;padding:0 16px;gap:10px}
+.jira input,.jira select,.jira textarea{min-width:0;width:100%;height:48px;border:0;border-radius:14px;padding:0 14px;background:var(--jsf2);color:inherit;font:400 15px/1.4 Figtree}
+.jira :is(input,textarea)::placeholder{color:var(--jmu)}
+.jira .jsearch input{background:none;padding:1px 2px}
+.jira .jgroup{min-height:44px;margin-bottom:4px;padding:0 12px}
+.jira .jgroup b{color:var(--jink);font-size:15px}
+.jira .jgroup button{margin-left:auto;padding:0 12px}
+.jira .jrow{padding:6px 12px;border-radius:14px;gap:12px}
+.jira .jrow+.jrow{margin-top:2px}
+.jira .jrow.selected,.jira .jrow:hover{background:var(--jsf2)}
+.jira .jtitle{flex:1;text-align:left;font-size:16px;line-height:1.3;min-height:48px;color:inherit;display:block}
+.jira .jtitle small{display:block;margin-top:2px}
+.jira .jtitle.done{color:var(--jmu)}
+.jira .late{color:var(--jbad)}
+.jira .soon{color:var(--jwork)}
+.jira .jstatus{border-radius:50px;background:var(--jsf2);min-height:40px;padding:0 12px;font-size:14px;color:inherit;position:relative}
+.jira .jstatus:after{content:'';position:absolute;inset:-2px 0}
+.jira .jstatus i:last-child{color:var(--jmu)}
+.jira .jstatus.indeterminate{background:var(--jacs)}
+.jira .jstatus.done{color:var(--jpersonal)}
+.jira .mark{width:12px;height:12px;flex:none;border:2px solid var(--jmu);border-radius:50%}
+.jira .mark.indeterminate{border-color:var(--jac);background:linear-gradient(90deg,var(--jac) 50%,transparent 50%)}
+.jira .mark.done{background:var(--jpersonal);border-color:var(--jpersonal)}
+.jira .jpanel{background:var(--jsf);border-radius:20px;padding:24px;gap:20px}
+.jira .jpanel a{gap:6px}
+.jira .jchoices{gap:4px}
+.jira .jchoices button{border-radius:12px;gap:12px;padding:0 12px;color:inherit;font-weight:500}
+.jira .jchoices .current{background:var(--jsf2);font-weight:700}
+.jira .current i:last-child{margin-left:auto;color:var(--jac)}
+.jira .jlabel{font-weight:600;margin-bottom:8px}
+.jira dl{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
+.jira dd{margin-top:4px;font-weight:600}
+.jira .description{font-size:16px;line-height:1.5;white-space:pre-wrap}
+.jira .comments{gap:12px}
+.jira .comments p{white-space:pre-wrap;line-height:1.5;margin-top:4px}
+.jira .comments strong{color:var(--jink)}
+.jira .jbanner{background:var(--jbads);padding:4px 16px;border-radius:16px;font-size:14px}
+.jira .jbanner button{color:var(--jbad)}
+.jira.jdialog{border:0;background:var(--jsf);padding:0;border-radius:24px;width:min(560px,94vw);max-height:94dvh}
+.jira.jdialog::backdrop{background:var(--jscrim)}
+@media(max-width:1099px){.jira .jgrid{display:block}.jira{padding:20px}}
+@media(max-width:650px){.jira header,.jira .jrow{flex-wrap:wrap}.jira .jtitle{flex-basis:100%}.jira .jfilters{display:flex;overflow:auto}.jira .jfilters button{flex:none;min-width:190px}.jira .jstatus{min-height:44px}}
+@media(prefers-reduced-motion:no-preference){.jira button,.jira .jrow{transition:background .16s cubic-bezier(.2,0,0,1)}}

@@ -1,3 +1,4 @@
+import {Tickets,Icon} from './Tickets'
 import {useServerTasks} from './useServerTasks'
 import {useWorkspaceSession} from './workspaceSession'
 import {TellHermes} from './TellHermes'
@@ -23,12 +24,13 @@ import {AccessibleDialog} from './AccessibleDialog'
 import {equalSharedTask,validSharedTask} from './sharedTasks'
 
 type Task = { id: string; title: string; date: string; notes: string; completed: boolean; sample?: boolean; important?: boolean; deleted?: boolean }
-type PreviewView = 'home' | 'today' | 'inbox' | 'pomodoro' | 'login' | 'settings' | 'projects' | 'prices'
+type PreviewView = 'tickets' | 'home' | 'today' | 'inbox' | 'pomodoro' | 'login' | 'settings' | 'projects' | 'prices'
 
 const VIEW_PATHS: Record<PreviewView, string> = {
   home: '/hermes',
   today: '/today',
   projects: '/projects',
+  tickets:'/tickets',
   prices: '/prices',
   inbox: '/inbox',
   pomodoro: '/pomodoro',
@@ -338,14 +340,15 @@ export function Workspace() {
   const sidebar = (
     <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
       <nav aria-label="Main navigation">
-        <button type="button" aria-label="Today" title="Today" aria-current={previewView==='today'?'page':undefined} className={`nav-item ${previewView==='today'?'active':''}`} onClick={()=>navigate('today')}><span className="nav-icon" aria-hidden="true">☷</span><span className="nav-label">Today</span></button>
-        <button type="button" aria-label={chat?'Hermes':'Home'} title={sidebarCollapsed?(chat?'Hermes':'Home'):undefined} aria-current={previewView==='home'?'page':undefined} className={`nav-item ${previewView === 'home' ? 'active' : ''}`} onClick={() => navigate('home')}><span className="nav-icon" aria-hidden="true">{chat?'✦':'⌂'}</span><span className="nav-label">{chat?'Hermes':'Home'}</span></button>
-        <button type="button" aria-label="Inbox" title={sidebarCollapsed ? 'Inbox' : undefined} className={`nav-item ${previewView === 'inbox' ? 'active' : ''}`} onClick={() => navigate('inbox')}><span className="nav-icon">▣</span><span className="nav-label">Inbox</span></button>
-        <button type="button" aria-label="Focus" title={sidebarCollapsed ? 'Focus' : undefined} className={`nav-item ${previewView === 'pomodoro' ? 'active' : ''}`} onClick={() => navigate('pomodoro')}><span className="nav-icon">◷</span><span className="nav-label">Focus</span></button>
-        <button type="button" aria-label="Projects" title="Projects" className={`nav-item ${previewView === 'projects' ? 'active' : ''}`} onClick={()=>navigate('projects')}><span className="nav-icon">◫</span><span className="nav-label">Projects</span></button>
+        <button type="button" aria-label="Today" title="Today" aria-current={previewView==='today'?'page':undefined} className={`nav-item ${previewView==='today'?'active':''}`} onClick={()=>navigate('today')}><Icon name="sun" size={22}/><span className="nav-label">Today</span></button>
+        <button type="button" aria-label={chat?'Hermes':'Home'} title={sidebarCollapsed?(chat?'Hermes':'Home'):undefined} aria-current={previewView==='home'?'page':undefined} className={`nav-item ${previewView === 'home' ? 'active' : ''}`} onClick={() => navigate('home')}><Icon name="hermes-mark-dark" size={22}/><span className="nav-label">{chat?'Hermes':'Home'}</span></button>
+        <button type="button" aria-label="Inbox" title={sidebarCollapsed ? 'Inbox' : undefined} className={`nav-item ${previewView === 'inbox' ? 'active' : ''}`} onClick={() => navigate('inbox')}><Icon name="mail" size={22}/><span className="nav-label">Inbox</span></button>
+        <button type="button" aria-label="Focus" title={sidebarCollapsed ? 'Focus' : undefined} className={`nav-item ${previewView === 'pomodoro' ? 'active' : ''}`} onClick={() => navigate('pomodoro')}><Icon name="timer" size={22}/><span className="nav-label">Focus</span></button>
+        <button type="button" aria-label="Projects" title="Projects" className={`nav-item ${previewView === 'projects' ? 'active' : ''}`} onClick={()=>navigate('projects')}><Icon name="folder" size={22}/><span className="nav-label">Projects</span></button>
+        <button type="button" aria-label="Tickets" title="Tickets" className={`nav-item ${previewView==='tickets'?'active':''}`} onClick={()=>navigate('tickets')}><Icon name="list" size={22}/><span className="nav-label">Tickets</span></button>
       </nav>
       <div className="sidebar-utilities">
-      <button type="button" className={`nav-item settings-nav ${previewView === 'settings' ? 'active' : ''}`} aria-label="Settings" title="Settings" onClick={() => navigate('settings')}><svg className="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m9 3-1 3-3 1-2 3 2 2-1 3 3 2 3-1 2 3 3-1 1-3 3-1 1-3-2-2 1-3-3-2-3 1-2-3Z"/><circle cx="12" cy="11" r="3"/></svg><span className="nav-label">Settings</span></button>
+      <button type="button" className={`nav-item settings-nav ${previewView === 'settings' ? 'active' : ''}`} aria-label="Settings" title="Settings" onClick={() => navigate('settings')}><Icon name="gear" size={22}/><span className="nav-label">Settings</span></button>
       <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}>{sidebarCollapsed ? '›' : '‹'}</button>
       </div>
       <div className="sidebar-foot"><span className="status-dot" /> Workspace</div>
@@ -358,7 +361,7 @@ export function Workspace() {
          <main className={`app-shell chat-navigation ${chatVisible?'chat-shell':''}`}>
           {sidebar}
           {chat&&<div className="chat-route" hidden={!chatVisible}><HermesChat key={chat.owner} access={chat} visible={chatVisible} onCreated={onHermesCreated} legacy={<TellHermes onCreated={onHermesCreated}/>}/></div>}
-          {chatVisible?null:previewView === 'prices' ? <section className="content"><h1>Feature retired</h1><p>Price tracking is no longer available. Stored history is preserved; no checks are scheduled.</p></section> : previewView === 'projects' ? <Projects planner={planner}/> : previewView === 'settings' ? <Settings {...preferencesState} /> : previewView === 'inbox' ? (
+          {chatVisible?null:previewView==='tickets'?<Tickets key={session?.owner} accounts={()=>location.assign('/settings/jira')}/>:previewView === 'prices' ? <section className="content"><h1>Feature retired</h1><p>Price tracking is no longer available. Stored history is preserved; no checks are scheduled.</p></section> : previewView === 'projects' ? <Projects planner={planner}/> : previewView === 'settings' ? <Settings {...preferencesState} /> : previewView === 'inbox' ? (
             offlineSession?<section className="content"><h1>Inbox</h1><p>Connect to open Inbox.</p></section>:<Inbox mail={mail} />
           ) : previewView === 'pomodoro' ? (
             <PomodoroView />

@@ -20,7 +20,7 @@ self.addEventListener('message', event => {
     const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[\w.-]+)"/g)].map(match => match[1])
     if (!assets.some(asset => asset.endsWith('.js'))) return
     const cache = await caches.open(SHELL)
-    await cache.addAll([...new Set(assets)])
+    await cache.addAll([...new Set(assets),...["/tickets/mail.svg", "/tickets/folder.svg", "/tickets/refresh.svg", "/tickets/plus.svg", "/tickets/cal.svg", "/tickets/send.svg", "/tickets/bricolagegrotesque.ttf", "/tickets/hermes-mark-light.svg", "/tickets/search.svg", "/tickets/timer.svg", "/tickets/list.svg", "/tickets/sun.svg", "/tickets/next.svg", "/tickets/down.svg", "/tickets/check.svg", "/tickets/figtree.ttf", "/tickets/hermes-mark-dark.svg", "/tickets/gear.svg", "/tickets/back.svg", "/tickets/x.svg"]])
     await cache.put(root.href, response)
   })().catch(() => {}))
 })
@@ -28,14 +28,14 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
   if (url.origin !== self.location.origin || event.request.method !== 'GET') return
-  if (event.request.mode === 'navigate' && ['/', '/today', '/hermes', '/projects', '/inbox', '/pomodoro', '/settings', '/prices', '/login'].includes(url.pathname)) {
+  if (event.request.mode === 'navigate' && ['/', '/today', '/hermes', '/projects', '/tickets', '/settings/jira',  '/inbox', '/pomodoro', '/settings', '/prices', '/login'].includes(url.pathname)) {
     event.respondWith(fetch(event.request).catch(async error => {
       const cache = await caches.open(SHELL)
       const response = await cache.match(new URL('/', self.location.origin).href)
       if (response) return response
       throw error
     }))
-  } else if (/^\/assets\/[\w.-]+$/.test(url.pathname)) {
+  } else if (url.pathname.startsWith("/tickets/") || /^\/assets\/[\w.-]+$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL)
       // These paths identify public, content-hashed assets. The module request

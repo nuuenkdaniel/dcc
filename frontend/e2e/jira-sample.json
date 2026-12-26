@@ -1,0 +1,126 @@
+[
+  {
+    "k": "PEB-31",
+    "p": "PEB",
+    "t": "Fix the login loop after a password reset",
+    "s": "In progress",
+    "type": "Bug",
+    "pr": "High",
+    "due": "Dec 23",
+    "upd": "Dec 22",
+    "d": "After a reset, the old session cookie sends people back to sign-in."
+  },
+  {
+    "k": "ISS-214",
+    "p": "ISS",
+    "t": "Refund receipts round the tax the wrong way",
+    "s": "In progress",
+    "type": "Bug",
+    "pr": "High",
+    "due": "Dec 28",
+    "upd": "2 h ago",
+    "d": "Refunding part of an order can print a total one cent off from the original receipt. Use the tax saved on the order instead of working it out again."
+  },
+  {
+    "k": "ISS-221",
+    "p": "ISS",
+    "t": "Add a stock warning to the product page",
+    "s": "Code review",
+    "type": "Story",
+    "pr": "Medium",
+    "due": "Dec 30",
+    "upd": "Yesterday",
+    "d": "Show \"Only a few left\" when stock drops below the store limit."
+  },
+  {
+    "k": "KAN-12",
+    "p": "KAN",
+    "t": "Write the setup guide for new members",
+    "s": "In progress",
+    "type": "Task",
+    "pr": "Medium",
+    "due": "",
+    "upd": "Dec 24",
+    "d": "Cover accounts, the shared folder and the weekly check-in."
+  },
+  {
+    "k": "KAN-15",
+    "p": "KAN",
+    "t": "Pick a date for the January meetup",
+    "s": "To do",
+    "type": "Task",
+    "pr": "Medium",
+    "due": "Jan 4",
+    "upd": "Dec 19",
+    "d": "Two evenings are free. Ask the group before booking."
+  },
+  {
+    "k": "ISS-226",
+    "p": "ISS",
+    "t": "Remove the old export job",
+    "s": "To do",
+    "type": "Task",
+    "pr": "Low",
+    "due": "Jan 5",
+    "upd": "Dec 21",
+    "d": "Nothing has read the file since the new report went live."
+  },
+  {
+    "k": "PEB-34",
+    "p": "PEB",
+    "t": "Let people mute a conversation",
+    "s": "Selected",
+    "type": "Story",
+    "pr": "Medium",
+    "due": "Jan 8",
+    "upd": "Dec 20",
+    "d": "Mute for an hour, a day, or until turned back on."
+  },
+  {
+    "k": "PEB-36",
+    "p": "PEB",
+    "t": "Shrink profile photos before upload",
+    "s": "Backlog",
+    "type": "Task",
+    "pr": "Low",
+    "due": "",
+    "upd": "Dec 18",
+    "d": "Large photos time out on slow connections."
+  },
+  {
+    "k": "ISS-209",
+    "p": "ISS",
+    "t": "Show the pickup time on order emails",
+    "s": "Done",
+    "type": "Story",
+    "pr": "Medium",
+    "due": "",
+    "fin": "Dec 24",
+    "upd": "Dec 24",
+    "d": "Shipped with the December release."
+  },
+  {
+    "k": "PEB-29",
+    "p": "PEB",
+    "t": "Speed up the message list",
+    "s": "Done",
+    "type": "Task",
+    "pr": "Medium",
+    "due": "",
+    "fin": "Dec 22",
+    "upd": "Dec 22",
+    "d": "Loads 30 messages at a time now."
+  },
+  {
+    "k": "KAN-9",
+    "p": "KAN",
+    "t": "Move the calendar to the shared account",
+    "s": "Done",
+    "type": "Task",
+    "pr": "Low",
+    "due": "",
+    "fin": "Dec 17",
+    "upd": "Dec 17",
+    "d": "Everyone has edit access."
+  }
+]
