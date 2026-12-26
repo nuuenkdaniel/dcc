@@ -20,10 +20,10 @@ beforeEach(()=>{
 it('enables mail networking only where mail is rendered',()=>{
  render(<App/>)
  expect(mocks.useMail).toHaveBeenLastCalledWith(true)
- fireEvent.click(screen.getByRole('button',{name:'Inbox'}))
+ fireEvent.click(screen.getByRole('link',{name:'Inbox'}))
  expect(mocks.useMail).toHaveBeenLastCalledWith(true)
- fireEvent.click(screen.getByRole('button',{name:'Focus'}))
+ fireEvent.click(screen.getByRole('link',{name:'Focus'}))
  expect(mocks.useMail).toHaveBeenLastCalledWith(false)
- fireEvent.click(screen.getByRole('button',{name:'Home'}))
+ fireEvent.click(screen.getByRole('link',{name:'Home'}))
  expect(mocks.useMail).toHaveBeenLastCalledWith(true)
 })

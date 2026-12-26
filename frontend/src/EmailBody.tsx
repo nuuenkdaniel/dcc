@@ -5,13 +5,13 @@ import {type EmailHtmlCache,type EmailHtmlResult} from './EmailHtmlCache'
 import {useEmailHtmlCache} from './EmailHtmlCacheContext'
 import {EmailHtmlCacheProvider} from './EmailHtmlCacheProvider'
 
-type EmailBodyProps={body:string;id?:string;hasHtml?:boolean;open?:boolean}
+type EmailBodyProps={body:string;id?:string;hasHtml?:boolean;open?:boolean;privacyInDetails?:boolean}
 export function EmailBody(props:EmailBodyProps){
  const cache=useEmailHtmlCache()
  return cache?<EmailBodyContent {...props} cache={cache}/>:<EmailHtmlCacheProvider><EmailBodyWithCache {...props}/></EmailHtmlCacheProvider>
 }
 function EmailBodyWithCache(props:EmailBodyProps){return <EmailBodyContent {...props} cache={useEmailHtmlCache()!}/>}
-function EmailBodyContent({body,id,hasHtml,open=true,cache}:EmailBodyProps&{cache:EmailHtmlCache}){
+function EmailBodyContent({body,id,hasHtml,open=true,privacyInDetails,cache}:EmailBodyProps&{cache:EmailHtmlCache}){
  const eligible=Boolean(id&&open&&hasHtml!==false)
  const [result,setResult]=useState<EmailHtmlResult|undefined>(()=>eligible?cache.get(id!):undefined)
  const readable=readableEmailBody(body),[showOriginal,setShowOriginal]=useState(false),[view,setView]=useState<'formatted'|'text'>('formatted'),[expanded,setExpanded]=useState(false),[error,setError]=useState(''),frameId=useId()
@@ -19,9 +19,9 @@ function EmailBodyContent({body,id,hasHtml,open=true,cache}:EmailBodyProps&{cach
  const displayed=showOriginal?body:readable
  if(result?.kind==='html'&&view==='formatted')return <>
    <div className="email-view-toggle" role="group" aria-label="Email view"><button type="button" aria-pressed="true">Formatted</button><button type="button" aria-pressed="false" onClick={()=>setView('text')}>Text</button></div>
-   <details className="email-privacy-details"><summary>Privacy details</summary><p>Remote images load directly from your browser without a proxy and can reveal your IP. Basic URL checks do not verify reputation, DNS results, or redirects. Embedded CID images remain unavailable.</p></details>
-   <div className="email-frame-controls"><button type="button" aria-controls={frameId} aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?'Reduce view':'Expand view'}</button></div>
+   {!privacyInDetails&&<details className="email-privacy-details"><summary>Privacy details</summary><p>Remote images load directly from your browser without a proxy and can reveal your IP. Basic URL checks do not verify reputation, DNS results, or redirects. Embedded CID images remain unavailable.</p></details>}
    <iframe id={frameId} className={`email-html-frame${expanded?' email-html-frame-expanded':''}`} title="Formatted email" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={result.srcDoc}/>
+   <div className="email-frame-controls"><button type="button" className="text" aria-label={expanded?'Reduce view':'Expand view'} aria-controls={frameId} aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?'Reduce':'Expand'}</button></div>
   </>
  const loading=eligible&&!result&&!error
  return <>

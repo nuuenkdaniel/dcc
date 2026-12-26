@@ -1,30 +1,23 @@
 import { test, expect } from './authenticated'
 
-test('drag and keyboard reorder determine focus order', async ({ page }) => {
+test('button and keyboard reorder determine focus order', async ({ page }) => {
   await page.goto('http://127.0.0.1:5173/pomodoro')
-  await expect(page.getByRole('button',{name:'Start session',exact:true})).toBeEnabled()
-  await page.getByRole('button', { name: 'Timer settings' }).click()
+  await expect(page.getByRole('button',{name:'Start',exact:true})).toBeEnabled()
+
   for (const name of ['Read', 'Practice', 'Review']) {
-    await page.getByLabel('Mini timer name', { exact: true }).fill(name)
-    await page.getByRole('button', { name: 'Add mini timer' }).click()
+    await page.getByLabel('Add a step', { exact: true }).fill(name)
+    await page.getByRole('button', { name: 'Add' }).click()
   }
-  const handle = page.getByRole('button', { name: 'Reorder Review' })
-  const from = await handle.boundingBox()
-  const to = await page.getByRole('button', { name: 'Reorder Read' }).boundingBox()
-  await page.mouse.move(from!.x + 12, from!.y + 12)
-  await page.mouse.down()
-  await page.mouse.move(to!.x + 12, to!.y + 12, { steps: 10 })
-  await expect(page.getByTestId('timer-drag-preview')).toBeVisible()
-  await expect(page.locator('.timer-drop-before')).toHaveCount(1)
-  await page.screenshot({ path: 'test-results/timer-drag-preview.png', fullPage: true })
-  await page.mouse.up()
-  await expect(page.getByTestId('timer-drag-preview')).toHaveCount(0)
-  await expect(page.locator('.settings-mini-list > div > span')).toHaveText(['Review', 'Read', 'Practice'])
-  await handle.focus()
-  await page.keyboard.press('ArrowDown')
-  await expect(page.locator('.settings-mini-list > div > span')).toHaveText(['Read', 'Review', 'Practice'])
-  await page.keyboard.press('ArrowUp')
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByRole('button', { name: 'Start session' }).click()
+  const handle=page.getByRole('button',{name:'Move Review up'})
+  await handle.click()
+  await handle.click()
+  await expect(page.locator('.timer-step .fill>b')).toHaveText(['Review', 'Read', 'Practice'])
+  await page.getByRole('button',{name:'Move Review down'}).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.timer-step .fill>b')).toHaveText(['Read', 'Review', 'Practice'])
+  await handle.press('Enter')
+
+  await page.getByRole('button', { name: 'Start',exact:true }).click()
+  await expect(handle).toBeDisabled()
   await expect(page.locator('.focus-status')).toHaveText('Review')
 })

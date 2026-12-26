@@ -2,7 +2,7 @@ import {test,expect} from './authenticated'
 
 const open=async(page:import('@playwright/test').Page,title:string)=>{
  await page.getByRole('button',{name:'New event',exact:true}).click()
- await page.getByLabel('Event title',{exact:true}).fill(title)
+ await page.getByLabel('Title',{exact:true}).fill(title)
  await page.getByRole('button',{name:'Save event',exact:true}).click()
 }
 const snapshot=(events:unknown[]=[])=>({calendars:[{id:'fixture',name:'Test calendar'}],events,lastSuccess:new Date().toISOString()})
@@ -19,11 +19,11 @@ test('an accepted event appears immediately and a lost acknowledgement recovers 
  })
  await page.goto('/')
  await open(page,'Pending calendar fixture')
- await expect(page.locator('.schedule-event')).toContainText('Pending calendar fixture')
+ await expect(page.locator('.slot')).toContainText('Pending calendar fixture')
  await expect.poll(()=>posts).toBe(1)
  await page.reload()
  confirmed=true
- await expect(page.locator('.schedule-event').getByText('Pending calendar fixture',{exact:true})).toHaveCount(1)
+ await expect(page.locator('.slot').getByText('Pending calendar fixture',{exact:true})).toHaveCount(1)
  await expect.poll(()=>checks).toBeGreaterThan(0)
  expect(posts).toBe(1)
 })
@@ -34,7 +34,7 @@ test('a calendar conflict rolls back the row and keeps its form recoverable',asy
  await page.goto('/')
  await open(page,'Failed calendar fixture')
  await expect(page.getByText('Changed elsewhere. Review and try again.')).toBeVisible()
- await expect(page.locator('.schedule-event').getByText('Failed calendar fixture')).toHaveCount(0)
+ await expect(page.locator('.slot').getByText('Failed calendar fixture')).toHaveCount(0)
  await page.getByRole('button',{name:'Edit failed event'}).click()
- await expect(page.getByLabel('Event title')).toHaveValue('Failed calendar fixture')
+ await expect(page.getByLabel('Title')).toHaveValue('Failed calendar fixture')
 })

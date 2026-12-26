@@ -20,7 +20,7 @@ for(const width of [320,375,768,1024,1920]){
   await expect(page.locator('.sidebar .tell-hermes,.tell-hermes details,.tell-hermes summary,.tell-hermes textarea')).toHaveCount(0)
   const checkLayout=async()=>{
    const metrics=await input.evaluate(el=>{
-    const rect=el.getBoundingClientRect(),home=el.closest('#home')!,header=home.querySelector('.topbar')!.getBoundingClientRect(),grid=home.querySelector('.layout-grid')!.getBoundingClientRect()
+    const rect=el.getBoundingClientRect(),home=el.closest('#home')!,header=home.querySelector('.heading')!.getBoundingClientRect(),grid=home.querySelector('.picker')!.getBoundingClientRect()
     return {height:rect.height,left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom,headerBottom:header.bottom,gridTop:grid.top,viewport:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth}
    })
    expect(metrics.height).toBeGreaterThanOrEqual(44)
@@ -53,8 +53,8 @@ for(const width of [320,375,768,1024,1920]){
    expect(requests[1]).toEqual(requests[0])
    await expect(input).toBeEnabled()
   expect(await checkLayout()).toBe(top)
-  if(width>=1024){
-   await page.getByRole('button',{name:'Collapse sidebar'}).click()
+  if(width>1080){
+   await page.getByRole('button',{name:'Hide menu names'}).click()
    await expect(input).toBeVisible()
    await checkLayout()
   }

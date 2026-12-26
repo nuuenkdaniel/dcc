@@ -4,8 +4,8 @@ const existingProject={id:'project-style-fixture',title:'Existing styled project
 
 async function expectStyledProjectControls(page:import('@playwright/test').Page){
  const save=page.getByRole('button',{name:'Save project',exact:true})
- const cancel=page.getByRole('button',{name:'Cancel',exact:true})
- const file=page.getByLabel('Attach instructions')
+ const cancel=page.getByRole('button',{name:'Close',exact:true})
+ const file=page.getByLabel('Attach a brief or notes')
  const styles=await page.evaluate(({saveSelector,cancelSelector,fileSelector})=>{
   const save=getComputedStyle(document.querySelector(saveSelector)!)
   const cancel=getComputedStyle(document.querySelector(cancelSelector)!)
@@ -15,13 +15,16 @@ async function expectStyledProjectControls(page:import('@playwright/test').Page)
    cancel:{background:cancel.backgroundColor,border:cancel.borderStyle,radius:cancel.borderRadius},
    picker:{background:picker.backgroundColor,border:picker.borderStyle,radius:picker.borderRadius,padding:picker.padding},
   }
- },{saveSelector:'.project-form-save',cancelSelector:'.project-form-cancel',fileSelector:'.project-file-input'})
- expect(styles.save).toMatchObject({background:'rgb(156, 141, 232)',border:'solid',radius:'7px'})
- expect(styles.cancel).toMatchObject({background:'rgb(32, 33, 56)',border:'solid',radius:'7px'})
+ },{saveSelector:'.panel .solid',cancelSelector:'.panel .round',fileSelector:'.project-file-input'})
+ expect(styles.save).toMatchObject({background:'rgb(180, 165, 245)',border:'none',radius:'99px'})
+ expect(styles.cancel).toMatchObject({background:'rgb(37, 39, 64)',border:'none',radius:'99px'})
  expect(styles.picker.background).not.toBe('rgb(239, 239, 239)')
  expect(styles.picker).toMatchObject({border:'solid',radius:'6px',padding:'8px 12px'})
 
+ if(!(await save.isEnabled()))await page.getByLabel('Title',{exact:true}).fill('Synthetic test')
  await file.focus()
+ await page.keyboard.press('Tab')
+ await expect(page.getByRole('button',{name:'More options'})).toBeFocused()
  await page.keyboard.press('Tab')
  await expect(save).toBeFocused()
  expect(await save.evaluate(element=>getComputedStyle(element).outlineStyle)).toBe('solid')
@@ -44,18 +47,20 @@ test('new and edit project forms use scoped controls and retain native file uplo
 
  await page.getByRole('button',{name:'New project',exact:true}).click()
  await expectStyledProjectControls(page)
- await page.getByLabel('Attach instructions').setInputFiles({name:'project-fixture.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic project instructions')})
+ await page.getByLabel('Attach a brief or notes').setInputFiles({name:'project-fixture.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic project instructions')})
  await expect(page.getByText('project-fixture.txt',{exact:true})).toBeVisible()
  expect(uploadedName).toBe('project-fixture.txt')
  expect(uploadedContent).toBe('Synthetic project instructions')
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
- await page.locator('.projects-view > .project-editor').screenshot({path:'test-results/project-editor-new-desktop.png'})
- await page.getByRole('button',{name:'Cancel',exact:true}).click()
+ await page.locator('.panel').screenshot({path:'test-results/project-editor-new-desktop.png'})
+ page.once('dialog',d=>d.accept())
+ await page.getByRole('button',{name:'Close',exact:true}).click()
 
  await page.setViewportSize({width:375,height:900})
+ await page.locator('.project-choice').first().click()
  await page.getByRole('button',{name:'Edit Existing styled project'}).click()
  await expect(page.getByRole('heading',{name:'Edit project'})).toBeVisible()
  await expectStyledProjectControls(page)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
- await page.locator('.projects-view > .project-editor').screenshot({path:'test-results/project-editor-edit-375.png'})
+ await page.locator('.panel').screenshot({path:'test-results/project-editor-edit-375.png'})
 })

@@ -8,7 +8,7 @@ test('dcc keeps navigation without branding or promotional subtitles',async({pag
  }
  await page.goto('http://127.0.0.1:5173/')
  await page.setViewportSize({width:1280,height:900})
- await expect(page.getByRole('button',{name:'Collapse sidebar'})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Hide menu names'})).toBeVisible()
  await page.screenshot({path:'test-results/dcc-desktop.png'})
  await page.setViewportSize({width:375,height:812})
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)

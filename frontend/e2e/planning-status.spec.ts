@@ -10,8 +10,8 @@ test('planning separates historical explanation from sync and keeps controls sty
  await expect(page.locator('.planner-history time')).toHaveAttribute('dateTime','2026-10-03T14:00:00Z')
  await expect(page.getByText('Historical context, not a live capacity check.',{exact:false})).toBeVisible()
  // Shared secondary-action rule in App.css intentionally overrides the older 6px planner rule.
- await expect(page.getByRole('button',{name:'Replan today',exact:true})).toHaveCSS('border-radius','7px')
- await page.getByRole('button',{name:'Replan today',exact:true}).click();await expect(page.getByRole('button',{name:'Planning queued…'})).toBeDisabled()
+ await expect(page.getByRole('button',{name:'Plan today again',exact:true})).toHaveCSS('border-radius','99px')
+ await page.getByRole('button',{name:'Plan today again',exact:true}).click();await expect(page.getByRole('button',{name:'Planning queued…'})).toBeDisabled()
  await page.setViewportSize({width:375,height:950});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
- await page.locator('.planner-details').filter({hasText:'Daily planning'}).screenshot({path:'test-results/planning-status-mobile.png'})
+ await page.locator('.planner-details').filter({hasText:'Planning'}).screenshot({path:'test-results/planning-status-mobile.png'})
 })

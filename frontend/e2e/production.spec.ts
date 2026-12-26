@@ -24,7 +24,12 @@ test('a confirmed task survives a cold offline reload of the production app',asy
  await context.setOffline(true)
  await page.reload({waitUntil:'domcontentloaded'})
  await expect(page.getByText(task.title,{exact:true})).toBeVisible()
- await expect(page.getByRole('button',{name:'Add task'})).toBeDisabled()
+ await expect(page.getByRole('button',{name:'Add',exact:true})).toBeDisabled()
  await expect(page.getByRole('button',{name:'Sync tasks'})).toHaveCount(0)
+ for(const path of ['/projects?project=fake','/inbox?message=fake','/today/prepare?event=fake']){
+ await page.goto(origin+path,{waitUntil:'domcontentloaded'})
+ await expect(page.getByRole('link',{name:'Today',exact:true})).toBeVisible()
+ await expect(page.locator('.offline')).toBeVisible()
+ }
  expect(posts).toBe(0)
 })

@@ -1,20 +1,142 @@
-.narrow{display:none!important}
-.in .chip{font-size:14px}
-.mail-page .list{gap:12px}
-.mail-page .email-card{display:flex;width:100%;border-radius:14px;text-align:left;align-items:start;padding:12px;gap:12px;background:none;border:none;box-shadow:none;margin:0 0 2px}
-.email-card .dot{margin-top:8px}
-.email-card .row>.fill{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.email-card small,.brief-item small{font:400 13px/1.4 Figtree;color:var(--mu)}
-.email-card .row+.row{margin-top:2px;color:var(--mu);font-size:14px;font-weight:400;height:20px}
-.mail-page .email-card[aria-current=true],.mail-summary{background:var(--acs)}
-.mail-summary{padding:14px;border-radius:14px}
-.in .detail{padding:24px}
-.mail-page .brief-item{text-align:left;align-items:start;flex-direction:column;padding:12px 0;border-radius:0;border-bottom:1px solid var(--ln);font-size:16px}
-.mail-page .email-html-frame{width:100%;height:420px;background:#fff;color:#1B1A28;border:0;border-radius:12px}
-.mail-page .email-html-frame-expanded{height:80vh}
-.mail-page .email-body{color:var(--ink);white-space:pre-wrap;font:400 16px/1.5 Figtree}
-.mail-page a{color:var(--ac)}
-.mail-page .email-view-toggle{display:flex;align-self:start;padding:4px;background:var(--sf2);border-radius:99px;margin:0}
-.mail-page .email-view-toggle button{min-height:36px;font-size:14px}
-.mail-page .email-view-toggle button[aria-pressed=true]{background:var(--ac);color:var(--onac)}
-@media(max-width:800px){.md .narrow{display:flex!important}.md{width:100%}}
+.narrow {
+  display: none !important;
+}
+.in .chip {
+  font-size: 14px;
+}
+.mail-page .list {
+  gap: 12px;
+}
+.mail-page .email-card {
+  display: flex;
+  width: 100%;
+  border-radius: 14px;
+  text-align: left;
+  align-items: start;
+  padding: 12px;
+  gap: 12px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  margin: 0 0 2px;
+}
+.email-card .dot {
+  margin-top: 8px;
+}
+.email-card .row > .fill {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.email-card small,
+.brief-item small {
+  font: 400 13px/1.4 Figtree;
+  color: var(--mu);
+}
+.email-card .row + .row {
+  margin-top: 2px;
+  color: var(--mu);
+  font-size: 14px;
+  font-weight: 400;
+  height: 20px;
+}
+.mail-page .email-card[aria-current='true'],
+.mail-summary {
+  background: var(--acs);
+}
+.mail-summary {
+  padding: 14px;
+  border-radius: 14px;
+}
+.in .detail {
+  padding: 24px;
+}
+.mail-page .brief-item {
+  text-align: left;
+  align-items: start;
+  flex-direction: column;
+  padding: 16px;
+  background: var(--sf2);
+  border-radius: 16px;
+  font: 500 16px/1.4 Figtree;
+}
+.mail-page .email-html-frame {
+  width: 100%;
+  height: 420px;
+  background: #fff;
+  color: #1b1a28;
+  border: 0;
+  border-radius: 12px;
+}
+.mail-page .email-html-frame-expanded {
+  height: 80vh;
+}
+.mail-page .email-body {
+  color: var(--ink);
+  white-space: pre-wrap;
+  font: 400 16px/1.5 Figtree;
+}
+.mail-page a {
+  color: var(--ac);
+}
+.mail-page .email-view-toggle {
+  display: flex;
+  align-self: start;
+  padding: 4px;
+  background: var(--sf2);
+  border-radius: 99px;
+  margin: 0;
+}
+.mail-page .email-view-toggle button {
+  min-height: 36px;
+  font-size: 14px;
+}
+.mail-page .email-view-toggle button[aria-pressed='true'] {
+  background: var(--ac);
+  color: var(--onac);
+}
+@media (max-width: 800px) {
+  .md .narrow {
+    display: flex !important;
+  }
+  .md {
+    width: 100%;
+  }
+}
+
+.mail-page .account {
+  font: 600 14px/1.4 Figtree;
+}
+.mail-page .detail {
+  gap: 16px;
+}
+.mail-page .email-view-toggle {
+  width: min(240px, 100%);
+}
+.mail-page .email-view-toggle button {
+  flex: 1;
+}
+.mail-page .email-frame-controls {
+  align-self: start;
+}
+.mail-page .message-details {
+  align-self: start;
+}
+.email-frame-controls + .message-details {
+  margin: -60px 0 0 80px;
+}
+.mail-page .detail > div:has(> .fill > a),
+.mail-page .detail > div:has(> a[href*='/attachment/']) {
+  background: var(--sf2);
+  padding: 0 16px;
+  min-height: 48px;
+  border-radius: 14px;
+}
+@media (max-width: 800px) {
+  .mail-page .detail {
+    padding: 16px;
+  }
+  .mail-page .detail h2 {
+    font-size: 28px;
+  }
+}

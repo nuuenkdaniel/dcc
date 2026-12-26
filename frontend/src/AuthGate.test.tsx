@@ -1,4 +1,4 @@
-import {fireEvent,render,screen,waitFor} from '@testing-library/react'
+import {act,fireEvent,render,screen,waitFor} from '@testing-library/react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {AuthGate} from './AuthGate'
 import {protectedFetch} from './auth'
@@ -52,7 +52,7 @@ it('returns to login on a protected 401 without erasing browser drafts',async()=
  vi.stubGlobal('fetch',fetchMock)
  render(<AuthGate><div>Draft editor</div></AuthGate>)
  expect(await screen.findByText('Draft editor')).toBeInTheDocument()
- await protectedFetch('/api/v1/planner/snapshot')
+ await act(async()=>{await protectedFetch('/api/v1/planner/snapshot')})
  expect(await screen.findByLabelText('Username')).toBeEnabled()
  expect(localStorage.getItem('daymark.planner.v1')).toBe('unsynced-draft')
  expect(new URLSearchParams(window.location.search).get('next')).toBe('/projects')
@@ -87,13 +87,14 @@ it('expires the old owner scope synchronously and accepts only the server return
  vi.stubGlobal('fetch',fetchMock)
  function Private(){const session=useWorkspaceSession();useEffect(()=>{if(session)scopes.push(session)},[session]);return <div>Verified workspace</div>}
  render(<AuthGate><Private/></AuthGate>)
- await screen.findByText('Verified workspace');expect(scopes[0].owner).toBe(ownerA)
+ await screen.findByText('Verified workspace');await waitFor(()=>expect(scopes).toHaveLength(1));expect(scopes[0].owner).toBe(ownerA)
  fireEvent(window,new Event('dcc-auth-required'))
  expect(scopes[0].signal.aborted).toBe(true)
  fireEvent.change(await screen.findByLabelText('Username'),{target:{value:'synthetic-other'}})
  fireEvent.change(screen.getByLabelText('Password'),{target:{value:'synthetic-only'}})
  fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
  await screen.findByText('Verified workspace')
+ await waitFor(()=>expect(scopes).toHaveLength(2))
  expect(scopes[1].owner).toBe(ownerB);expect(scopes[1].signal.aborted).toBe(false)
 })
 it('a truthy non-boolean session flag cannot mount the workspace',async()=>{

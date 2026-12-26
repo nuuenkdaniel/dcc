@@ -1,16 +1,86 @@
-.projects-new .list{gap:12px}
-.in .project-choice{background:var(--sf);display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:16px;gap:10px;font-size:13px;border-radius:20px}
-.project-choice[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--ac)}
-.project-choice>b{font:600 20px/24px Bricolage;letter-spacing:-.02em}
-.project-choice>.mu:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 14px/1.4 Figtree}
-.track{height:6px;background:var(--ln);border-radius:99px;overflow:hidden}
-.track i{display:block;height:100%;border-radius:inherit}
-.stats>div,.detail .add-row{background:var(--sf2);border-radius:16px;padding:12px}
-.stats small,.stats b{display:block}
-.stats small,.ticket-link small{color:var(--mu);font-size:13px}
-.projects-new a{color:var(--ac)}
-.projects-new .ticket-link{gap:4px;color:var(--ink);text-decoration:none}
-.panel .suggest{display:grid;grid-template-columns:auto 1fr;font-size:15px;color:var(--ink)}
-.suggest small{grid-column:2}
-.task-name small.bad{color:var(--bad)}
-@media(max-width:560px){.stats>div{padding:6px;font-size:13px}.projects-new .solid{padding:0 10px}}
+.projects-new .list {
+  gap: 12px;
+}
+.in .project-choice {
+  background: var(--sf);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  padding: 16px;
+  gap: 10px;
+  font-size: 13px;
+  border-radius: 20px;
+}
+.project-choice[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--ac);
+}
+.project-choice > b {
+  font: 600 20px/24px Bricolage;
+  letter-spacing: -0.02em;
+}
+.project-choice > .mu:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 400 14px/1.4 Figtree;
+}
+.track {
+  height: 6px;
+  background: var(--ln);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.stats > div,
+.detail .add-row {
+  background: var(--sf2);
+  border-radius: 16px;
+  padding: 12px;
+}
+.stats small,
+.stats b {
+  display: block;
+}
+.stats small,
+.ticket-link small {
+  color: var(--mu);
+  font-size: 13px;
+}
+.projects-new a {
+  color: var(--ac);
+}
+.projects-new .ticket-link {
+  gap: 4px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.panel .suggest {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  font-size: 15px;
+  color: var(--ink);
+}
+.suggest small {
+  grid-column: 2;
+}
+.task-name small.bad {
+  color: var(--bad);
+}
+@media (max-width: 560px) {
+  .stats > div {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .projects-new .solid {
+    padding: 0 10px;
+  }
+}
+.project-add .add-row {
+  flex: 1 1 220px;
+  min-width: 0;
+}

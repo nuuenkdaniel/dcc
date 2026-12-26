@@ -1,44 +1,291 @@
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.app-shell.chat-shell{height:calc(100dvh - var(--toolbar-offset))}
-.chat-route{min-height:0;min-width:0;flex:1}
-.chat-page.in{height:100%;min-height:0}
-.chat-page .talk{align-items:stretch;flex:1;min-height:0}
-.thread{display:flex;flex-direction:column;gap:24px;min-height:0;max-width:760px}
-.chat-scroll{flex:1;overflow:auto;scrollbar-width:thin}
-.chat-thread{display:grid;gap:28px;padding:0;list-style:none;margin:0;font-size:16px;line-height:1.5}
-.chat-user{display:flex;justify-content:end;margin-bottom:16px}
-.chat-user p{background:var(--acs);padding:12px 16px;max-width:85%;border-radius:20px 20px 6px 20px}
-.chat-agent{display:flex;gap:12px}
-.chat-agent-content{min-width:0;flex:1;display:flex;flex-direction:column;gap:12px}
-.chat-thread p{white-space:pre-wrap}
-.chat-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
-.chat-suggestions{display:grid;gap:8px}
-.chat-page .chat-suggestions button,.chat-page .chat-secondary{background:var(--sf2)}
-.chat-composer-box{background:var(--sf);display:flex;align-items:center;gap:8px;border-radius:24px;padding:8px}
-.in .chat-composer-box textarea{field-sizing:content;resize:none;background:transparent;font:400 16px/24px Figtree;min-height:48px;max-height:168px}
-.chat-page .chat-send{background:var(--ac);color:var(--onac);width:48px;min-height:48px;flex:none}
-.chat-composer-footer{display:flex;align-items:center;justify-content:space-between;color:var(--mu)}
-.chat-legacy{overflow:auto}
-.talk .aside{align-self:start;max-height:100%;overflow:auto}
-.change{padding:12px 16px;background:var(--sf);border-radius:16px;font-size:15px}
-.change small,.timer-step small{display:block;font-size:13px;color:var(--mu)}
-.aside .change{padding:0}
-.thinking svg{animation:spin 5s linear infinite}
-@keyframes spin{to{transform:rotate(1turn)}}
-.focus-new .clock{padding:24px 0;align-items:center;gap:32px}
-.clock>.row{gap:16px}
-.clock .round{height:52px;width:52px}
-.clock .solid{width:180px;min-height:60px;font-size:18px;gap:10px}
-.clock p{font-size:14px}
-.dial{width:min(380px,100%);aspect-ratio:380/386;position:relative;display:grid;place-items:center}
-.dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
-.dial .stack{text-align:center;gap:8px;color:var(--mu);max-width:72%}
-.dial output{font:700 clamp(52px,12vw,72px)/1 Bricolage;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
-.focus-new .stack.aside{gap:16px}
-.focus-new .tile{gap:12px}
-.focus-new .add-row,.length>.row{background:var(--sf2);border-radius:14px}
-.timer-step.row{gap:0}
-.timer-step .round{background:none}
-.length button{width:44px;font-size:20px}
-@media(max-width:800px){.talk>.thread{flex:1 1 0!important}.focus-new .clock{padding:0}.thread{gap:12px}.talk .aside{display:none}}
-@media(max-width:560px){.app-shell.chat-shell{padding-bottom:70px}.chat-page.in{padding-bottom:8px}}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.app-shell.chat-shell {
+  height: calc(100dvh - var(--toolbar-offset));
+}
+.chat-route {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+.chat-page.in {
+  height: 100%;
+  min-height: 0;
+}
+.chat-page .talk {
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+}
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+  max-width: 760px;
+}
+.chat-scroll {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.chat-thread {
+  display: grid;
+  gap: 28px;
+  padding: 0;
+  list-style: none;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.chat-user {
+  display: flex;
+  justify-content: end;
+  margin-bottom: 16px;
+}
+.chat-user p {
+  background: var(--acs);
+  padding: 12px 16px;
+  max-width: 85%;
+  border-radius: 20px 20px 6px 20px;
+}
+.chat-agent {
+  display: flex;
+  gap: 12px;
+}
+.chat-agent-content {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chat-thread p {
+  white-space: pre-wrap;
+}
+.chat-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+.chat-suggestions {
+  display: grid;
+  gap: 8px;
+}
+.chat-page .chat-suggestions button,
+.chat-page .chat-secondary {
+  background: var(--sf2);
+}
+.chat-composer-box {
+  background: var(--sf2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 28px;
+  padding: 8px 8px 8px 20px;
+}
+.in .chat-composer-box textarea {
+  field-sizing: content;
+  resize: none;
+  background: transparent;
+  font: 400 16px/1.4 Figtree;
+  padding:10px 2px;
+  min-height: 42.4px;
+  max-height: 154.4px;
+}
+.chat-page .chat-send {
+  background: var(--ac);
+  color: var(--onac);
+  width: 44px;
+  min-height: 44px;
+  flex: none;
+}
+.chat-page .chat-send:disabled{background:var(--acs);color:var(--ac)}
+.chat-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--mu);
+}
+.chat-legacy {
+  overflow: auto;
+}
+.talk .aside {
+  align-self: start;
+  max-height: 100%;
+  overflow: auto;
+}
+.change {
+  padding: 12px 16px;
+  background: var(--sf);
+  border-radius: 16px;
+  font-size: 15px;
+}
+.change small,
+.timer-step small {
+  display: block;
+  font-size: 13px;
+  color: var(--mu);
+}
+.aside .change {
+  padding: 0;
+}
+.thinking svg {
+  animation: spin 5s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.focus-new .clock {
+  padding: 24px 0;
+  align-items: center;
+  gap: 32px;
+}
+.clock > .row {
+  gap: 16px;
+}
+.clock .round {
+  height: 52px;
+  width: 52px;
+}
+.clock .solid {
+  width: 180px;
+  min-height: 60px;
+  font-size: 18px;
+  gap: 10px;
+}
+.clock p {
+  font-size: 14px;
+}
+.dial {
+  width: min(380px, 100%);
+  aspect-ratio: 380/386;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.dial svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.dial .stack {
+  text-align: center;
+  gap: 8px;
+  color: var(--mu);
+  max-width: 72%;
+}
+.dial output {
+  font: 700 clamp(52px, 12vw, 72px) / 1 Bricolage;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.focus-new .stack.aside {
+  gap: 16px;
+}
+.focus-new .tile {
+  gap: 12px;
+}
+.focus-new .add-row,
+.length > .row {
+  background: var(--sf2);
+  border-radius: 14px;
+}
+.timer-step.row {
+  gap: 0;
+}
+.timer-step .round {
+  background: none;
+}
+.length button {
+  width: 44px;
+  font-size: 20px;
+}
+@media (max-width: 800px) {
+  .talk > .thread {
+    flex: 1 1 0 !important;
+  }
+  .focus-new .clock {
+    padding: 24px 0;
+  }
+  .thread {
+    gap: 12px;
+  }
+  .talk .aside {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .app-shell.chat-shell {
+    padding-bottom: 70px;
+  }
+  .chat-page.in {
+    padding-bottom: 24px;
+  }
+}
+
+.chat-page .chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.focus-new .length > .row {
+  background: transparent;
+}
+.focus-new .length button {
+  background: var(--sf2);
+}
+.focus-new .timer-step {
+  min-height: 44px;
+  gap: 4px;
+}
+.timer-step small b {
+  margin-left: 8px;
+  font-weight: 600;
+}
+.step-meter {
+  padding: 6px 0;
+}
+.step-progress {
+  margin-top: 6px;
+  background: var(--sf2);
+  border-radius: 4px;
+}
+.step-progress > div {
+  height: 4px;
+  background: var(--ac);
+  border-radius: inherit;
+}
+.focus-new .dial {
+  aspect-ratio: 380/386;
+}
+.focus-new .dial output {
+  font-size: clamp(54px, 19vw, 72px);
+}
+.focus-new .clock .solid {
+  height: 60px;
+}
+.focus-new .length .row {
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .focus-new .dial {
+    width: min(360px, 100%);
+  }
+}

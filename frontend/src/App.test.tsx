@@ -18,89 +18,63 @@ it('manual reorder and resume preserve the current RPC-started clock with queued
   }}>RPC start</button>}
   render(<BrowserTimerProvider><PomodoroView/><Rpc/></BrowserTimerProvider>)
   await act(async()=>{await Promise.resolve()})
-  fireEvent.click(screen.getByRole('button',{name:'Timer settings'}))
+
   fireEvent.click(screen.getByRole('button',{name:'RPC start'}))
   await act(async()=>{await vi.advanceTimersByTimeAsync(65000)})
   for(const name of ['Later A','Later B']){
-    fireEvent.change(screen.getByLabelText('Mini timer name'),{target:{value:name}})
-    fireEvent.click(screen.getByRole('button',{name:'Add mini timer'}))
+    fireEvent.change(screen.getByLabelText('Add a step'),{target:{value:name}})
+    fireEvent.click(screen.getByRole('button',{name:'Add'}))
   }
-  const grip=screen.getByRole('button',{name:'Reorder Later B'})
-  const hitTestDescriptor=Object.getOwnPropertyDescriptor(document,'elementFromPoint')
-  let hitTarget=screen.getByRole('button',{name:'Reorder Later A'}).closest('[data-timer-id]')!
-  const hitTest=vi.fn((_x:number,_y:number)=>hitTarget)
-  Object.defineProperty(document,'elementFromPoint',{configurable:true,value:hitTest})
+  const grip=screen.getByRole('button',{name:'Move Later B up'})
   const readTimer=()=>JSON.parse(sessionStorage.getItem('dcc.focus-timer.tab.v1')!).timer
-  try{
     expect(grip).toBeDisabled()
     const running=readTimer()
-    fireEvent.keyDown(grip,{key:'ArrowUp'});fireEvent.pointerUp(grip,{clientX:10,clientY:20})
-    expect(hitTest).toHaveBeenCalledOnce()
+    fireEvent.click(grip)
     expect(readTimer()).toEqual(running)
     expect(screen.getByTestId('session-time')).toHaveTextContent('23:55')
     expect(screen.queryByText(/moved to position/)).toBeNull()
-    fireEvent.click(screen.getByRole('button',{name:'Done'}))
-    fireEvent.click(screen.getByRole('button',{name:'Pause session'}));fireEvent.click(screen.getByRole('button',{name:'Resume session'}))
+
+    fireEvent.click(screen.getByRole('button',{name:'Pause'}));fireEvent.click(screen.getByRole('button',{name:'Resume'}))
     expect(screen.getByTestId('session-time')).toHaveTextContent('23:55')
     expect(screen.getByText('Stay with the task')).toBeVisible()
+    fireEvent.click(screen.getByRole('button',{name:'Start over'}))
 
-    // Start a legitimate idle drag, then let RPC change the session before drop.
-    // Pointer-up must reach the current-state guard, not just clear an empty drag.
-    fireEvent.click(screen.getByRole('button',{name:'Reset session'}))
-    fireEvent.click(screen.getByRole('button',{name:'Timer settings'}))
-    const dragGrip=screen.getByRole('button',{name:'Reorder Later B'})
-    hitTarget=screen.getByRole('button',{name:'Reorder Later A'}).closest('[data-timer-id]')!
-    const captureDescriptor=Object.getOwnPropertyDescriptor(dragGrip,'setPointerCapture')
-    const capture=vi.fn()
-    Object.defineProperty(dragGrip,'setPointerCapture',{configurable:true,value:capture})
-    try{
+    const dragGrip=screen.getByRole('button',{name:'Move Later B up'})
       expect(dragGrip).toBeEnabled()
-      fireEvent(dragGrip,new MouseEvent('pointerdown',{bubbles:true,button:0,clientX:10,clientY:20}))
-      expect(capture).toHaveBeenCalledOnce()
       fireEvent.click(screen.getByRole('button',{name:'RPC start'}))
       await act(async()=>{await vi.advanceTimersByTimeAsync(1000)})
       const beforeDrop=readTimer()
-      fireEvent(dragGrip,new MouseEvent('pointerup',{bubbles:true,clientX:10,clientY:20}))
-      expect(hitTest).toHaveBeenLastCalledWith(10,20)
-      expect(hitTest).toHaveBeenCalledTimes(2)
+      fireEvent.click(dragGrip)
       expect(readTimer()).toEqual(beforeDrop)
       expect(beforeDrop.miniTimers.map((m:{name:string})=>m.name)).toEqual(['Later A','Later B'])
       expect(beforeDrop.running).toBe(true)
       expect(beforeDrop.activeMiniId).toBe(beforeDrop.miniTimers[0].id)
-      expect(screen.getByTestId('session-time')).toHaveTextContent('04:59')
+      expect(screen.getByTestId('session-time')).toHaveTextContent('24:59')
       expect(screen.queryByText(/moved to position/)).toBeNull()
-    }finally{
-      if(captureDescriptor)Object.defineProperty(dragGrip,'setPointerCapture',captureDescriptor)
-      else Reflect.deleteProperty(dragGrip,'setPointerCapture')
-    }
-  }finally{
-    if(hitTestDescriptor)Object.defineProperty(document,'elementFromPoint',hitTestDescriptor)
-    else Reflect.deleteProperty(document,'elementFromPoint')
-  }
 })
 it('adding the first mini while a default session is paused preserves its elapsed clock',async()=>{
   vi.useFakeTimers();vi.setSystemTime(1000)
   render(<BrowserTimerProvider><PomodoroView/></BrowserTimerProvider>)
   await act(async()=>{await Promise.resolve()})
-  fireEvent.click(screen.getByRole('button',{name:'Start session'}))
+  fireEvent.click(screen.getByRole('button',{name:'Start'}))
   await act(async()=>{await vi.advanceTimersByTimeAsync(65000)})
-  fireEvent.click(screen.getByRole('button',{name:'Pause session'}))
-  fireEvent.click(screen.getByRole('button',{name:'Timer settings'}))
-  fireEvent.change(screen.getByLabelText('Mini timer name'),{target:{value:'Next session'}})
-  fireEvent.click(screen.getByRole('button',{name:'Add mini timer'}))
+  fireEvent.click(screen.getByRole('button',{name:'Pause'}))
+
+  fireEvent.change(screen.getByLabelText('Add a step'),{target:{value:'Next session'}})
+  fireEvent.click(screen.getByRole('button',{name:'Add'}))
   expect(screen.getByTestId('session-time')).toHaveTextContent('23:55')
-  expect(screen.getByRole('button',{name:'Reorder Next session'})).toBeDisabled()
-  fireEvent.click(screen.getByRole('button',{name:'Done'}));fireEvent.click(screen.getByRole('button',{name:'Resume session'}))
+  expect(screen.getByRole('button',{name:'Move Next session up'})).toBeDisabled()
+  fireEvent.click(screen.getByRole('button',{name:'Resume'}))
   expect(screen.getByTestId('session-time')).toHaveTextContent('23:55');expect(screen.getByText('Stay with the task')).toBeVisible()
 })
 it('a manual reorder persistence failure cannot publish a successful move notice',async()=>{
   render(<BrowserTimerProvider><PomodoroView/></BrowserTimerProvider>)
   await act(async()=>{await Promise.resolve()})
-  fireEvent.click(screen.getByRole('button',{name:'Timer settings'}))
-  for(const name of ['First','Second']){fireEvent.change(screen.getByLabelText('Mini timer name'),{target:{value:name}});fireEvent.click(screen.getByRole('button',{name:'Add mini timer'}))}
+
+  for(const name of ['First','Second']){fireEvent.change(screen.getByLabelText('Add a step'),{target:{value:name}});fireEvent.click(screen.getByRole('button',{name:'Add'}))}
   const raw=sessionStorage.getItem('dcc.focus-timer.tab.v1'),original=Storage.prototype.setItem
   const storage=vi.spyOn(Storage.prototype,'setItem').mockImplementation(function(this:Storage,key,value){if(key==='dcc.focus-timer.tab.v1')throw Error('Synthetic storage failure');original.call(this,key,value)})
-  try{fireEvent.keyDown(screen.getByRole('button',{name:'Reorder Second'}),{key:'ArrowUp'});expect(screen.queryByText(/moved to position/)).toBeNull();expect(sessionStorage.getItem('dcc.focus-timer.tab.v1')).toBe(raw)}finally{storage.mockRestore()}
+  try{fireEvent.click(screen.getByRole('button',{name:'Move Second up'}));expect(screen.queryByText(/moved to position/)).toBeNull();expect(sessionStorage.getItem('dcc.focus-timer.tab.v1')).toBe(raw)}finally{storage.mockRestore()}
 })
 
 it('places the sole Hermes command below the Home header, never in the sidebar',()=>{
@@ -109,13 +83,13 @@ it('places the sole Hermes command below the Home header, never in the sidebar',
  const input=screen.getByPlaceholderText('Hermes'),form=input.closest('form')!
  expect(input).toBeVisible()
  expect(form.parentElement).toHaveAttribute('id','home')
- expect(form.previousElementSibling).toHaveClass('topbar')
- expect(form.nextElementSibling).toHaveClass('layout-grid')
- expect(container.querySelector('.sidebar .tell-hermes')).toBeNull()
+ expect(form.previousElementSibling).toHaveClass('heading')
+ expect(form.nextElementSibling).toHaveClass('picker')
+ expect(container.querySelector('.side .tell-hermes')).toBeNull()
  expect(container.querySelectorAll('.tell-hermes')).toHaveLength(1)
- fireEvent.click(screen.getByRole('button',{name:'Collapse sidebar'}))
+ fireEvent.click(screen.getByRole('button',{name:'Hide menu names'}))
  expect(input).toBeVisible()
- fireEvent.click(screen.getByRole('button',{name:'Inbox'}))
+ fireEvent.click(screen.getByRole('link',{name:'Inbox'}))
  expect(screen.queryByPlaceholderText('Hermes')).toBeNull()
 })
 
@@ -123,7 +97,7 @@ it('selects the local day rather than UTC at night', () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 9, 2, 22, 0, 0))
   render(<App />)
-  expect(screen.getAllByText('Friday, October 2').length).toBeGreaterThan(0)
+  expect(screen.getByRole('button',{name:/Friday, October 2,/})).toHaveAttribute('aria-current','date')
 })
 
 it('warns instead of crashing when stored records are invalid', () => {
@@ -138,7 +112,7 @@ it('retains but does not display synchronized task tombstones',()=>{
  expect(screen.queryByText('Do not resurrect')).not.toBeInTheDocument()
  expect(JSON.parse(window.localStorage.getItem('productivity-app.tasks.v1')!)[0].deleted).toBe(true)
 })
-it('keeps 16 filtered unplaced tasks in a collapsed native disclosure and updates the count',async()=>{
+it('keeps 16 filtered unplaced tasks in Needs a day and updates the count',async()=>{
  const actions=Array.from({length:16},(_,index)=>({kind:'action',version:1,data:{id:`unplaced-${index}`,projectId:'',title:`Unplaced task ${index+1}`,notes:'',minutes:20,date:'',needsRescheduling:true,completed:false,dismissed:false}}))
  const owner='a'.repeat(64)
  const planner={projects:[],preparations:[],actions,status:{}}
@@ -154,19 +128,17 @@ it('keeps 16 filtered unplaced tasks in a collapsed native disclosure and update
   return Response.json(url.includes('/planner/snapshot')?planner:{})
  }))
  render(<App/>)
- const details=screen.getByText('Needs rescheduling').closest('details')!
- expect(details).not.toHaveAttribute('open')
- expect(within(details).getByText('16 tasks')).toBeInTheDocument()
- expect(within(details).getByText('Unplaced task 1')).not.toBeVisible()
- fireEvent.change(screen.getByLabelText('Search tasks'),{target:{value:'Unplaced task 16'}})
- expect(within(details).getByText('1 task')).toBeInTheDocument()
- fireEvent.change(screen.getByLabelText('Search tasks'),{target:{value:''}})
- fireEvent.click(within(details).getByText('Needs rescheduling'))
- const completion=within(details).getByRole('checkbox',{name:'Complete Unplaced task 1'})
+ const details=screen.getByText('Needs a day').closest('section')!
+ expect(within(details).getByText('16')).toBeInTheDocument()
+ expect(within(details).getByText('Unplaced task 1')).toBeVisible()
+ fireEvent.change(screen.getByLabelText('Find a task'),{target:{value:'Unplaced task 16'}})
+ expect(within(details).getByText('1')).toBeInTheDocument()
+ fireEvent.change(screen.getByLabelText('Find a task'),{target:{value:''}})
+ const completion=within(details).getByRole('button',{name:'Finish Unplaced task 1'})
  expect(completion).toBeVisible()
  await act(async()=>{await Promise.resolve()})
  fireEvent.click(completion)
- await waitFor(()=>expect(within(details).getByText('15 tasks')).toBeInTheDocument())
+ await waitFor(()=>expect(within(details).getByText('15')).toBeInTheDocument())
  expect(within(details).queryByText('Unplaced task 1')).not.toBeInTheDocument()
 })
 beforeEach(() => {
@@ -177,6 +149,7 @@ beforeEach(() => {
 
 it('moves between months and returns to today', () => {
   render(<App />)
+  fireEvent.click(screen.getByRole('button',{name:'Month'}))
   const month = screen.getByRole('heading', { level: 2, name: new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date()) })
   const initial = month.textContent
   fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
@@ -187,7 +160,7 @@ it('moves between months and returns to today', () => {
 
 it('shows a quiet empty state without seeded tasks', () => {
   render(<App />)
-  expect(screen.getAllByText('Loading tasks…').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('Loading…').length).toBeGreaterThan(0)
   expect(screen.queryByRole('button',{name:'Sync tasks'})).toBeNull()
 })
 
@@ -196,9 +169,9 @@ it('switches between development page previews', () => {
   expect(screen.getByRole('toolbar', { name: 'Development tools' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Inbox view' }))
   expect(screen.getByRole('heading', { name: 'Inbox' })).toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'Daily plan' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Tasks' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Today view' }))
-  expect(screen.getByRole('heading', { name: 'Daily plan' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Tasks' })).toBeInTheDocument()
 })
 
 it('retains logout in development tools and Settings, but not Schedule', () => {
@@ -207,7 +180,7 @@ it('retains logout in development tools and Settings, but not Schedule', () => {
   expect(within(schedule).queryByRole('button', { name: /sign out/i })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Sign out / test login' })).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  fireEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: 'Settings' }))
   expect(screen.getByRole('button', { name: /^Sign out$/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Sign out / test login' })).toBeInTheDocument()
 })
@@ -216,16 +189,16 @@ it('collapses the sidebar without removing navigation', () => {
   render(<App />)
   const sidebar = screen.getByRole('complementary')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-  expect(sidebar).toHaveClass('collapsed')
-  expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Hide menu names' }))
+  expect(sidebar).toHaveAttribute('data-slim','true')
+  expect(screen.getByRole('button', { name: 'Show menu names' })).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Focus' }))
+  fireEvent.click(screen.getByRole('link', { name: 'Focus' }))
   expect(window.location.pathname).toBe('/pomodoro')
-  expect(screen.getByRole('heading', { name: 'Focus session' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Focus' })).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
-  expect(sidebar).not.toHaveClass('collapsed')
+  fireEvent.click(screen.getByRole('button', { name: 'Show menu names' }))
+  expect(sidebar).not.toHaveAttribute('data-slim','true')
 })
 
 it('uses page URLs and responds to browser history navigation', () => {
@@ -233,7 +206,7 @@ it('uses page URLs and responds to browser history navigation', () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Pomodoro view' }))
   expect(window.location.pathname).toBe('/pomodoro')
-  expect(screen.getByRole('heading', { name: 'Focus session' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Focus' })).toBeInTheDocument()
 
   window.history.pushState({}, '', '/inbox')
   fireEvent(window, new PopStateEvent('popstate'))
@@ -241,13 +214,13 @@ it('uses page URLs and responds to browser history navigation', () => {
 
   window.history.pushState({}, '', '/')
   fireEvent(window, new PopStateEvent('popstate'))
-  expect(screen.getByRole('heading', { name: 'Daily plan' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Tasks' })).toBeInTheDocument()
 })
 
 it('loads a page directly from its URL', () => {
   window.history.replaceState({}, '', '/pomodoro')
   render(<App />)
-  expect(screen.getByRole('heading', { name: 'Focus session' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Focus' })).toBeInTheDocument()
 })
 
 it('previews isolated sample tasks without writing them to local storage', () => {
@@ -263,21 +236,21 @@ it('runs mini focus sessions in order and breaks after the last one', () => {
   vi.useFakeTimers()
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Pomodoro view' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }))
 
-  fireEvent.change(screen.getByLabelText('Mini timer name'), { target: { value: 'Outline chapter' } })
-  fireEvent.change(screen.getByLabelText('Mini timer minutes'), { target: { value: '1' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add mini timer' }))
-  fireEvent.change(screen.getByLabelText('Mini timer name'), { target: { value: 'Practice questions' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add mini timer' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+  fireEvent.change(screen.getByLabelText('Add a step'), { target: { value: 'Outline chapter' } })
+  for(let i=0;i<5;i++)fireEvent.click(screen.getByRole('button',{name:'Decrease Step length'}))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  fireEvent.change(screen.getByLabelText('Add a step'), { target: { value: 'Practice questions' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
 
   expect(screen.getByTestId('session-time')).toHaveTextContent('01:00')
-  fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
   expect(screen.getByText('Outline chapter', { selector: '.focus-status' })).toBeInTheDocument()
 
   act(() => vi.advanceTimersByTime(60_000))
-  expect(screen.getByText('Complete')).toBeInTheDocument()
+  expect(screen.getByText('Done',{selector:'.timer-step small b'}).parentElement).toHaveTextContent('1 min Done')
   expect(screen.getByText('Practice questions', { selector: '.focus-status' })).toBeInTheDocument()
   expect(screen.getByTestId('session-time')).toHaveTextContent('01:00')
   expect(screen.queryByText('Break', { selector: '#focus-clock-heading' })).not.toBeInTheDocument()
@@ -292,9 +265,9 @@ it('starts immediately once owned and waits a full second before the first displ
   window.history.replaceState({}, '', '/pomodoro')
   render(<StrictMode><App /></StrictMode>)
   await act(async()=>{await Promise.resolve()})
-  expect(screen.getByRole('button',{name:'Start session'})).toBeEnabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
-  expect(screen.getByRole('button', { name: 'Pause session' })).toBeInTheDocument()
+  expect(screen.getByRole('button',{name:'Start'})).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
   expect(screen.getByText('Stay with the task', { selector: '.focus-status' })).toBeInTheDocument()
   expect(screen.getByTestId('session-time')).toHaveTextContent('25:00')
 
@@ -309,13 +282,13 @@ it('preserves fractional elapsed time through a pause and resume', () => {
   window.history.replaceState({}, '', '/pomodoro')
   render(<App />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
   act(() => vi.advanceTimersByTime(400))
-  fireEvent.click(screen.getByRole('button', { name: 'Pause session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
   act(() => vi.advanceTimersByTime(2000))
   expect(screen.getByTestId('session-time')).toHaveTextContent('25:00')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Resume session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
   act(() => vi.advanceTimersByTime(599))
   expect(screen.getByTestId('session-time')).toHaveTextContent('25:00')
   act(() => vi.advanceTimersByTime(1))
@@ -328,7 +301,7 @@ it('does not recreate the running interval on timer renders', () => {
   const intervalSpy = vi.spyOn(window, 'setInterval')
   render(<App />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
   const intervalsAfterStart = intervalSpy.mock.calls.length
   act(() => vi.advanceTimersByTime(2000))
   expect(intervalSpy).toHaveBeenCalledTimes(intervalsAfterStart)
@@ -339,25 +312,25 @@ it('pauses and resets the ordered mini focus sequence', () => {
   vi.useFakeTimers()
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Pomodoro view' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }))
-  fireEvent.change(screen.getByLabelText('Mini timer name'), { target: { value: 'Read notes' } })
-  fireEvent.change(screen.getByLabelText('Mini timer minutes'), { target: { value: '5' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add mini timer' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
 
-  fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
+  fireEvent.change(screen.getByLabelText('Add a step'), { target: { value: 'Read notes' } })
+  for(let i=0;i<4;i++)fireEvent.click(screen.getByRole('button',{name:'Decrease Step length'}))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
   act(() => vi.advanceTimersByTime(1000))
   expect(screen.getByTestId('session-time')).toHaveTextContent('04:59')
-  expect(screen.getByTestId('mini-time')).toHaveTextContent('04:59')
+  expect(screen.getByLabelText('04:59')).toBeVisible()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Pause session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
   act(() => vi.advanceTimersByTime(2000))
   expect(screen.getByTestId('session-time')).toHaveTextContent('04:59')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Reset session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
   expect(screen.getByTestId('session-time')).toHaveTextContent('05:00')
-  expect(screen.getByTestId('mini-time')).toHaveTextContent('05:00')
-  expect(screen.getByText('Ready', { selector: '.mini-timer span' })).toBeInTheDocument()
+  expect(screen.getByLabelText('05:00')).toBeVisible()
+  expect(screen.getByRole('button',{name:'Start'})).toBeEnabled()
 })
 
 it('configures a break in the compact timer settings and starts it after focus', () => {
@@ -366,26 +339,19 @@ it('configures a break in the compact timer settings and starts it after focus',
   fireEvent.click(screen.getByRole('button', { name: 'Pomodoro view' }))
 
   expect(screen.queryByLabelText('Focus session minutes')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Timer settings' }))
-  expect(screen.getByRole('dialog', { name: 'Timer setup' })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Increase break timer' }))
-  expect(screen.getByLabelText('Break timer (minutes)')).toHaveValue(6)
-  fireEvent.click(screen.getByRole('button', { name: 'Decrease break timer' }))
-  expect(screen.getByLabelText('Break timer (minutes)')).toHaveValue(5)
 
-  const focusInput = screen.getByLabelText('Focus timer (minutes)')
-  fireEvent.change(focusInput, { target: { value: '' } })
-  expect(focusInput).toHaveValue(null)
-  fireEvent.change(focusInput, { target: { value: '40' } })
-  expect(focusInput).toHaveValue(40)
-
-  fireEvent.change(focusInput, { target: { value: '1' } })
-  fireEvent.change(screen.getByLabelText('Break timer (minutes)'), { target: { value: '2' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Increase Break' }))
+  expect(screen.getAllByText('6 min').length).toBeGreaterThan(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Decrease Break' }))
+  expect(screen.getAllByText('5 min').length).toBeGreaterThan(0)
+  for(let i=0;i<3;i++)fireEvent.click(screen.getByRole('button',{name:'Increase Focus on its own'}))
+  expect(screen.getAllByText('40 min')).toHaveLength(2)
+  for(let i=0;i<8;i++)fireEvent.click(screen.getByRole('button',{name:'Decrease Focus on its own'}))
+  for(let i=0;i<3;i++)fireEvent.click(screen.getByRole('button',{name:'Decrease Break'}))
 
   expect(screen.getByTestId('session-time')).toHaveTextContent('01:00')
-  fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }))
   act(() => vi.advanceTimersByTime(60_000))
-  expect(screen.getByText('Break')).toBeInTheDocument()
+  expect(screen.getByText('Break',{selector:'#focus-clock-heading'})).toBeInTheDocument()
   expect(screen.getByTestId('session-time')).toHaveTextContent('02:00')
 })

@@ -23,7 +23,7 @@ test('a project conflict keeps the server version and can reopen the failed draf
  await page.route('**/api/v1/workspace/writes',r=>{sentVersion=r.request().postDataJSON().payload.version;return r.fulfill({status:409,json:{state:'failed',code:409}})})
  await page.goto('/projects')
  await page.getByRole('button',{name:'Edit Original project'}).click()
- await page.getByLabel('Project title').fill('My retained draft')
+ await page.getByLabel('Title').fill('My retained draft')
  current={...current,version:2,data:{...project,title:'Changed elsewhere'}}
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
  await expect(page.getByRole('heading',{name:'Changed elsewhere',exact:true})).toBeVisible()
@@ -31,5 +31,5 @@ test('a project conflict keeps the server version and can reopen the failed draf
  await expect(page.getByText('Changed elsewhere. Review and try again.')).toBeVisible()
  expect(sentVersion).toBe(1)
  await page.getByRole('button',{name:'Edit failed project'}).click()
- await expect(page.getByLabel('Project title')).toHaveValue('My retained draft')
+ await expect(page.getByLabel('Title')).toHaveValue('My retained draft')
 })

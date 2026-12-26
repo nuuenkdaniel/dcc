@@ -14,19 +14,19 @@ it('does not request HTML while collapsed and shares an in-flight request across
  vi.stubGlobal('fetch',fetchMock)
  const {container}=render(<Inbox mail={mailState()}/>)
  const details=container.querySelector<HTMLDetailsElement>('.email-card')!
- expect(details.open).toBe(false);expect(fetchMock).not.toHaveBeenCalled()
- details.open=true;fireEvent(details,new Event('toggle'))
+ expect(details).toHaveAttribute('aria-current','false');expect(fetchMock).not.toHaveBeenCalled()
+ fireEvent.click(details)
  await waitFor(()=>expect(fetchMock).toHaveBeenCalledTimes(1))
  expect(signal?.aborted).toBe(false)
- details.open=false;fireEvent(details,new Event('toggle'))
+ fireEvent.click(screen.getByRole('button',{name:'Back to Inbox'}))
  expect(signal?.aborted).toBe(false)
- details.open=true;fireEvent(details,new Event('toggle'))
+ fireEvent.click(details)
  await waitFor(()=>expect(fetchMock).toHaveBeenCalledTimes(1))
  resolveRequest({ok:true,json:async()=>({html:'<p>Cached formatted message</p>'})} as Response)
  expect(await screen.findByTitle('Formatted email')).toBeInTheDocument()
  expect(fetchMock).toHaveBeenCalledTimes(1)
- details.open=false;fireEvent(details,new Event('toggle'))
- details.open=true;fireEvent(details,new Event('toggle'))
+ fireEvent.click(screen.getByRole('button',{name:'Back to Inbox'}))
+ fireEvent.click(details)
  expect(screen.getByTitle('Formatted email')).toBeInTheDocument()
  expect(screen.queryByText('Loading formatted view…')).not.toBeInTheDocument()
  expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -42,5 +42,5 @@ it('keeps all collapsed messages ineligible for HTML retrieval',()=>{
 
 it('discloses retained older cache separately without inflating the server count',()=>{
  const state=mailState(),older=structuredClone(state.snapshot.messages[0]);older.data.id='legacy';older.data.subject='Cached legacy message';state.cachedOlderMessages=[older];state.total=1
- render(<Inbox mail={state}/>);expect(screen.getByText('1 current mailbox messages',{exact:false})).toBeVisible();expect(screen.queryByText('Cached legacy message',{exact:true})).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Show cached older mail (1)'}));expect(screen.getByText('Cached legacy message',{exact:true})).toBeVisible();expect(screen.getByText(/separate from the current server count/i)).toBeVisible()
+ render(<Inbox mail={state}/>);expect(screen.getByLabelText('1 current mailbox messages')).toBeVisible();expect(screen.queryByText('Cached legacy message',{exact:true})).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Show older saved mail (1)'}));expect(screen.getByText('Cached legacy message',{exact:true})).toBeVisible();expect(screen.getByText(/separate from the current server count/i)).toBeVisible()
 })
