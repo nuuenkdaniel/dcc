@@ -1,3 +1,4 @@
+import {Schedule} from './Schedule'
 import {Today} from './Today'
 import {Mark} from './Mark'
 import {JiraConnections} from './JiraConnections'
@@ -24,10 +25,10 @@ import {startFocusTimer,canReorderFocusTimers,reorderFocusTimers} from './focusT
 import { LogoutAction } from './LogoutAction'
 import {AccessibleDialog} from './AccessibleDialog'
 
-type PreviewView = 'jira' | 'tickets' | 'home' | 'today' | 'inbox' | 'pomodoro' | 'login' | 'settings' | 'projects' | 'prices'
+type PreviewView = 'prepare' | 'jira' | 'tickets' | 'home' | 'today' | 'inbox' | 'pomodoro' | 'login' | 'settings' | 'projects' | 'prices'
 
 const VIEW_PATHS: Record<PreviewView, string> = {
-  home: '/hermes',
+  prepare:'/today/prepare',home: '/hermes',
   today: '/today',
   projects: '/projects',
   tickets:'/tickets',jira:'/settings/jira',
@@ -267,7 +268,7 @@ export function Workspace() {
   const name=preferencesState.preferences.name.trim()||'Workspace'
   const items:[PreviewView,string,string][]=[['today','Today','sun'],['home',chat?'Hermes':'Home',''],['inbox','Inbox','mail'],['pomodoro','Focus','timer'],['projects','Projects','folder'],['tickets','Tickets','list'],['settings','Settings','gear']]
   const sidebar=<aside className="side" data-slim={sidebarCollapsed}>
-   <nav aria-label="Main navigation">{items.map(([id,label,icon])=><a key={id} href={VIEW_PATHS[id]} className="item" title={label} aria-label={label} aria-current={previewView===id||id==='settings'&&previewView==='jira'?'page':undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;e.preventDefault();navigate(id)}}>{icon?<Icon name={icon} size={22}/>:<Mark/>}<span className="lb">{label}</span></a>)}</nav>
+   <nav aria-label="Main navigation">{items.map(([id,label,icon])=><a key={id} href={VIEW_PATHS[id]} className="item" title={label} aria-label={label} aria-current={previewView===id||id==='today'&&previewView==='prepare'||id==='settings'&&previewView==='jira'?'page':undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;e.preventDefault();navigate(id)}}>{icon?<Icon name={icon} size={22}/>:<Mark/>}<span className="lb">{label}</span></a>)}</nav>
    <div className="foot"><b>{name[0].toUpperCase()}</b><div className="lb"><b>{name}</b><span>{offlineSession?'Offline':'Connected'}</span></div><button className="fold" aria-label={sidebarCollapsed?'Show menu names':'Hide menu names'} onClick={()=>{setSidebarCollapsed(!sidebarCollapsed);try{localStorage.setItem('dcc.fold',String(!sidebarCollapsed))}catch{/* optional preference */}}}><Icon name={sidebarCollapsed?'next':'back'}/></button></div>
   </aside>
 
@@ -277,7 +278,7 @@ export function Workspace() {
          <main className={`app-shell chat-navigation ${chatVisible?'chat-shell':''}`}>
           {sidebar}
           {chat&&<div className="chat-route" hidden={!chatVisible}><HermesChat key={chat.owner} access={chat} visible={chatVisible} onCreated={onHermesCreated} legacy={<TellHermes onCreated={onHermesCreated}/>}/></div>}
-          {chatVisible?null:previewView==='jira'?<JiraConnections/>:previewView==='tickets'?<Tickets key={session?.owner} accounts={()=>navigate('jira')}/>:previewView === 'prices' ? <section className="content"><h1>Feature retired</h1><p>Price tracking is no longer available. Stored history is preserved; no checks are scheduled.</p></section> : previewView === 'projects' ? <Projects planner={planner}/> : previewView === 'settings' ? <Settings {...preferencesState} /> : previewView === 'inbox' ? (
+          {chatVisible?null:previewView==='prepare'?<Schedule date={new Date().toLocaleDateString('en-CA')} planner={planner} prepare/>:previewView==='jira'?<JiraConnections/>:previewView==='tickets'?<Tickets key={session?.owner} accounts={()=>navigate('jira')}/>:previewView === 'prices' ? <section className="content"><h1>Feature retired</h1><p>Price tracking is no longer available. Stored history is preserved; no checks are scheduled.</p></section> : previewView === 'projects' ? <Projects planner={planner}/> : previewView === 'settings' ? <Settings {...preferencesState} /> : previewView === 'inbox' ? (
             offlineSession?<section className="content"><h1>Inbox</h1><p>Connect to open Inbox.</p></section>:<Inbox mail={mail} />
           ) : previewView === 'pomodoro' ? (
             <PomodoroView />
