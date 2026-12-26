@@ -1,138 +1,724 @@
-.jira,.chat-navigation .sidebar{--jbg:#10111D;--jsf:#1A1B2C;--jsf2:#252740;--jln:#33354F;--jink:#ECECF6;--jmu:#A9ABC4;--jac:#B4A5F5;--jonac:#1B1433;--jacs:#2E2A4C;--jschool:#8CC4F2;--jwork:#EDB56F;--jpersonal:#8FD8B4;--jclub:#F2A0C6;--jbad:#FF9F9A;--jbads:#3D2430;--jscrim:rgba(6,6,14,.66);}
-@font-face{font-family:Figtree;src:url(/tickets/figtree.ttf);font-weight:400 700;font-display:swap}
-@font-face{font-family:Bricolage;src:url(/tickets/bricolagegrotesque.ttf);font-weight:400 700;font-display:swap}
-:root:is([data-theme=blue],[data-theme=sage]) :is(.jira,.chat-navigation .sidebar){--jbg:var(--bg);--jsf:var(--surface);--jln:var(--border);--jac:var(--accent);--jacs:var(--accent-soft)}
-.chat-navigation .sidebar,.jira{font:400 15px/1.4 Figtree,sans-serif;color:var(--jink);text-rendering:auto}
-.chat-navigation .sidebar{background:var(--jsf);border:0}
-.chat-navigation .sidebar .nav-item{color:var(--jmu);font:500 15px/21px Figtree;border:0;border-radius:12px}
-.chat-navigation .sidebar .nav-item.active{background:var(--jacs);color:var(--jink);font-weight:700}
-.chat-navigation .sidebar .nav-item.active i{color:var(--jac)}
-@media(min-width:801px){
-.chat-navigation .sidebar:not(.collapsed){width:216.66px;flex-basis:216.66px;padding:24px 16px}
-.chat-navigation .sidebar nav{display:grid;gap:4px}
-.chat-navigation .sidebar .nav-item{display:flex;align-items:center;min-height:44px;padding:0 12px;gap:12px}
-.chat-navigation .sidebar .sidebar-utilities{padding:0;margin:4px 0 0;border:0;display:contents}
-.chat-navigation .sidebar .settings-nav{margin-top:4px}
-.chat-navigation .sidebar .sidebar-toggle{margin-top:auto}
-.chat-navigation .sidebar .sidebar-foot{margin-top:12px}
+.jira,
+.chat-navigation .sidebar {
+  --jbg: #10111d;
+  --jsf: #1a1b2c;
+  --jsf2: #252740;
+  --jln: #33354f;
+  --jink: #ececf6;
+  --jmu: #a9abc4;
+  --jac: #b4a5f5;
+  --jonac: #1b1433;
+  --jacs: #2e2a4c;
+  --jschool: #8cc4f2;
+  --jwork: #edb56f;
+  --jpersonal: #8fd8b4;
+  --jclub: #f2a0c6;
+  --jbad: #ff9f9a;
+  --jbads: #3d2430;
+  --jscrim: rgba(6, 6, 14, 0.66);
 }
-@media(max-width:480px){.app-shell.chat-navigation .sidebar nav{grid-template-columns:repeat(6,minmax(0,1fr))}}
-.jira{background:var(--jbg);display:flex;min-width:0;flex:1;flex-direction:column;gap:24px;padding:40px;overflow-wrap:anywhere}
-.jira :is(h1,h2,dl,dd,p){margin:0}
-.jira h1,.jira h2{font:600 32px/1.1 Bricolage,sans-serif;letter-spacing:-.02em}
-.jira h2{font-size:24px;line-height:1.2}
-.jira header p{color:var(--jmu);margin-top:4px}
-.jira :is(button,a),.jira :is(.between,.jtools,.jrow,.jgroup,.jsearch,.jbanner){display:flex;gap:8px;align-items:center}
-.jira :is(button,a){font:inherit;color:var(--jac);border:0;padding:0;background:none;min-height:44px;font-weight:600;text-decoration:none}
-.jira button:disabled{cursor:default}
-.jira .between,.jira .jbanner{justify-content:space-between}
-.jira .jtools{gap:16px}
-.jira .secondary,.jira .jgroup,.jira .jlabel{font:400 14px/1.4 Figtree;color:var(--jmu)}
-.jira .jfilters{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
-.jira .jfilters button{background:var(--jsf);border-radius:20px;display:grid;padding:16px;gap:12px;color:inherit;font-size:14px;font-weight:400}
-.jira .jfilters [aria-pressed=true],.jira .chips [aria-pressed=true]{background:var(--jacs);box-shadow:inset 0 0 0 1.5px var(--jac)}
-.jira .jfilters b{font-size:16px}
-.jira small,.jira dt{font:400 13px/1.4 Figtree;color:var(--jmu)}
-.jira .segments{display:flex;height:6px;gap:4px}
-.jira .segments i{background:var(--jln);border-radius:9px}
-.jira .segments .done{background:var(--jpersonal)}
-.jira .segments .indeterminate{background:var(--jac)}
-.jira .jgrid{display:grid;grid-template-columns:minmax(0,1fr) 1fr;grid-template-columns:minmax(0,1fr) 38.034%;gap:24px;align-items:start}
-.jira :is(.jlist,.jpanel,.comments,.jchoices){display:flex;flex-direction:column;gap:16px;min-width:0}
-.jira .jsearch{background:var(--jsf);color:var(--jmu);border-radius:40px;height:48px;padding:0 16px;gap:10px}
-.jira input,.jira select,.jira textarea{min-width:0;width:100%;height:48px;border:0;border-radius:14px;padding:0 14px;background:var(--jsf2);color:inherit;font:400 15px/1.4 Figtree}
-.jira :is(input,textarea)::placeholder{color:var(--jmu)}
-.jira .jsearch input{background:none;padding:1px 2px}
-.jira .jgroup{min-height:44px;margin-bottom:4px;padding:0 12px}
-.jira .jgroup b{color:var(--jink);font-size:15px}
-.jira .jgroup button{margin-left:auto;padding:0 12px}
-.jira .jrow{padding:6px 12px;border-radius:14px;gap:12px}
-.jira .jrow+.jrow{margin-top:2px}
-.jira .jrow.selected,.jira .jrow:hover{background:var(--jsf2)}
-.jira .jtitle{flex:1;text-align:left;font-size:16px;line-height:1.3;min-height:48px;color:inherit;display:block}
-.jira .jtitle small{display:block;margin-top:2px}
-.jira .jtitle.done{color:var(--jmu)}
-.jira .late{color:var(--jbad)}
-.jira .soon{color:var(--jwork)}
-.jira .jstatus{border-radius:50px;background:var(--jsf2);min-height:40px;padding:0 12px;font-size:14px;color:inherit;position:relative}
-.jira .jstatus:after{content:'';position:absolute;inset:-2px 0}
-.jira .jstatus i:last-child{color:var(--jmu)}
-.jira .jstatus.indeterminate{background:var(--jacs)}
-.jira .jstatus.done{color:var(--jpersonal)}
-.jira .mark{width:12px;height:12px;flex:none;border:2px solid var(--jmu);border-radius:50%}
-.jira .mark.indeterminate{border-color:var(--jac);background:linear-gradient(90deg,var(--jac) 50%,transparent 50%)}
-.jira .mark.done{background:var(--jpersonal);border-color:var(--jpersonal)}
-.jira .jpanel{background:var(--jsf);border-radius:20px;padding:24px;gap:20px}
-.jira .jpanel a{gap:6px}
-.jira .jchoices{gap:4px}
-.jira .jchoices button{border-radius:12px;gap:12px;padding:0 12px;color:inherit;font-weight:500}
-.jira .jchoices .current{background:var(--jsf2);font-weight:700}
-.jira .current i:last-child{margin-left:auto;color:var(--jac)}
-.jira .jlabel{font-weight:600;margin-bottom:8px}
-.jira dl{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
-.jira dd{margin-top:4px;font-weight:600}
-.jira .description{font-size:16px;line-height:1.5;white-space:pre-wrap}
-.jira .comments{gap:12px}
-.jira .comments p{white-space:pre-wrap;line-height:1.5;margin-top:4px}
-.jira .comments strong{color:var(--jink)}
-.jira .jbanner{background:var(--jbads);padding:4px 16px;border-radius:16px;font-size:14px}
-.jira .jbanner button{color:var(--jbad)}
-.jira.jdialog{border:0;background:var(--jsf);padding:0;border-radius:24px;width:min(560px,94vw);max-height:94dvh}
-.jira.jdialog::backdrop{background:var(--jscrim)}
-@media(max-width:1099px){.jira .jgrid{display:block}.jira{padding:20px}}
-@media(max-width:650px){.jira header,.jira .jrow{flex-wrap:wrap}.jira .jtitle{flex-basis:100%}.jira .jfilters{display:flex;overflow:auto}.jira .jfilters button{flex:none;min-width:190px}.jira .jstatus{min-height:44px}}
-@media(prefers-reduced-motion:no-preference){.jira button,.jira .jrow{transition:background .16s cubic-bezier(.2,0,0,1)}}
-.jira .primary,.jira .jclose,.jira .jcomment button,.jira .jaccount button{justify-content:center;border-radius:50px;background:var(--jsf2);color:var(--jink);padding:0 16px}
-.jira button.primary{background:var(--jac);color:var(--jonac);min-height:48px;padding:0 20px;font-weight:700;white-space:nowrap}
-.jira .jclose{width:44px;padding:0}
-.jira .jcomment,.jira .assigned,.jira .jaccount,.jira .chips{display:flex;align-items:center;gap:8px}
-.jira .jcomment input{border-radius:40px;padding:0 16px;border:1px solid transparent}
-.jira .jcomment button{width:48px;min-height:48px;color:var(--jac)}
-.jira .jcomment button:disabled{color:var(--jmu)}
-.jira .jmenu{position:fixed;z-index:30;width:220px;background:var(--jsf);border:1px solid var(--jln);border-radius:16px;box-shadow:0 12px 32px #00000059;padding:8px;max-height:50vh;overflow:auto}
-.jira .jchoices button:enabled:hover,.jira .jchoices button:focus-visible{background:var(--jacs)}
-.jira .jbanner{padding:8px 8px 8px 16px}
-.jira .jbanner button{padding:0 12px;font-weight:700}
-.jira .jnotice{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:95vw;width:max-content;display:flex;align-items:center;min-height:52px;border-radius:16px;padding:0 8px 0 16px;gap:12px;font-weight:600;color:var(--jbg);background:var(--jink);z-index:40}
-.jira .jnotice button{color:inherit;text-decoration:underline;padding:0 12px;font-weight:700;flex:none}
-.jira .jnotice button+button{position:absolute;right:-45px;color:var(--jmu)}
-.jira.jdialog.resolve{width:min(440px,94vw)}
-.jira .jnew,.jira .jtoken,.jira .jaccounts,.jira .reasons,.jira .jfield,.jira :is(.jnew,.jtoken) label{display:flex;flex-direction:column;gap:20px}
-.jira .jnew{padding:24px}
-.jira .jnew h2{line-height:1.4}
-.jira .jnew p,.jira .jtoken span{color:var(--jmu)}
-.jira .reasons{gap:8px}
-.jira .reasons button{padding:0 16px;background:var(--jsf2);min-height:48px;border-radius:14px;font-size:16px;color:var(--jink)}
-.jira .jfield,.jira :is(.jnew,.jtoken) label{font-size:13px;font-weight:600;color:var(--jmu);gap:6px}
-.jira .jfield{gap:8px}
-.jira :is(.jnew,.jtoken) :is(input,textarea){color:var(--jink);font-size:16px;font-weight:400;border:1px solid transparent}
-.jira textarea{height:89px;padding:12px 14px;resize:vertical}
-.jira .chips{flex-wrap:wrap}
-.jira .chips button{font-size:14px;padding:0 14px;box-shadow:inset 0 0 0 1.5px var(--jln);border-radius:32px;color:var(--jink)}
-.jira .jprojects button{display:block;text-align:left;flex:1;min-height:52px;border-radius:14px;font-size:15px}
-.jira .jprojects small{display:block;font-size:12px}
-.jira .assigned{font-size:14px}
-.jira .assigned i{color:var(--jpersonal)}
-.jira .jnew .primary{min-height:52px;font-size:16px}
-.jira .jpair{display:grid;grid-template-columns:1fr 40.625%;gap:16px}
-.jira .jpair:empty{display:none}
-.jira .jaccounts{width:min(100%,760px);margin:0 auto;gap:24px}
-.jira .jsites,.jira .jtoken{background:var(--jsf);border-radius:20px;padding:8px 20px}
-.jira .jsites section+section{border-top:1px solid var(--jln)}
-.jira .jaccount{padding:14px 0;gap:12px;font-size:16px}
-.jira .mark.invalid{border:3px solid var(--jbad)}
-.jira .jaccount button{font-size:14px;margin-left:auto;min-height:44px;flex:none}
-.jira .jtoken{gap:16px;padding:20px}
-.jira .jtoken>b{font-size:18px}
-.jira ol{padding-left:20px;line-height:1.5;margin:0}
-.jira ol li+li{margin-top:8px}
-.jira ol a{display:inline;text-decoration:underline}
-.jira .jtoken .between{gap:12px}
-@media(max-width:550px){.jira .jpair{display:flex;flex-direction:column}.jira .jaccount,.jira .jtoken .between{flex-wrap:wrap}.jira .jnotice button+button{position:static;color:inherit}}
-.chat-navigation .sidebar .settings-nav{flex:none}
-.jira .jtitle small,.jira .jfilters .between:last-child,.jira .jpanel>.between,.jira .jgroup{font-variant-numeric:tabular-nums}
-.jira .jaccount .invalid+div .secondary{color:var(--jbad)}
-.jira .jaccount button.primary{padding:0 16px;font-weight:600}
-.jira .jtoken span{font-size:14px;flex:1}
-.jira .chips button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--jac)}
-.jira .jfilters button,.jira .jnew,.jira .jtoken{font-synthesis:none}
+@font-face {
+  font-family: Figtree;
+  src: url(/jira-assets/figtree.ttf);
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Bricolage;
+  src: url(/jira-assets/bricolagegrotesque.ttf);
+  font-weight: 400 700;
+  font-display: swap;
+}
+:root:is([data-theme='blue'], [data-theme='sage']) :is(.jira, .chat-navigation .sidebar) {
+  --jbg: var(--bg);
+  --jsf: var(--surface);
+  --jln: var(--border);
+  --jac: var(--accent);
+  --jacs: var(--accent-soft);
+}
+.chat-navigation .sidebar,
+.jira {
+  font:
+    400 15px/1.4 Figtree,
+    sans-serif;
+  color: var(--jink);
+  text-rendering: auto;
+}
+.chat-navigation .sidebar {
+  background: var(--jsf);
+  border: 0;
+}
+.chat-navigation .sidebar .nav-item {
+  color: var(--jmu);
+  font: 500 15px/21px Figtree;
+  border: 0;
+  border-radius: 12px;
+}
+.chat-navigation .sidebar .nav-item.active {
+  background: var(--jacs);
+  color: var(--jink);
+  font-weight: 700;
+}
+.chat-navigation .sidebar .nav-item.active i {
+  color: var(--jac);
+}
+@media (min-width: 801px) {
+  .chat-navigation .sidebar:not(.collapsed) {
+    width: 216.66px;
+    flex-basis: 216.66px;
+    padding: 24px 16px;
+  }
+  .chat-navigation .sidebar nav {
+    display: grid;
+    gap: 4px;
+  }
+  .chat-navigation .sidebar .nav-item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    gap: 12px;
+  }
+  .chat-navigation .sidebar .sidebar-utilities {
+    padding: 0;
+    margin: 4px 0 0;
+    border: 0;
+    display: contents;
+  }
+  .chat-navigation .sidebar .settings-nav {
+    margin-top: 4px;
+  }
+  .chat-navigation .sidebar .sidebar-toggle {
+    margin-top: auto;
+  }
+  .chat-navigation .sidebar .sidebar-foot {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 480px) {
+  .app-shell.chat-navigation .sidebar nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.jira {
+  background: var(--jbg);
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  padding: 40px;
+  overflow-wrap: anywhere;
+}
+.jira :is(h1, h2, dl, dd, p) {
+  margin: 0;
+}
+.jira h1,
+.jira h2 {
+  font:
+    600 32px/1.1 Bricolage,
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.jira h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.jira header p {
+  color: var(--jmu);
+  margin-top: 4px;
+}
+.jira :is(button, a),
+.jira :is(.between, .jtools, .jrow, .jgroup, .jsearch, .jbanner) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.jira :is(button, a) {
+  font: inherit;
+  color: var(--jac);
+  border: 0;
+  padding: 0;
+  background: none;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.jira button:disabled {
+  cursor: default;
+}
+.jira .between,
+.jira .jbanner {
+  justify-content: space-between;
+}
+.jira .jtools {
+  gap: 16px;
+}
+.jira .secondary,
+.jira .jgroup,
+.jira .jlabel {
+  font: 400 14px/1.4 Figtree;
+  color: var(--jmu);
+}
+.jira .jfilters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+}
+.jira .jfilters button {
+  background: var(--jsf);
+  border-radius: 20px;
+  display: grid;
+  padding: 16px;
+  gap: 12px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+.jira .jfilters [aria-pressed='true'],
+.jira .chips [aria-pressed='true'] {
+  background: var(--jacs);
+  box-shadow: inset 0 0 0 1.5px var(--jac);
+}
+.jira .jfilters b {
+  font-size: 16px;
+}
+.jira small,
+.jira dt {
+  font: 400 13px/1.4 Figtree;
+  color: var(--jmu);
+}
+.jira .segments {
+  display: flex;
+  height: 6px;
+  gap: 4px;
+}
+.jira .segments i {
+  background: var(--jln);
+  border-radius: 9px;
+}
+.jira .segments .done {
+  background: var(--jpersonal);
+}
+.jira .segments .indeterminate {
+  background: var(--jac);
+}
+.jira .jgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1fr;
+  grid-template-columns: minmax(0, 1fr) 38.034%;
+  gap: 24px;
+  align-items: start;
+}
+.jira :is(.jlist, .jpanel, .comments, .jchoices) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.jira .jsearch {
+  background: var(--jsf);
+  color: var(--jmu);
+  border-radius: 40px;
+  height: 48px;
+  padding: 0 16px;
+  gap: 10px;
+}
+.jira input,
+.jira select,
+.jira textarea {
+  min-width: 0;
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 14px;
+  background: var(--jsf2);
+  color: inherit;
+  font: 400 15px/1.4 Figtree;
+}
+.jira :is(input, textarea)::placeholder {
+  color: var(--jmu);
+}
+.jira .jsearch input {
+  background: none;
+  padding: 1px 2px;
+}
+.jira .jgroup {
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding: 0 12px;
+}
+.jira .jgroup b {
+  color: var(--jink);
+  font-size: 15px;
+}
+.jira .jgroup button {
+  margin-left: auto;
+  padding: 0 12px;
+}
+.jira .jrow {
+  padding: 6px 12px;
+  border-radius: 14px;
+  gap: 12px;
+}
+.jira .jrow + .jrow {
+  margin-top: 2px;
+}
+.jira .jrow.selected,
+.jira .jrow:hover {
+  background: var(--jsf2);
+}
+.jira .jtitle {
+  flex: 1;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.3;
+  min-height: 48px;
+  color: inherit;
+  display: block;
+}
+.jira .jtitle small {
+  display: block;
+  margin-top: 2px;
+}
+.jira .jtitle.done {
+  color: var(--jmu);
+}
+.jira .late {
+  color: var(--jbad);
+}
+.jira .soon {
+  color: var(--jwork);
+}
+.jira .jstatus {
+  border-radius: 50px;
+  background: var(--jsf2);
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 14px;
+  color: inherit;
+  position: relative;
+}
+.jira .jstatus:after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+.jira .jstatus i:last-child {
+  color: var(--jmu);
+}
+.jira .jstatus.indeterminate {
+  background: var(--jacs);
+}
+.jira .jstatus.done {
+  color: var(--jpersonal);
+}
+.jira .mark {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid var(--jmu);
+  border-radius: 50%;
+}
+.jira .mark.indeterminate {
+  border-color: var(--jac);
+  background: linear-gradient(90deg, var(--jac) 50%, transparent 50%);
+}
+.jira .mark.done {
+  background: var(--jpersonal);
+  border-color: var(--jpersonal);
+}
+.jira .jpanel {
+  background: var(--jsf);
+  border-radius: 20px;
+  padding: 24px;
+  gap: 20px;
+}
+.jira .jpanel a {
+  gap: 6px;
+}
+.jira .jchoices {
+  gap: 4px;
+}
+.jira .jchoices button {
+  border-radius: 12px;
+  gap: 12px;
+  padding: 0 12px;
+  color: inherit;
+  font-weight: 500;
+}
+.jira .jchoices .current {
+  background: var(--jsf2);
+  font-weight: 700;
+}
+.jira .current i:last-child {
+  margin-left: auto;
+  color: var(--jac);
+}
+.jira .jlabel {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.jira dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 12px;
+}
+.jira dd {
+  margin-top: 4px;
+  font-weight: 600;
+}
+.jira .description {
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.jira .comments {
+  gap: 12px;
+}
+.jira .comments p {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.jira .comments strong {
+  color: var(--jink);
+}
+.jira .jbanner {
+  background: var(--jbads);
+  padding: 4px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.jira .jbanner button {
+  color: var(--jbad);
+}
+.jira.jdialog {
+  border: 0;
+  background: var(--jsf);
+  padding: 0;
+  border-radius: 24px;
+  width: min(560px, 94vw);
+  max-height: 94dvh;
+}
+.jira.jdialog::backdrop {
+  background: var(--jscrim);
+}
+@media (max-width: 1099px) {
+  .jira .jgrid {
+    display: block;
+  }
+  .jira {
+    padding: 20px;
+  }
+}
+@media (max-width: 650px) {
+  .jira header,
+  .jira .jrow {
+    flex-wrap: wrap;
+  }
+  .jira .jtitle {
+    flex-basis: 100%;
+  }
+  .jira .jfilters {
+    display: flex;
+    overflow: auto;
+  }
+  .jira .jfilters button {
+    flex: none;
+    min-width: 190px;
+  }
+  .jira .jstatus {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jira button,
+  .jira .jrow {
+    transition: background 0.16s cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+.jira .primary,
+.jira .jclose,
+.jira .jcomment button,
+.jira .jaccount button {
+  justify-content: center;
+  border-radius: 50px;
+  background: var(--jsf2);
+  color: var(--jink);
+  padding: 0 16px;
+}
+.jira button.primary {
+  background: var(--jac);
+  color: var(--jonac);
+  min-height: 48px;
+  padding: 0 20px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.jira .jclose {
+  width: 44px;
+  padding: 0;
+}
+.jira .jcomment,
+.jira .assigned,
+.jira .jaccount,
+.jira .chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jira .jcomment input {
+  border-radius: 40px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+}
+.jira .jcomment button {
+  width: 48px;
+  min-height: 48px;
+  color: var(--jac);
+}
+.jira .jcomment button:disabled {
+  color: var(--jmu);
+}
+.jira .jmenu {
+  position: fixed;
+  z-index: 30;
+  width: 220px;
+  background: var(--jsf);
+  border: 1px solid var(--jln);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px #00000059;
+  padding: 8px;
+  max-height: 50vh;
+  overflow: auto;
+}
+.jira .jchoices button:enabled:hover,
+.jira .jchoices button:focus-visible {
+  background: var(--jacs);
+}
+.jira .jbanner {
+  padding: 8px 8px 8px 16px;
+}
+.jira .jbanner button {
+  padding: 0 12px;
+  font-weight: 700;
+}
+.jira .jnotice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 95vw;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  border-radius: 16px;
+  padding: 0 8px 0 16px;
+  gap: 12px;
+  font-weight: 600;
+  color: var(--jbg);
+  background: var(--jink);
+  z-index: 40;
+}
+.jira .jnotice button {
+  color: inherit;
+  text-decoration: underline;
+  padding: 0 12px;
+  font-weight: 700;
+  flex: none;
+}
+.jira .jnotice button + button {
+  position: absolute;
+  right: -45px;
+  color: var(--jmu);
+}
+.jira.jdialog.resolve {
+  width: min(440px, 94vw);
+}
+.jira .jnew,
+.jira .jtoken,
+.jira .jaccounts,
+.jira .reasons,
+.jira .jfield,
+.jira :is(.jnew, .jtoken) label {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.jira .jnew {
+  padding: 24px;
+}
+.jira .jnew h2 {
+  line-height: 1.4;
+}
+.jira .jnew p,
+.jira .jtoken span {
+  color: var(--jmu);
+}
+.jira .reasons {
+  gap: 8px;
+}
+.jira .reasons button {
+  padding: 0 16px;
+  background: var(--jsf2);
+  min-height: 48px;
+  border-radius: 14px;
+  font-size: 16px;
+  color: var(--jink);
+}
+.jira .jfield,
+.jira :is(.jnew, .jtoken) label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--jmu);
+  gap: 6px;
+}
+.jira .jfield {
+  gap: 8px;
+}
+.jira :is(.jnew, .jtoken) :is(input, textarea) {
+  color: var(--jink);
+  font-size: 16px;
+  font-weight: 400;
+  border: 1px solid transparent;
+}
+.jira textarea {
+  height: 89px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+.jira .chips {
+  flex-wrap: wrap;
+}
+.jira .chips button {
+  font-size: 14px;
+  padding: 0 14px;
+  box-shadow: inset 0 0 0 1.5px var(--jln);
+  border-radius: 32px;
+  color: var(--jink);
+}
+.jira .jprojects button {
+  display: block;
+  text-align: left;
+  flex: 1;
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 15px;
+}
+.jira .jprojects small {
+  display: block;
+  font-size: 12px;
+}
+.jira .assigned {
+  font-size: 14px;
+}
+.jira .assigned i {
+  color: var(--jpersonal);
+}
+.jira .jnew .primary {
+  min-height: 52px;
+  font-size: 16px;
+}
+.jira .jpair {
+  display: grid;
+  grid-template-columns: 1fr 40.625%;
+  gap: 16px;
+}
+.jira .jpair:empty {
+  display: none;
+}
+.jira .jaccounts {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  gap: 24px;
+}
+.jira .jsites,
+.jira .jtoken {
+  background: var(--jsf);
+  border-radius: 20px;
+  padding: 8px 20px;
+}
+.jira .jsites section + section {
+  border-top: 1px solid var(--jln);
+}
+.jira .jaccount {
+  padding: 14px 0;
+  gap: 12px;
+  font-size: 16px;
+}
+.jira .mark.invalid {
+  border: 3px solid var(--jbad);
+}
+.jira .jaccount button {
+  font-size: 14px;
+  margin-left: auto;
+  min-height: 44px;
+  flex: none;
+}
+.jira .jtoken {
+  gap: 16px;
+  padding: 20px;
+}
+.jira .jtoken > b {
+  font-size: 18px;
+}
+.jira ol {
+  padding-left: 20px;
+  line-height: 1.5;
+  margin: 0;
+}
+.jira ol li + li {
+  margin-top: 8px;
+}
+.jira ol a {
+  display: inline;
+  text-decoration: underline;
+}
+.jira .jtoken .between {
+  gap: 12px;
+}
+@media (max-width: 550px) {
+  .jira .jpair {
+    display: flex;
+    flex-direction: column;
+  }
+  .jira .jaccount,
+  .jira .jtoken .between {
+    flex-wrap: wrap;
+  }
+  .jira .jnotice button + button {
+    position: static;
+    color: inherit;
+  }
+}
+.chat-navigation .sidebar .settings-nav {
+  flex: none;
+}
+.jira .jtitle small,
+.jira .jfilters .between:last-child,
+.jira .jpanel > .between,
+.jira .jgroup {
+  font-variant-numeric: tabular-nums;
+}
+.jira .jaccount .invalid + div .secondary {
+  color: var(--jbad);
+}
+.jira .jaccount button.primary {
+  padding: 0 16px;
+  font-weight: 600;
+}
+.jira .jtoken span {
+  font-size: 14px;
+  flex: 1;
+}
+.jira .chips button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--jac);
+}
+.jira .jfilters button,
+.jira .jnew,
+.jira .jtoken {
+  font-synthesis: none;
+}

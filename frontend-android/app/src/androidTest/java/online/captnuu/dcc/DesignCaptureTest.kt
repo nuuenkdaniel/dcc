@@ -575,6 +575,61 @@ class DesignCaptureTest {
         }
     }
 
+    @Test fun jiraFrames(){
+        val frames=mapOf("Phone" to 1180,"PhoneStatus" to 844,"PhoneResolve" to 844,"PhoneTicket" to 844,"PhoneAccounts" to 1000,"PhoneFailed" to 844,"PhoneNew" to 900)
+        val json=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets.open("tickets.json").bufferedReader().use{it.readText()}
+        val now=java.time.Instant.parse("2026-12-26T12:00:00Z")
+        val today=java.time.LocalDate.parse("2026-12-26")
+        var frame by mutableStateOf("Phone")
+        var dark by mutableStateOf(true)
+        compose.activityRule.scenario.onActivity{it.enableEdgeToEdge()}
+        compose.setContent{
+            CompositionLocalProvider(LocalDensity provides Density(3f,1f)){
+                DccTheme(dark){key(frame,dark){
+                    val c=LocalDccColors.current
+                    val data=remember{org.json.JSONObject(json).apply{
+                        if(frame=="PhoneAccounts"||frame=="PhoneFailed")rows("accounts")[2].put("failed",true).put("error","token").put("synced","2026-12-24T10:00:00Z")
+                        if(frame=="PhoneAccounts")rows("accounts")[1].put("writable",false)
+                    }}
+                    val ticket=data.rows("tickets")[1]
+                    Box(Modifier.requiredSize(390.dp,frames.getValue(frame).dp).background(c.bg).testTag("capture"),contentAlignment=androidx.compose.ui.Alignment.BottomCenter){
+                        when(frame){
+                            "PhoneTicket"->TicketDetail(ticket,{},true,{},now,today,0.dp){TicketComment(true){_,_->false}}
+                            "PhoneAccounts"->JiraAccounts(data,null,true,{},"meet-pebble",now,0.dp,0.dp)
+                            "PhoneNew"->NewTicket(data.writableProjects(),"workitsbu:2",{},true,{},{},{_,_->error("unexpected network")},{_,_->},data.getJSONObject("form"),0.dp,0.dp)
+                            else->{
+                                Column{
+                                    Box(Modifier.weight(1f),contentAlignment=androidx.compose.ui.Alignment.BottomCenter){
+                                        Box(Modifier.padding(horizontal=20.dp)){
+                                            TicketList(data,true,"",{},{},{},{},{},{},false,{},{},now,today,0.dp)
+                                        }
+                                        if(frame=="PhoneFailed")Box(Modifier.padding(bottom=18.dp)){
+                                            TicketNoticeBar(TicketNotice("Jira didn’t save that. ISS-214 is still In progress.","Try again",true)){}
+                                        }
+                                    }
+                                    TabBar(Destination.Projects,{},inset=0.dp){
+                                        Box(Modifier.padding(start=14.dp,end=14.dp,top=12.dp,bottom=6.dp)){
+                                            HermesPill(androidx.compose.ui.text.input.TextFieldValue(),{},{},{},Modifier.fillMaxWidth())
+                                        }
+                                    }
+                                }
+                                if(frame=="PhoneStatus"||frame=="PhoneResolve"){
+                                    Box(Modifier.fillMaxSize().background(c.scrim))
+                                    if(frame=="PhoneStatus")StatusSheet(ticket,{},true,false,{},{},0.dp)
+                                    else ReasonSheet(ticket,ticket.rows("moves").last().rows("fields").first(),{},{},0.dp)
+                                }
+                            }
+                        }
+                    }
+                }}
+            }
+        }
+        for(name in frames.keys)for(night in listOf(true,false)){
+            compose.runOnIdle{frame=name;dark=night}
+            compose.waitForIdle()
+            capture(name+if(night)"" else "Light")
+        }
+    }
     private fun capture(name: String) {
         val bitmap = compose.onNodeWithTag("capture").captureToImage().asAndroidBitmap()
         val dir = checkNotNull(compose.activity.getExternalFilesDir("design"))

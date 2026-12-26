@@ -26,10 +26,10 @@ test('a dated custom project task saves once and appears in its project and on m
  await page.getByRole('button',{name:'Save task'}).click()
  await page.getByText('Project tasks (1)',{exact:true}).click()
  await expect(page.getByText('Polish landing page',{exact:true})).toBeVisible()
- await expect(page.getByText('Custom',{exact:true})).toBeVisible()
+ await expect(page.getByText('Manual',{exact:true})).toBeVisible()
  await page.goto('/')
  await expect(page.getByRole('button',{name:'Polish landing page',exact:true})).toBeVisible()
- await expect(page.getByText('Custom · Portfolio',{exact:true})).toBeVisible()
+ await expect(page.getByText('Manual · Portfolio',{exact:true})).toBeVisible()
 
  await expect.poll(()=>saves).toBe(1)
 })

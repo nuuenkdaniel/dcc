@@ -62,7 +62,7 @@ internal fun List<JSONObject>.ordered(group:String)=filter{it.group==group}.let{
  Row(Modifier.heightIn(min=if(detail)48.dp else 44.dp).dccPress(CircleShape,enabled,label="Status of "+t.str("key")+": "+t.str("status")+". Change",onClick=click)
   .background(if(t.group=="indeterminate")c.acs else c.sf2).padding(horizontal=12.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
   StatusMark(t.group)
-  Text(t.str("status"),color=if(t.group=="done")c.personal else c.ink,style=fig(14,600))
+  Text(t.str("status"),Modifier.lineBox(fig(14,600),14f),color=if(t.group=="done")c.personal else c.ink,style=fig(14,600))
   Glyph(R.drawable.dcc_down,14,c.mu)
  }
 }
@@ -77,7 +77,7 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
  val linked=data.rows("accounts").filter{it.str("synced").isNotEmpty()}
  val tickets=data.rows("tickets")
  val oldest=linked.filterNot{it.optBoolean("failed")}.minOfOrNull{it.str("synced")}.orEmpty()
- val subtitle=when{checking->"Checking Jira…";!online->"Offline · last synced "+oldest.elapsed(now);else->"${tickets.count{it.group!="done"}} open · Synced "+oldest.elapsed(now)}
+ val subtitle=when{linked.isEmpty()->if(online)"Checking Jira…" else "Offline";checking->"Checking Jira…";!online->"Offline · last synced "+oldest.elapsed(now);else->"${tickets.count{it.group!="done"}} open · Synced "+oldest.elapsed(now)}
  val keys=listOf("")+linked.flatMap{a->a.rows("projects").map{a.str("site")+":"+it.str("id")}}.distinct().filter{id->tickets.any{it.projectId()==id}}
  val chosen=filter.takeIf{it in keys}.orEmpty()
  val rows=tickets.filter{chosen.isEmpty()||it.projectId()==chosen}
@@ -88,15 +88,15 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
    Spacer(Modifier.height(4.dp))
    Segment(listOf("Projects","Tickets"),1){if(it==0)projects()}
   }
-  if(linked.isEmpty())item{
+  if(linked.isEmpty()&&data.has("accounts"))item{
    Text("Connect Jira to see your tickets here.",Modifier.padding(vertical=16.dp),c.ink,style=fig(16))
    ActionButton("Connect Jira",click=accounts)
-  }else{
+  }else if(linked.isNotEmpty()){
    linked.firstOrNull{it.optBoolean("failed")}?.let{a->item{
     Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth().background(c.bads,RoundedCornerShape(16.dp)).padding(16.dp,8.dp,8.dp,8.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
      Text(a.str("site")+if(a.str("error")=="token")" hasn’t synced since "+a.str("synced").shortDate()+". Its tickets may be out of date." else " is temporarily unavailable.",Modifier.weight(1f),c.ink,style=fig(14))
-     Text("Fix",Modifier.dccPress(CircleShape,onClick=accounts).padding(10.dp),c.bad,style=fig(14,700))
+     Text("Fix",Modifier.dccPress(CircleShape,onClick=accounts).padding(12.dp),c.bad,style=fig(14,700))
     }
    }}
    item("counts"){
@@ -128,7 +128,7 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
     if(group.isNotEmpty()){
      item(k){
       Row(Modifier.padding(top=16.dp).heightIn(min=44.dp).fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
-       Text(title,color=c.ink,style=DccType.section)
+       Text(title,Modifier.lineBox(DccType.section,17f),color=c.ink,style=DccType.section)
        Text(group.size.toString(),color=c.mu,style=fig(15,numbers=true))
        if(k=="done"){
         Text("in the last 14 days",Modifier.weight(1f),c.mu,style=fig(13))
@@ -139,7 +139,7 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
      if(k!="done"||!hide)items(group,key={it.ticketId}){t->
       Column(Modifier.animateItem(null,Motion.move(),null).fillMaxWidth().dccPress(RectangleShape){open(t)}){
        Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.ln))
-       Text(t.str("title"),Modifier.padding(top=14.dp,bottom=4.dp),if(k=="done")c.mu else c.ink,style=fig(16,600))
+       Text(t.str("title"),Modifier.padding(top=14.dp,bottom=4.dp).lineBox(fig(16,600),16f),if(k=="done")c.mu else c.ink,style=fig(16,600))
        Row(Modifier.fillMaxWidth().padding(bottom=10.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
         Text(buildAnnotatedString{append(t.str("key"));val label=t.dueLabel(today);if(label.isNotBlank()){append(" · ");withStyle(SpanStyle(color=t.tone(c,today,c.mu))){append(label)}}},Modifier.weight(1f),c.mu,style=fig(13,numbers=true))
         StatusButton(t,online&&saving.isBlank()){change(t)}
@@ -165,15 +165,15 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
   }
   Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp,8.dp,20.dp,24.dp),Arrangement.spacedBy(20.dp)){
    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-    Text(t.str("key")+" · "+t.str("site"),color=c.mu,style=fig(14,numbers=true))
-    Text(t.str("title"),color=c.ink,style=DccType.title(28,30.8f))
+    Text(t.str("key")+" · "+t.str("site"),Modifier.lineBox(fig(14),14f),color=c.mu,style=fig(14,numbers=true))
+    Text(t.str("title"),Modifier.lineBox(DccType.title(28,30.8f),24f),color=c.ink,style=DccType.title(28,30.8f))
    }
    StatusButton(t,online,true,change)
    val facts=listOf("Due" to t.str("due").shortDate(),"Priority" to t.str("priority"),"Type" to t.str("type"),"Updated" to t.str("updated").elapsed(now)).filter{it.second.isNotBlank()}
    if(facts.isNotEmpty())Column(verticalArrangement=Arrangement.spacedBy(16.dp)){
     facts.chunked(2).forEach{pair->Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp)){
      pair.forEach{(k,v)->Column(Modifier.weight(1f),Arrangement.spacedBy(4.dp)){
-      Text(k,color=c.mu,style=fig(13));Text(v,color=if(k=="Due")t.tone(c,today,c.ink) else c.ink,style=fig(15,600))
+      Text(k,Modifier.lineBox(fig(13),13f),color=c.mu,style=fig(13));Text(v,Modifier.lineBox(fig(15,600),15f),color=if(k=="Due")t.tone(c,today,c.ink) else c.ink,style=fig(15,600))
      }}
     }}
    }

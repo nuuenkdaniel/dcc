@@ -13,9 +13,9 @@ test('writes appear immediately on one tab and refresh automatically in another'
   await second.evaluate(()=>window.dispatchEvent(new Event('focus')))
   await expect(second.getByText('From the first tab',{exact:true})).toBeVisible()
   await second.getByRole('checkbox',{name:'Complete From the first tab'}).check()
-  await expect(second.locator('.task-state')).toHaveText('Completed')
+  await expect(second.locator('.task-state')).toHaveText('Manual · Completed')
   await first.evaluate(()=>window.dispatchEvent(new Event('focus')))
-  await expect(first.locator('.task-state')).toHaveText('Completed')
+  await expect(first.locator('.task-state')).toHaveText('Manual · Completed')
   await expect(first.getByRole('button',{name:'Sync tasks'})).toHaveCount(0)
  }finally{await context.close()}
 })

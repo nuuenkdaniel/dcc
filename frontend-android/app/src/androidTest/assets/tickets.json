@@ -1,0 +1,358 @@
+{
+  "accounts": [
+    {
+      "site": "issretail",
+      "projects": [
+        {
+          "key": "ISS",
+          "id": "1"
+        }
+      ],
+      "writable": true,
+      "synced": "2026-12-26T11:58:00Z"
+    },
+    {
+      "site": "workitsbu",
+      "projects": [
+        {
+          "key": "KAN",
+          "id": "2"
+        }
+      ],
+      "writable": true,
+      "synced": "2026-12-26T11:58:00Z"
+    },
+    {
+      "site": "meet-pebble",
+      "projects": [
+        {
+          "key": "PEB",
+          "id": "3"
+        }
+      ],
+      "writable": true,
+      "synced": "2026-12-26T11:58:00Z"
+    }
+  ],
+  "tickets": [
+    {
+      "project": {
+        "key": "PEB",
+        "id": "3"
+      },
+      "site": "meet-pebble",
+      "id": "1",
+      "key": "PEB-31",
+      "title": "Fix the login loop after a password reset",
+      "category": "indeterminate",
+      "status": "In progress",
+      "statusId": "2",
+      "type": "Bug",
+      "priority": "High",
+      "due": "2026-12-23",
+      "finished": "",
+      "updated": "2026-12-22",
+      "description": "After a reset, the old session cookie sends people back to sign-in."
+    },
+    {
+      "project": {
+        "key": "ISS",
+        "id": "1"
+      },
+      "site": "issretail",
+      "id": "2",
+      "key": "ISS-214",
+      "title": "Refund receipts round the tax the wrong way",
+      "category": "indeterminate",
+      "status": "In progress",
+      "statusId": "2",
+      "type": "Bug",
+      "priority": "High",
+      "due": "2026-12-28",
+      "finished": "",
+      "updated": "2026-12-26T10:00:00Z",
+      "description": "Refunding part of an order can print a total one cent off from the original receipt. Use the tax saved on the order instead of working it out again.",
+      "moves": [
+        {
+          "id": "1",
+          "statusId": "1",
+          "status": "To do",
+          "category": "new",
+          "fields": []
+        },
+        {
+          "id": "2",
+          "statusId": "2",
+          "status": "In progress",
+          "category": "indeterminate",
+          "fields": []
+        },
+        {
+          "id": "3",
+          "statusId": "3",
+          "status": "Code review",
+          "category": "indeterminate",
+          "fields": []
+        },
+        {
+          "id": "4",
+          "statusId": "4",
+          "status": "Done",
+          "category": "done",
+          "fields": [
+            {
+              "id": "resolution",
+              "name": "Resolution",
+              "options": [
+                {
+                  "id": "1",
+                  "name": "Done"
+                },
+                {
+                  "id": "2",
+                  "name": "Won\u2019t do"
+                },
+                {
+                  "id": "3",
+                  "name": "Duplicate"
+                },
+                {
+                  "id": "4",
+                  "name": "Cannot reproduce"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "comments": [
+        {
+          "author": "Sam Ortiz",
+          "created": "2026-12-25",
+          "text": "Finance confirmed: always use the saved tax."
+        },
+        {
+          "author": "You",
+          "created": "2026-12-23",
+          "text": "Reproduced with a two-item refund."
+        }
+      ]
+    },
+    {
+      "project": {
+        "key": "ISS",
+        "id": "1"
+      },
+      "site": "issretail",
+      "id": "3",
+      "key": "ISS-221",
+      "title": "Add a stock warning to the product page",
+      "category": "indeterminate",
+      "status": "Code review",
+      "statusId": "3",
+      "type": "Story",
+      "priority": "Medium",
+      "due": "2026-12-30",
+      "finished": "",
+      "updated": "2026-12-25",
+      "description": "Show \"Only a few left\" when stock drops below the store limit."
+    },
+    {
+      "project": {
+        "key": "KAN",
+        "id": "2"
+      },
+      "site": "workitsbu",
+      "id": "4",
+      "key": "KAN-12",
+      "title": "Write the setup guide for new members",
+      "category": "indeterminate",
+      "status": "In progress",
+      "statusId": "2",
+      "type": "Task",
+      "priority": "Medium",
+      "due": "",
+      "finished": "",
+      "updated": "2026-12-24",
+      "description": "Cover accounts, the shared folder and the weekly check-in."
+    },
+    {
+      "project": {
+        "key": "KAN",
+        "id": "2"
+      },
+      "site": "workitsbu",
+      "id": "5",
+      "key": "KAN-15",
+      "title": "Pick a date for the January meetup",
+      "category": "new",
+      "status": "To do",
+      "statusId": "1",
+      "type": "Task",
+      "priority": "Medium",
+      "due": "2027-01-04",
+      "finished": "",
+      "updated": "2026-12-19",
+      "description": "Two evenings are free. Ask the group before booking."
+    },
+    {
+      "project": {
+        "key": "ISS",
+        "id": "1"
+      },
+      "site": "issretail",
+      "id": "6",
+      "key": "ISS-226",
+      "title": "Remove the old export job",
+      "category": "new",
+      "status": "To do",
+      "statusId": "1",
+      "type": "Task",
+      "priority": "Low",
+      "due": "2027-01-05",
+      "finished": "",
+      "updated": "2026-12-21",
+      "description": "Nothing has read the file since the new report went live."
+    },
+    {
+      "project": {
+        "key": "PEB",
+        "id": "3"
+      },
+      "site": "meet-pebble",
+      "id": "7",
+      "key": "PEB-34",
+      "title": "Let people mute a conversation",
+      "category": "new",
+      "status": "Selected",
+      "statusId": "1",
+      "type": "Story",
+      "priority": "Medium",
+      "due": "2027-01-08",
+      "finished": "",
+      "updated": "2026-12-20",
+      "description": "Mute for an hour, a day, or until turned back on."
+    },
+    {
+      "project": {
+        "key": "PEB",
+        "id": "3"
+      },
+      "site": "meet-pebble",
+      "id": "8",
+      "key": "PEB-36",
+      "title": "Shrink profile photos before upload",
+      "category": "new",
+      "status": "Backlog",
+      "statusId": "1",
+      "type": "Task",
+      "priority": "Low",
+      "due": "",
+      "finished": "",
+      "updated": "2026-12-18",
+      "description": "Large photos time out on slow connections."
+    },
+    {
+      "project": {
+        "key": "ISS",
+        "id": "1"
+      },
+      "site": "issretail",
+      "id": "9",
+      "key": "ISS-209",
+      "title": "Show the pickup time on order emails",
+      "category": "done",
+      "status": "Done",
+      "statusId": "4",
+      "type": "Story",
+      "priority": "Medium",
+      "due": "",
+      "finished": "2026-12-24",
+      "updated": "2026-12-24",
+      "description": "Shipped with the December release."
+    },
+    {
+      "project": {
+        "key": "PEB",
+        "id": "3"
+      },
+      "site": "meet-pebble",
+      "id": "10",
+      "key": "PEB-29",
+      "title": "Speed up the message list",
+      "category": "done",
+      "status": "Done",
+      "statusId": "4",
+      "type": "Task",
+      "priority": "Medium",
+      "due": "",
+      "finished": "2026-12-22",
+      "updated": "2026-12-22",
+      "description": "Loads 30 messages at a time now."
+    },
+    {
+      "project": {
+        "key": "KAN",
+        "id": "2"
+      },
+      "site": "workitsbu",
+      "id": "11",
+      "key": "KAN-9",
+      "title": "Move the calendar to the shared account",
+      "category": "done",
+      "status": "Done",
+      "statusId": "4",
+      "type": "Task",
+      "priority": "Low",
+      "due": "",
+      "finished": "2026-12-17",
+      "updated": "2026-12-17",
+      "description": "Everyone has edit access."
+    }
+  ],
+  "form": {
+    "types": [
+      {
+        "id": "1",
+        "name": "Task"
+      },
+      {
+        "id": "2",
+        "name": "Bug"
+      },
+      {
+        "id": "3",
+        "name": "Story"
+      }
+    ],
+    "type": "1",
+    "fields": [
+      {
+        "id": "description",
+        "kind": "document"
+      },
+      {
+        "id": "priority",
+        "initial": "2",
+        "options": [
+          {
+            "id": "1",
+            "name": "Low"
+          },
+          {
+            "id": "2",
+            "name": "Medium"
+          },
+          {
+            "id": "3",
+            "name": "High"
+          }
+        ]
+      },
+      {
+        "id": "duedate",
+        "kind": "date"
+      }
+    ]
+  }
+}

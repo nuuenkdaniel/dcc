@@ -1,5 +1,6 @@
 import {JiraConnections} from './JiraConnections'
-import {Tickets,Icon} from './Tickets'
+import {Tickets} from './Tickets'
+import {Icon} from './TicketIcon'
 import {useServerTasks} from './useServerTasks'
 import {useWorkspaceSession} from './workspaceSession'
 import {TellHermes} from './TellHermes'

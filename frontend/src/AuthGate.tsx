@@ -32,7 +32,7 @@ export function AuthGate({children}:{children:ReactNode}){
     const next={owner,signal:controller.signal};sessionRef.current=next;setWorkspace(next)
    }
   },[])
-  const showLogin=useCallback((requested=currentRoute())=>{try{localStorage.removeItem(lastVerifiedKey)}catch{/* Storage is optional. */}checking.current=false;checkGeneration.current++;ownerController.current?.abort();if(window.location.pathname!=='/login')initialRequest.current=safeRoute(requested);window.history.replaceState({},'',loginRoute(initialRequest.current));setState('signed-out')},[])
+  const showLogin=useCallback((requested=currentRoute())=>{try{if(sessionRef.current?.owner)localStorage.removeItem("dcc.confirmed.jira."+sessionRef.current.owner);localStorage.removeItem(lastVerifiedKey)}catch{/* Storage is optional. */}checking.current=false;checkGeneration.current++;ownerController.current?.abort();if(window.location.pathname!=='/login')initialRequest.current=safeRoute(requested);window.history.replaceState({},'',loginRoute(initialRequest.current));setState('signed-out')},[])
  const check=useCallback(async(initial=false)=>{
    if(checking.current)return;checking.current=true
    const generation=++checkGeneration.current

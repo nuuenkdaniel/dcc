@@ -60,14 +60,14 @@ import java.util.UUID
      Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
       Box(Modifier.size(12.dp).then(if(a.optBoolean("failed"))Modifier.border(3.dp,c.bad,CircleShape) else Modifier.background(if(connected)c.personal else c.mu,CircleShape)))
       Column{
-       Text("$site.atlassian.net",color=c.ink,style=fig(16,700))
+       Text("$site.atlassian.net",Modifier.lineBox(fig(16,700),16f),color=c.ink,style=fig(16,700))
        val detail=when{
         !connected->"Not connected"
         expired->"Token expired. Showing tickets from "+a.str("synced").shortDate()+"."
         a.optBoolean("failed")->"Jira is temporarily unavailable."
         else->"$count open · synced "+a.str("synced").elapsed(now)+if(writable)"" else " · can read only"
        }
-       Text(detail,color=if(expired)c.bad else c.mu,style=fig(14))
+       Text(detail,Modifier.lineBox(fig(14),14f),color=if(expired)c.bad else c.mu,style=fig(14))
       }
      }
      val accent=expired||!connected

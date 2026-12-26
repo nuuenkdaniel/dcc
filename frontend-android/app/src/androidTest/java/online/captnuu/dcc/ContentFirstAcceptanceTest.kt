@@ -52,6 +52,61 @@ class ContentFirstAcceptanceTest {
  private fun printBounds(tag:String, node:SemanticsNodeInteraction){ try{ val b=node.fetchSemanticsNode().boundsInRoot; val d=compose.activity.resources.displayMetrics.density; println("QA_BOUNDS $tag leftPx=${b.left} topPx=${b.top} rightPx=${b.right} bottomPx=${b.bottom} wPx=${b.width} hPx=${b.height} wDp=${b.width/d} hDp=${b.height/d}") }catch(e:Throwable){ println("QA_BOUNDS $tag unavailable: ${e.message}") } }
  private fun assertMinTouch(node:SemanticsNodeInteraction, label:String){ val b=node.fetchSemanticsNode().boundsInRoot; val d=compose.activity.resources.displayMetrics.density; val minDp=48f - (1f/d.coerceAtLeast(1f)); println("QA_TARGET $label wPx=${b.width} hPx=${b.height} wDp=${b.width/d} hDp=${b.height/d} minDp=$minDp"); assertTrue("$label width >= 48dp effective (${b.width/d}dp)", b.width/d >= minDp); assertTrue("$label height >= 48dp effective (${b.height/d}dp)", b.height/d >= minDp) }
 
+ @Test fun ticketFailureRetryAndUndoWithLargeText(){
+  val owner="a".repeat(64)
+  val stores=java.util.concurrent.ConcurrentHashMap<String,Memory>()
+  stores["session.enc"]=Memory(syntheticSession(owner))
+  val writes=CopyOnWriteArrayList<String>()
+  fun row(id:String)=JSONObject("""{"site":"demo","key":"QA-1","id":"1","project":{"id":"1","key":"QA"},"title":"Synthetic ticket"}""")
+   .put("statusId",id).put("status",if(id=="1")"Queued" else "Doing").put("category",if(id=="1")"new" else "indeterminate")
+  val current=java.util.concurrent.atomic.AtomicReference("1")
+  fun choices()=JSONArray().put(row(if(current.get()=="1")"2" else "1").put("id",if(current.get()=="1")"2" else "1").put("fields",JSONArray()))
+  val client=OkHttpClient.Builder().addInterceptor{chain->
+   val request=chain.request()
+   when(request.url.encodedPath){
+    "/api/v1/auth/session"->json(request,JSONObject().put("authenticated",true).put("workspaceOwner",owner))
+    "/api/v1/jira/snapshot"->json(request,JSONObject("""{"accounts":[{"site":"demo","writable":true,"synced":"2026-12-26T11:58:00Z","projects":[{"id":"1"}]}]}""").put("tickets",JSONArray().put(row(current.get()))))
+    "/api/v1/jira/details"->json(request,row(current.get()).put("moves",choices()))
+    "/api/v1/jira/status"->{
+     val buffer=okio.Buffer()
+     request.body!!.writeTo(buffer)
+     val body=JSONObject(buffer.readUtf8())
+     check(body.getString("statusId")==current.get())
+     writes.add(body.getString("transition"))
+     if(writes.size==1)json(request,JSONObject().put("error","field"),400)
+     else{
+      current.set(writes.last())
+      json(request,JSONObject().put("ticket",row(current.get())).put("moves",choices()))
+     }
+    }
+    else->json(request,JSONObject())
+   }
+  }.build()
+  val store=ViewModelStore()
+  lateinit var model:WorkspaceModel
+  try{
+   compose.activityRule.scenario.onActivity{activity->
+    val app=object:android.app.Application(){init{attachBaseContext(activity.application)};override fun getApplicationContext():Context=this}
+    model=ViewModelProvider(store,object:ViewModelProvider.Factory{override fun <T:androidx.lifecycle.ViewModel> create(modelClass:Class<T>):T=modelClass.cast(WorkspaceModel(app,WorkspaceModelDependencies(storage={name,_,_->stores.getOrPut(name){Memory()}},httpClient=client,registerConnectivity=false,clearCachedMailBodies={})))!!})[WorkspaceModel::class.java]
+   }
+   compose.waitUntil(10000){model.state.value.online}
+   compose.setContent{
+    val state by model.state.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density,1.3f)){
+     DccTheme(true){TicketPage(state,model,{},{},""){}}
+    }
+   }
+   fun press(text:String){
+    compose.waitUntil(6000){compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
+    compose.onNodeWithText(text).performClick()
+   }
+   press("Queued");press("Doing");press("Try again");press("Undo")
+   compose.waitUntil(6000){writes.size==3}
+   assertEquals(listOf("2","2","1"),writes.toList())
+   compose.waitUntil(6000){compose.onAllNodesWithText("QA-1 moved to Queued").fetchSemanticsNodes().isNotEmpty()}
+  }finally{compose.runOnIdle{store.clear()}}
+ }
+
  @Test fun contentBoundsAndActionsRemainReadableAcrossDestinations(){
   val owner="a".repeat(64)
   val requests=CopyOnWriteArrayList<String>()
@@ -95,7 +150,7 @@ class ContentFirstAcceptanceTest {
     }
    }
    compose.waitForIdle()
-   fun clickNav(label:String){ compose.onNode(hasText(label) and hasClickAction()).assertIsDisplayed().performClick(); compose.waitForIdle() }
+   fun clickNav(label:String){ compose.onNode(hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag("main-navigation"))).assertIsDisplayed().performClick(); compose.waitForIdle() }
    fun goTodayTasks(){ clickNav("Today"); compose.waitForIdle(); compose.onNodeWithTag("today-list").performScrollToIndex(4); compose.onNodeWithText("Tasks", useUnmergedTree=true).performScrollTo().assertIsDisplayed(); compose.waitForIdle() }
    fun assertPositiveViewport(tag:String){ try{ val b=compose.onNodeWithTag(tag, useUnmergedTree=true).fetchSemanticsNode().boundsInRoot; assertTrue("$tag positive width", b.width>0f); assertTrue("$tag positive height", b.height>0f) }catch(_:Throwable){} }
 

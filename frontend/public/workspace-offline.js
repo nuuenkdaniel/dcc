@@ -20,7 +20,7 @@ self.addEventListener('message', event => {
     const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[\w.-]+)"/g)].map(match => match[1])
     if (!assets.some(asset => asset.endsWith('.js'))) return
     const cache = await caches.open(SHELL)
-    await cache.addAll([...new Set(assets),...["/tickets/mail.svg", "/tickets/folder.svg", "/tickets/refresh.svg", "/tickets/plus.svg", "/tickets/cal.svg", "/tickets/send.svg", "/tickets/bricolagegrotesque.ttf", "/tickets/hermes-mark-light.svg", "/tickets/search.svg", "/tickets/timer.svg", "/tickets/list.svg", "/tickets/sun.svg", "/tickets/next.svg", "/tickets/down.svg", "/tickets/check.svg", "/tickets/figtree.ttf", "/tickets/hermes-mark-dark.svg", "/tickets/gear.svg", "/tickets/back.svg", "/tickets/x.svg"]])
+    await cache.addAll([...new Set(assets),...["/jira-assets/mail.svg", "/jira-assets/folder.svg", "/jira-assets/refresh.svg", "/jira-assets/plus.svg", "/jira-assets/cal.svg", "/jira-assets/send.svg", "/jira-assets/bricolagegrotesque.ttf", "/jira-assets/hermes-mark-light.svg", "/jira-assets/search.svg", "/jira-assets/timer.svg", "/jira-assets/list.svg", "/jira-assets/sun.svg", "/jira-assets/next.svg", "/jira-assets/down.svg", "/jira-assets/check.svg", "/jira-assets/figtree.ttf", "/jira-assets/hermes-mark-dark.svg", "/jira-assets/gear.svg", "/jira-assets/back.svg", "/jira-assets/x.svg"]])
     await cache.put(root.href, response)
   })().catch(() => {}))
 })
@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
       if (response) return response
       throw error
     }))
-  } else if (url.pathname.startsWith("/tickets/") || /^\/assets\/[\w.-]+$/.test(url.pathname)) {
+  } else if (url.pathname.startsWith("/jira-assets/") || /^\/assets\/[\w.-]+$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL)
       // These paths identify public, content-hashed assets. The module request
