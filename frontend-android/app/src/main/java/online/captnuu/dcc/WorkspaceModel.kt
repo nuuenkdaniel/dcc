@@ -33,7 +33,9 @@ private const val ORIGIN = "https://dcc.home.captnuu.online"
 internal const val MAIL_MAX_DECODED_BYTES = 2 * 1024 * 1024
 internal const val MAIL_MAX_WIRE_BYTES = MAIL_MAX_DECODED_BYTES * 6 + 4096 // bounded before parse; JSON string escaping worst case
 internal const val MAIL_CACHE_AUTHORITY_FILE = "mail-read-owner.enc"
-data class WorkspaceState(val restoring:Boolean=false,val restorePending:Boolean=false,val signedIn:Boolean=false,val busy:Boolean=false,val notice:String="Sign in to connect to your workspace.",val pending:List<String> = emptyList(),val snapshots:Map<String,String> = emptyMap(),val online:Boolean=false,val legacyDrafts:List<String> = emptyList(),val failedWrite:String?=null,val reconnecting:Boolean=false)
+data class WorkspaceState(val restoring:Boolean=false,val restorePending:Boolean=false,val signedIn:Boolean=false,val busy:Boolean=false,val notice:String="Sign in to connect to your workspace.",val pending:List<String> = emptyList(),val snapshots:Map<String,String> = emptyMap(),val online:Boolean=false,val legacyDrafts:List<String> = emptyList(),val failedWrite:String?=null,val reconnecting:Boolean=false,
+    val refreshing:Boolean=false,val mailList:String?=null,val marking:Set<String> = emptySet(),
+    val confirmedMarks:Map<String,Boolean> = emptyMap())
 
 internal fun WorkspaceState.refreshConnection(failed: Boolean): WorkspaceState =
     copy(reconnecting = failed && (signedIn || restorePending))
@@ -95,7 +97,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
         check(fence.owner==body.getString("workspaceOwner"))
         check(JSONObject(request("/api/v1/push",body,fence)).getBoolean("ok"))
     } }
-    private fun clearWorkspaceCache(){push.clear();cache.clear();dependencies.clearCachedMailBodies();clearMailReadAuthority()}
+    private fun clearWorkspaceCache(){commentDrafts.clear();lastMailRead=0;push.clear();cache.clear();dependencies.clearCachedMailBodies();clearMailReadAuthority()}
     private val queue=MutationQueue(stored("outbox.enc",strict=true))
     private val refreshLock=Mutex()
     private val writes=linkedMapOf<String,JSONObject>()
@@ -103,6 +105,8 @@ class WorkspaceModel internal constructor(application:Application,private val de
     private val activeWrites=mutableSetOf<String>()
     private var foreground=false
     private var lastRead=0L
+    private var refreshJob:Job?=null
+    internal val commentDrafts = java.util.concurrent.ConcurrentHashMap<String,CommentDraft>()
     private var lastMailRead=0L
     private val readGenerations=mutableMapOf<String,Long>()
     private val workspaceWritesPath="/api/v1/workspace/writes"
@@ -139,7 +143,8 @@ class WorkspaceModel internal constructor(application:Application,private val de
             if(receiptOwner!=owner){
                 if(readMailReadAuthority()?.let{it!=owner}==true){
                     clearWorkspaceCache()
-                    mutable.value=mutable.value.copy(snapshots=emptyMap())
+                    resetMailFilter()
+                    mutable.value=mutable.value.copy(snapshots=emptyMap(),confirmedMarks=emptyMap(),marking=emptySet())
                 }
                 hermes.bind(owner)
                 writes.clear()
@@ -236,7 +241,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
                     // must not erase a subsequently restored or signed-in session.
                     if(!scoped||fence!=null&&hermes.isCurrent(fence)){
                         hermes.unbind();sessions.clear();clearWorkspaceCache()
-                        mutable.value=WorkspaceState(busy=true,notice="Sign-in required [AUTH]. Saved requests were not resent.")
+                        mutable.value=WorkspaceState(notice="Sign-in required [AUTH]. Saved requests were not resent.")
                     }
                 }
                 if(conversation)throw HermesHttpFailure(auth=true,status=response.code)
@@ -328,6 +333,15 @@ class WorkspaceModel internal constructor(application:Application,private val de
     private fun operation(block:suspend ()->Unit) {
         if(mutable.value.busy)return
         mutable.value=mutable.value.copy(busy=true)
+        action {
+            try {
+                refreshJob?.cancel()
+                refreshJob?.join()
+                block()
+            } finally { mutable.value=mutable.value.copy(busy=false) }
+        }
+    }
+    private fun action(block:suspend ()->Unit):Job =
         viewModelScope.launch {
             try { block() }
             catch (cancel: CancellationException) { throw cancel }
@@ -335,9 +349,8 @@ class WorkspaceModel internal constructor(application:Application,private val de
                 val message = if (e is java.io.IOException) "Couldn’t connect to DCC. Please try again."
                     else e.message ?: "Connection unavailable"
                 mutable.value = mutable.value.copy(notice = message)
-            } finally { mutable.value=mutable.value.copy(busy=false) }
+            }
         }
-    }
     fun signIn(username:String,password:String)=operation {
         val session=JSONObject(request("/api/v1/auth/login",JSONObject().put("username",username).put("password",password)))
         mutable.value=mutable.value.copy(signedIn=true,restorePending=false,notice="Signed in")
@@ -518,7 +531,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
         readGenerations[name]=generation
         val raw=request(path,ownerFence=fence,boundedRead=bounded)
         if(name=="task")parseManualTaskReadback(JSONObject(raw))
-        if(readGenerations[name]==generation&&(fence==null||hermes.isCurrent(fence)) && cacheSnapshot(name,raw)){
+        if(readGenerations[name]==generation&&(fence==null||hermes.isCurrent(fence)) && cacheSnapshot(name,if(name=="mail")mergeMail(workspaceSnapshot(mutable.value,name),JSONObject(raw)).toString() else raw)){
             if(name in morningSources && dependencies.registerConnectivity){
                 getApplication<Application>().morningPrefs().edit {
                     putLong("refresh-$name",System.currentTimeMillis())
@@ -540,10 +553,11 @@ class WorkspaceModel internal constructor(application:Application,private val de
             state.first { !it.restoring }
             return
         }
+        state.first { !it.refreshing && !it.busy }
         if (morningOwner() == null) return
         if (!mutable.value.signedIn) {
             refresh()
-            state.first { !it.busy }
+            state.first { !it.busy && !it.refreshing }
             return
         }
         val fence = hermes.ownerFence() ?: return
@@ -564,7 +578,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
     internal fun widgetPendingKeys():Set<String> = writes.values.map { it.getString("key") }.toSet()
 
     internal suspend fun completeWidgetTask(key:String,revision:Int,owner:String,date:String):String {
-        state.first { it.online || (!it.restoring && !it.busy) }
+        state.first { !it.refreshing && !it.restoring && !it.busy }
         check(widgetOwner()==owner&&date==java.time.LocalDate.now().toString()){ "The widget is out of date. Open DCC and try again." }
         val current=widgetTasks(mutable.value,date).firstOrNull{it.key==key&&it.revision==revision}
             ?:error("This task has changed. Check the updated list.")
@@ -589,7 +603,10 @@ class WorkspaceModel internal constructor(application:Application,private val de
         for(name in names){
             try {
                 refreshDataset(name,fence)
-                if (name == "mail") lastMailRead = lastRead
+                if (name == "mail") {
+                    lastMailRead = lastRead
+                    if(mutable.value.mailList!=null) readMailPage(false)
+                }
             }
             catch(e:CancellationException){throw e}
             catch (_: java.io.IOException) { connectionFailed = true }
@@ -613,16 +630,44 @@ class WorkspaceModel internal constructor(application:Application,private val de
         require(path.startsWith("/api/v1/"))
         return JSONObject(request(path,body))
     }
-    fun loadMoreMail(query:String?=null,account:String="all",important:Boolean=false)=operation {
-        val previous=mutable.value.snapshots["mail"]?.let{JSONObject(it)}?:JSONObject()
+    private data class MailFilter(val query:String,val account:String,val important:Boolean)
+    private var filter:MailFilter?=null
+    private var mailGeneration=0L
+    fun resetMailFilter(){
+        mailGeneration++
+        filter=null
+        mutable.value=mutable.value.copy(mailList=null)
+    }
+    fun loadMoreMail(query:String?=null,account:String="all",important:Boolean=false) {
+        if(query!=null){
+            resetMailFilter()
+            if(query.isNotEmpty()||account!="all"||important)filter=MailFilter(query,account,important)
+        }
+        action { readMailPage(query==null) }
+    }
+    private suspend fun readMailPage(append:Boolean) {
+        val fence=hermes.ownerFence()?:return
+        val selected=filter
+        fun current()=if(selected==null)workspaceSnapshot(mutable.value,"mail")
+            else mutable.value.mailList?.let(::JSONObject)?:JSONObject()
         val url=(ORIGIN+"/api/v1/mail/page").toHttpUrl().newBuilder()
-        if(query!=null){url.addQueryParameter("q",query).addQueryParameter("account",account).addQueryParameter("important",important.toString())}
-        else {val cursor=previous.optString("nextCursor","");if(cursor.isBlank())return@operation;url.addQueryParameter("cursor",cursor).addQueryParameter("q",previous.optString("query","")).addQueryParameter("account",previous.optString("accountFilter","all")).addQueryParameter("important",previous.optString("importantFilter","false"))}
+        selected?.let { url.addQueryParameter("q",it.query).addQueryParameter("account",it.account)
+            .addQueryParameter("important",it.important.toString()) }
+        if(append){
+            val cursor=current().optString("nextCursor","")
+            if(cursor.isBlank())return
+            url.addQueryParameter("cursor",cursor)
+        }
+        val before=mutable.value.confirmedMarks
+        val generation=++mailGeneration
         val path=url.build().let{it.encodedPath+"?"+it.encodedQuery}
-        val page=api(path)
-        if(query==null)page.put("messages",JSONArray((previous.optJSONArray("messages").objects()+page.optJSONArray("messages").objects()).distinctBy{it.getJSONObject("data").getString("id")}))
-        page.put("query",query?:previous.optString("query","")).put("accountFilter",if(query!=null)account else previous.optString("accountFilter","all")).put("importantFilter",if(query!=null)important.toString() else previous.optString("importantFilter","false"))
-        val next=mutable.value.snapshots+("mail" to page.toString());mutable.value=mutable.value.copy(snapshots=next,notice="");withContext(Dispatchers.IO){cache.write(JSONObject(next).toString())}
+        val page=try { JSONObject(request(path,ownerFence=fence)) }
+            catch(e:Exception){if(generation==mailGeneration)throw e else return}
+        if(generation!=mailGeneration || !mailFenceCurrent(fence))return
+        for((id,marked) in mutable.value.confirmedMarks)if(before[id]!=marked)page.markMail(id,marked)
+        val merged=mergeMail(current(),page,append).toString()
+        if(selected==null)cacheSnapshot("mail",merged)
+        else mutable.value=mutable.value.copy(mailList=merged)
     }
     private val mailCacheLock=Mutex()
     private fun mailFenceCurrent(fence:HermesOwnerFence?)=fence!=null && mutable.value.signedIn && hermes.isCurrent(fence)
@@ -746,11 +791,19 @@ class WorkspaceModel internal constructor(application:Application,private val de
         }
     }
     suspend fun saveProject(data:JSONObject,version:Int) {
-        mutate("/api/v1/planner/entity",JSONObject().put("kind","project").put("version",version).put("data",data))
+            mutate("/api/v1/planner/entity",JSONObject().put("kind","project").put("version",version).put("data",data))
 
     }
     suspend fun projectMaterial(name:String,content:String):JSONObject = JSONObject(request("/api/v1/planner/material",JSONObject().put("name",name).put("content",content)))
-    fun refresh() = operation {
+    fun refresh() {
+        if(mutable.value.busy || mutable.value.refreshing)return
+        mutable.value=mutable.value.copy(refreshing=true)
+        refreshJob=action {
+            try { refreshSession() }
+            finally { mutable.value=mutable.value.copy(refreshing=false) }
+        }
+    }
+    private suspend fun refreshSession() {
         // Throttle failed session lookups too. A background DNS failure must
         // never overwrite a save warning or take up space above every tab.
         lastRead = System.currentTimeMillis()
@@ -766,6 +819,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
         }
     }
     fun signOut()=operation {
+        resetMailFilter()
         push.clear()
         writes.clear()
         receiptOwner=null
@@ -778,11 +832,32 @@ class WorkspaceModel internal constructor(application:Application,private val de
             mutable.value=WorkspaceState(notice=if(revoked)"Signed out" else "Signed out on this phone. Server revocation could not be confirmed.")
         }
     }
-    fun complete(entry:JSONObject,done:Boolean)=operation {
-        val data=JSONObject(entry.getJSONObject("data").toString()).put("completed",done)
-        mutate("/api/v1/planner/entity",JSONObject().put("kind","action").put("version",entry.getInt("version")).put("data",data))
+    fun complete(entry:JSONObject,done:Boolean) {
+        action {
+            val data=JSONObject(entry.getJSONObject("data").toString()).put("completed",done)
+            mutate("/api/v1/planner/entity",JSONObject().put("kind","action").put("version",entry.getInt("version")).put("data",data))
+        }
     }
-    fun feedback(id:String,important:Boolean)=operation {
-        request("/api/v1/mail/feedback",JSONObject().put("id",id).put("important",important));refreshDataset("mail")
+    fun feedback(id:String,important:Boolean) {
+        val fence=hermes.ownerFence()?:return
+        if(id in mutable.value.marking)return
+        mutable.value=mutable.value.copy(marking=mutable.value.marking+id)
+        action {
+            try {
+                request("/api/v1/mail/feedback",JSONObject().put("id",id).put("important",important),fence)
+                if(mailFenceCurrent(fence)){
+                    readGenerations["mail"]=(readGenerations["mail"]?:0)+1
+                    cacheSnapshot("mail",workspaceSnapshot(mutable.value,"mail").markMail(id,important).toString())
+                    val state=mutable.value
+                    mutable.value=state.copy(mailList=state.mailList?.let{JSONObject(it).markMail(id,important).toString()},
+                        confirmedMarks=state.confirmedMarks+(id to important))
+                }
+            } catch(e:CancellationException){throw e}
+            catch(_:Exception){
+                if(mailFenceCurrent(fence))mutable.value=mutable.value.copy(notice="Couldn’t save importance. Please try again.")
+            } finally {
+                if(mailFenceCurrent(fence))mutable.value=mutable.value.copy(marking=mutable.value.marking-id)
+            }
+        }
     }
 }

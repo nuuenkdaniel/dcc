@@ -99,6 +99,16 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
    }
   }
   val keyboardVisible=!modalOwnsIme&&imeBottom>0
+  val editors=remember{mutableSetOf<Any>()}
+  val launch=LocalLaunch.current
+  var pendingDay by rememberSaveable { mutableStateOf<String?>(null) }
+  LaunchedEffect(launch){
+   if(launch!=null && !anyModalOpen && !settings && editors.isEmpty()){
+    selected=if(launch.action==OPEN_JIRA)Destination.Projects.name else Destination.Today.name
+    pendingDay=launch.action.takeUnless{it==OPEN_JIRA}
+   }
+  }
+  CompositionLocalProvider(LocalEditors provides editors) {
    Box(Modifier.fillMaxSize().windowInsetsPadding(if(modalOwnsIme)WindowInsets(0,0,0,0) else workspaceIme)) {
  val showTabs = (!state.restoring || state.snapshots.isNotEmpty()) && (state.signedIn || local || destination == Destination.Focus || state.snapshots.isNotEmpty())
  Scaffold(contentWindowInsets=if(showTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) else ScaffoldDefaults.contentWindowInsets,bottomBar={if(showTabs)TabBar(destination,{selected=it.name},keyboardVisible) {
@@ -130,7 +140,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     AccessPage(state,onLogin,onRefresh,onLogout){local=true}
    } else TabBody(destination) { tab -> pages.SaveableStateProvider(tab.name) { when(tab) {
     Destination.Focus->FocusScreen(onRefresh=onRefresh,onSettings={settings=true})
-    Destination.Today->TodayScreen(state,onComplete,projectModel,onRefresh=onRefresh,onSettings={settings=true},initialTasksVisible=initialTasksVisible)
+    Destination.Today->TodayScreen(state,onComplete,projectModel,onRefresh=onRefresh,onSettings={settings=true},initialTasksVisible=initialTasksVisible,launchDay=pendingDay,consumed={pendingDay=null})
     Destination.Inbox->InboxScreen(state,onFeedback,projectModel,onRefresh=onRefresh,onSettings={settings=true},onMailModal={open->mailModalOpen=open;if(open)modalOwnsIme=true})
     Destination.Projects->ProjectPage(state,projectModel,onRefresh,onComplete,onSettings={settings=true})
    } } }
@@ -145,6 +155,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     local=false;settings=false
    }
   }
+}
 }
 // Feedback overlays the viewport so saving cannot move the user's next tap.
 @Composable internal fun SaveFeedback(notice: String, tab: Destination, modifier: Modifier = Modifier) {
@@ -183,11 +194,11 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   if(last.running&&(last.onBreak!=timer.onBreak||last.index!=timer.index)&&timer.running)view.lightTick()
   last=timer
  }
- FocusBody(timer,alerts,onSettings,{model?.toggle()},{model?.reset()},{if(timer.running)model?.toggle();setup=true},{permissions=true})
+ FocusBody(timer,alerts,onSettings,{model?.toggle()},{model?.reset()},{setup=true},{permissions=true})
  if(setup){
   var dirty by remember{mutableStateOf(false)}
   EditorOverlay(true,dirty,{setup=false}){close->
-   TimerSetup(timer,close,{dirty=it}){f,b,steps->model?.configure(f,b,steps);setup=false}
+   TimerSetup(remember{timer},close,{dirty=it}){f,b,steps->model?.configure(f,b,steps);setup=false}
   }
  }
  if(permissions)EditorOverlay(true,false,{permissions=false}){close->TimerPermissions(alerts,close)}

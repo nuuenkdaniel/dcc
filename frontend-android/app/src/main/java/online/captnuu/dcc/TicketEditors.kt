@@ -69,20 +69,24 @@ internal data class TicketNotice(val text:String,val action:String="",val failed
   }
  }
 }
-@Composable internal fun TicketComment(enabled:Boolean,submit:suspend (String,String)->Boolean){
- var text by rememberSaveable{mutableStateOf("")}
- var id by rememberSaveable{mutableStateOf(UUID.randomUUID().toString())}
+internal class CommentDraft {
+ var text by mutableStateOf("")
+ var id by mutableStateOf(UUID.randomUUID().toString())
+ fun clear(){text="";id=UUID.randomUUID().toString()}
+}
+@Composable internal fun TicketComment(enabled:Boolean,draft:CommentDraft=remember{CommentDraft()},submit:suspend (String,String)->Boolean){
+ val text=draft.text
  var busy by remember{mutableStateOf(false)}
  val scope=rememberCoroutineScope()
  val c=LocalDccColors.current
  Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
-  BasicTextField(text,{text=it;id=UUID.randomUUID().toString()},Modifier.weight(1f).background(c.sf2,CircleShape).heightIn(min=48.dp).padding(horizontal=16.dp).semantics{contentDescription="Add a comment"},
+  BasicTextField(text,{draft.text=it;draft.id=UUID.randomUUID().toString()},Modifier.weight(1f).background(c.sf2,CircleShape).heightIn(min=48.dp).padding(horizontal=16.dp).semantics{contentDescription="Add a comment"},
    enabled=enabled&&!busy,maxLines=5,textStyle=fig(15).copy(color=c.ink),cursorBrush=SolidColor(c.ac),decorationBox={editor->
     Box(contentAlignment=Alignment.CenterStart){if(text.isEmpty())Text("Add a comment",color=c.mu,style=fig(15));editor()}
    })
   Box(Modifier.size(48.dp).dccPress(CircleShape,enabled&&!busy&&text.isNotBlank()){
    busy=true
-   scope.launch{try{if(submit(text,id)){text="";id=UUID.randomUUID().toString()}}finally{busy=false}}
+   scope.launch{try{if(submit(text,draft.id))draft.clear()}finally{busy=false}}
   }.background(c.sf2),Alignment.Center){Glyph(R.drawable.dcc_send,20,if(text.isBlank())c.mu else c.ac,"Post comment to Jira")}
  }
 }

@@ -285,9 +285,12 @@ internal data class Transition(val row:JSONObject,val move:JSONObject,val values
  if(ticket!=null)EditorOverlay(false,false,{selected="";opened()}){close->
   Box(Modifier.fillMaxSize()){
    TicketDetail(shown?.takeIf{it.ticketId==selected}?:info?.takeIf{it.ticketId==selected}?:ticket,close,online&&saving==null,{options(ticket)}){
-    key(selected){TicketComment(online&&can(ticket)){text,id->
+    key(selected){
+     val draft=remember{model?.commentDrafts?.getOrPut(ticket.ticketId){CommentDraft()}?:CommentDraft()}
+     TicketComment(online&&can(ticket),draft){text,id->
      try{
       model!!.jira("/comment",JSONObject().put("site",ticket.str("site")).put("key",ticket.str("key")).put("text",text).put("requestId",id))
+      draft.clear()
       info=runCatching{details(ticket)}.getOrNull();true
      }catch(e:Exception){notice=TicketNotice(uncertain,failed=true);false}
     }}

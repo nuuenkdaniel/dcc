@@ -337,4 +337,40 @@ class MailCacheBoundaryTest {
    } finally { try{onMain{store2.clear()}}catch(_:Throwable){}; client2.dispatcher.executorService.shutdownNow(); client2.connectionPool.evictAll() }
   } finally { cleanup(f) }
  }
+
+ @Test fun concurrentTicksDuringRefresh(){
+  val started=CountDownLatch(1)
+  val release=CountDownLatch(1)
+  val saved=java.util.concurrent.ConcurrentHashMap<String,JSONObject>()
+  val count=AtomicInteger()
+  val f=fixture("a".repeat(64)){request,_->
+   when(request.url.encodedPath){
+    "/api/v1/planner/snapshot" -> {
+     val rows=JSONArray(saved.values.toList())
+     if(count.incrementAndGet()==2){started.countDown();release.await(10,TimeUnit.SECONDS)}
+     json(request,JSONObject().put("actions",rows))
+    }
+    "/api/v1/workspace/writes" -> {
+     val body=okio.Buffer().also{request.body!!.writeTo(it)}
+     val entry=JSONObject(body.readUtf8()).getJSONObject("payload").put("version",2)
+     saved[entry.getJSONObject("data").getString("id")]=entry
+     json(request,JSONObject().put("state","saved").put("entry",entry))
+    }
+    else -> null
+   }
+  }
+  try{
+   waitUntil{!f.model.state.value.busy}
+   onMain{f.model.refresh()}
+   assertTrue(started.await(10,TimeUnit.SECONDS))
+   onMain{
+    for(id in listOf("one","two","two"))f.model.complete(JSONObject().put("version",1).put("data",JSONObject().put("id",id)),true)
+   }
+   waitUntil{saved.size==2 && f.model.state.value.pending.isEmpty()}
+   release.countDown()
+   waitUntil{!f.model.state.value.refreshing}
+   assertEquals(2,f.requests.count{it=="POST /api/v1/workspace/writes"})
+   assertEquals(2,workspaceSnapshot(f.model.state.value,"planner").getJSONArray("actions").length())
+  } finally {release.countDown();cleanup(f)}
+ }
 }

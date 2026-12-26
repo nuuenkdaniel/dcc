@@ -32,19 +32,25 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
  var brief by rememberSaveable{mutableStateOf(true)}
  var reading by rememberSaveable{mutableStateOf<String?>(null)}
  val list=rememberLazyListState()
- val mail=remember(state.snapshots["mail"]){workspaceSnapshot(state,"mail")}
+ val unfiltered=remember(state.snapshots["mail"]){workspaceSnapshot(state,"mail")}
+ val mail=remember(state.mailList,unfiltered){state.mailList?.let(::JSONObject)?:unfiltered}
  val all=mail.optJSONArray("messages").objects()
  val active=account!="all"||important
  val messages=all.filter{m->
   val d=m.getJSONObject("data")
   (account=="all"||d.optString("account")==account)&&(d.optString("subject")+" "+d.optString("sender")).contains(search,true)&&(!important||m.starred())
  }
- val highlights=mailHighlights(mail,today)
+ val highlights=mailHighlights(unfiltered,today)
  fun read(id:String){reading=id;onMailModal(true)}
  fun close(){reading=null;onMailModal(false)}
  reading?.let{id->
-  val entry=(all+mail.optJSONArray("briefing").objects()).firstOrNull{it.getJSONObject("data").optString("id")==id}
-  if(entry!=null)MailReader(mailMessage(entry),model,state.busy,onFeedback){close()} else LaunchedEffect(id){close()}
+  val entry=(all+unfiltered.optJSONArray("briefing").objects()).firstOrNull{it.getJSONObject("data").optString("id")==id}
+  var pinned by remember(id){mutableStateOf(entry)}
+  if(entry!=null) SideEffect { pinned=entry }
+  (entry?:pinned)?.let {
+   val msg=mailMessage(it)
+   MailReader(if(entry==null)msg.copy(marked=state.confirmedMarks[id]?:msg.marked) else msg,model,state.busy||id in state.marking,onFeedback){close()}
+  }
  }
  val card=RoundedCornerShape(20.dp)
  var loaded by remember{mutableStateOf(false)}
@@ -59,7 +65,7 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
   item("mail-search"){
    Row(Modifier.fillMaxWidth().background(c.sf2,CircleShape).padding(horizontal=12.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
     Glyph(R.drawable.dcc_search,20,c.mu)
-    BasicTextField(search,{search=it},modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("mail-search"),
+    BasicTextField(search,{search=it;model?.resetMailFilter()},modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("mail-search"),
      textStyle=fig(16).copy(color=c.ink),singleLine=true,cursorBrush=androidx.compose.ui.graphics.SolidColor(c.ac),
      keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={model?.loadMoreMail(search,account,important)}),
      decorationBox={inner->Box(contentAlignment=Alignment.CenterStart){if(search.isEmpty())Text("Search email",style=fig(16),color=c.mu);inner()}})
@@ -75,7 +81,7 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),Arrangement.spacedBy(6.dp)){
      listOf("all","school","work","personal").forEach{a->
       val selectedAccount=account==a
-      Row(Modifier.heightIn(min=44.dp).testTag("mail-account-$a").semantics{selected=selectedAccount}.dccPress(CircleShape){account=a}
+      Row(Modifier.heightIn(min=44.dp).testTag("mail-account-$a").semantics{selected=selectedAccount}.dccPress(CircleShape){account=a;model?.loadMoreMail(search,a,important)}
        .background(if(selectedAccount)c.acs else c.sf).border(1.dp,if(selectedAccount)c.ac else c.ln,CircleShape).padding(horizontal=12.dp),
        Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
        if(a!="all")Box(Modifier.size(8.dp).background(c.area(a),CircleShape))
@@ -85,7 +91,7 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
     }
     Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically){
      Row(Modifier.heightIn(min=44.dp).semantics{toggleableState=androidx.compose.ui.state.ToggleableState(important)}
-      .dccPress(CircleShape,role=Role.Checkbox){important=!important}.background(if(important)c.acs else c.sf).padding(horizontal=12.dp),
+      .dccPress(CircleShape,role=Role.Checkbox){important=!important;model?.loadMoreMail(search,account,important)}.background(if(important)c.acs else c.sf).padding(horizontal=12.dp),
       Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
       Glyph(R.drawable.dcc_star,18,c.work)
       Text("Important only",color=c.ink,style=fig(14,600))

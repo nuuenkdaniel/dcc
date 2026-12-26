@@ -38,12 +38,14 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
 }
 
 @Composable internal fun TodayScreen(state:WorkspaceState,onComplete:(JSONObject,Boolean)->Unit,model:WorkspaceModel?,
-    onRefresh:()->Unit,onSettings:()->Unit,initialTasksVisible:Boolean) {
+    onRefresh:()->Unit,onSettings:()->Unit,initialTasksVisible:Boolean,launchDay:String?=null,consumed:()->Unit={}) {
     LaunchedEffect(model) {
         model?.hermes?.state?.map { Triple(it.ownerKey, it.displaySyncVersion, it.receipt) }
             ?.distinctUntilChanged()?.collect { model.refreshLegacyTasksIfNeeded() }
     }
-    var date by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    val today=currentDay()
+    var chosen by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    val date=chosen?:today
     var month by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -56,7 +58,7 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
         }
     }
     val data=agenda ?: Agenda(emptyList(),emptyMap(),JSONObject())
-    val offline=state.signedIn && !state.online && state.snapshots.isNotEmpty()
+    val offline=!state.restoring && (state.restorePending || (state.signedIn && !state.online)) && state.snapshots.isNotEmpty()
     var review by rememberSaveable { mutableStateOf(false) }
     val failure=remember(state.failedWrite){state.failedWrite?.let(::JSONObject)}
     val body=failure?.optJSONObject("body")
@@ -81,10 +83,19 @@ internal data class Agenda(val entries:List<JSONObject>,val sources:Map<String,J
         }
     }
     val list=rememberLazyListState()
-    LaunchedEffect(review,offline){ if(initialTasksVisible || review)list.scrollToItem(if(offline)3 else 4) }
+    LaunchedEffect(launchDay){
+        if(launchDay!=null){
+            chosen=null
+            month=false
+            withFrameNanos{}
+            list.scrollToItem(if(launchDay==OPEN_MORNING)0 else if(offline)3 else 4)
+            consumed()
+        }
+    }
+    LaunchedEffect(review){ if(initialTasksVisible || review)list.scrollToItem(if(offline)3 else 4) }
     val writable=model!=null && state.online && data.sources.values.any{!it.optBoolean("readOnly")}
     TodayPage(date,month,dots,{ day -> data.forDate(day).map(data::appointment) },list,
-        onSettings,{date=it},{month=it},if(writable)({creating=true}) else null,
+        onSettings,{chosen=it.takeUnless{day->day==today}},{month=it},if(writable)({creating=true}) else null,
         {selected=it.id},{study=it.id}, offline=offline, banners={
             SaveBanner(offline,"You’re offline","Showing saved data",true,onRefresh)
             SaveBanner(failed!=null,if(failedTask!=null)"One task didn’t save" else "One event didn’t save",failed?.optString("title").orEmpty()){

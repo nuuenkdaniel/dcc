@@ -23,6 +23,12 @@ import kotlinx.coroutines.*
     sheet:Boolean, dirty:Boolean, dismiss:()->Unit, busy:Boolean=false, onClosing:()->Unit={},
     content:@Composable (close:()->Unit)->Unit
 ){
+    val editors=LocalEditors.current
+    DisposableEffect(editors) {
+        val owner=Any()
+        editors?.add(owner)
+        onDispose { editors?.remove(owner) }
+    }
     val scope=rememberCoroutineScope()
     val progress=remember { Animatable(0f) }
     var height by remember { mutableFloatStateOf(1f) }
