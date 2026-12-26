@@ -1,3 +1,6 @@
+import {Mark} from './Mark'
+import {Header} from './Parts'
+import {Icon} from './TicketIcon'
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react'
 import {protectedFetch} from './auth'
 import {useOptionalBrowserTimer} from './timerContext'
@@ -87,6 +90,12 @@ function earlierRequests(owner:string){
  }catch{return []}
 }
 
+function Changes({targets}:{targets:ActionReceipt['targets']}){
+ return <>{targets.map((t,i)=>{
+ const saved=t.verification==='verified'&&['applied','saved'].includes(t.state)
+ return <div key={i} className="row change"><div className="fill"><b>{t.title}</b><small>{t.action}{t.date?' · '+t.date:''}</small></div><small style={{color:saved?'var(--personal)':'var(--work)'}}>{saved?'Saved':'Not confirmed'}</small></div>
+ })}</>
+}
 function Details({receipt,summary}:{receipt:ActionReceipt;summary?:string}){
  return <details className="chat-receipt">
   <summary>{summary?'Action details':'Run details'}</summary>
@@ -273,22 +282,23 @@ export function HermesChat({access,onCreated,legacy,visible}:{access:HermesChatA
   // Reopening the chat or regaining a connection only reads the existing turn.
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[enabled,online,visible])
- return <section className="chat-page" aria-label="Hermes chat">
-  <header className="chat-header"><span aria-hidden="true" className="chat-mark">✦</span><h1>Hermes</h1>
+ const changes=thread.turns.flatMap(t=>t.receipt?.targets??[]).reverse()
+ return <section className="in chat-page"  aria-label="Hermes chat">
+  <Header title="Hermes" line="Only changes what you ask it to">
    {earlier.length>0&&<button type="button" className="chat-secondary" aria-expanded={legacyOpen} onClick={()=>setLegacyOpen(!legacyOpen)}>Earlier requests</button>}
-  </header>
+  </Header>
   {legacyOpen?<div className="chat-legacy">{legacy}</div>:<>
-   <div className="chat-scroll" ref={scroll}>
+   <div className="cols talk"><div className="fill thread"><div className="chat-scroll" ref={scroll}>
     {thread.turns.length===0?<div className="chat-empty">
-     <h2>What can I help with?</h2>
+     <Mark size={52}/><h2>What can I help with?</h2>
      <div className="chat-suggestions" aria-label="Suggested messages">{examples.map(example=><button key={example} type="button" onClick={()=>{setText(example);editor.current?.focus()}}>{example}</button>)}</div>
     </div>:<ol className="chat-thread" aria-label="Conversation">
      {thread.turns.map(turn=><li key={turn.id}>
       <div className="chat-user"><p><span className="sr-only">You: </span>{turn.prompt}</p></div>
-      <div className="chat-agent"><span aria-hidden="true" className="chat-avatar">✦</span>
+      <div className="chat-agent"><span className={active===turn.id?"thinking":""}><Mark size={28}/></span>
        <div className="chat-agent-content">
-        <strong className="chat-speaker">Hermes</strong>
-        {turn.reply?<><p className="chat-reply">{formatReply(turn.reply)}</p>{turn.summary&&<p className="chat-summary">{turn.summary}</p>}{turn.receipt&&(turn.receipt.targets.length>0||turn.receipt.outcome!=='read-only')&&<Details receipt={turn.receipt} summary={turn.summary}/>}
+
+        {turn.reply?<><p className="chat-reply">{formatReply(turn.reply)}</p>{turn.summary&&<p className="chat-summary">{turn.summary}</p>}{turn.receipt&&(turn.receipt.targets.length>0||turn.receipt.outcome!=='read-only')&&<><Changes targets={turn.receipt.targets}/><Details receipt={turn.receipt} summary={turn.summary}/></>}
          {turn.receipt?.outcome==='failed'&&turn.receipt.targets.length===0&&<button type="button" className="chat-secondary" disabled={!!text.trim()} onClick={()=>{setText(turn.prompt);editor.current?.focus()}}>Restore message</button>}
          {turn.receipt&&['uncertain','partial'].includes(turn.receipt.outcome)&&<button type="button" className="chat-secondary" disabled={!enabled||!!active} onClick={()=>void perform(turn)}>{active===turn.id?'Checking…':'Check result'}</button>}</>:
          active===turn.id?<p className="chat-wait" role="status">Thinking…</p>:<><p className="chat-wait">I couldn’t confirm the result. You can check this message again.</p><button type="button" className="chat-secondary" disabled={!enabled||!!active} onClick={()=>void perform(turn)}>Check reply</button></>}
@@ -300,16 +310,17 @@ export function HermesChat({access,onCreated,legacy,visible}:{access:HermesChatA
    <form className="chat-composer" onSubmit={submit}>
     <div className="chat-composer-box">
      <label htmlFor="hermes-message" className="sr-only">Message Hermes</label>
-     <textarea ref={editor} id="hermes-message" rows={2} value={text} maxLength={4000} placeholder="Message Hermes…" onChange={e=>setText(e.target.value)} onKeyDown={e=>{
+     <textarea ref={editor} id="hermes-message" rows={1} value={text} maxLength={4000} placeholder="Message Hermes…" onChange={e=>setText(e.target.value)} onKeyDown={e=>{
       if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}
      }}/>
-     <button className="chat-send" type="submit" aria-label="Send message" disabled={!enabled||!text.trim()||!!active}>↑</button>
+     <button className="chat-send" type="submit" aria-label="Send message" disabled={!enabled||!text.trim()||!!active}><Icon name="send" size={22}/></button>
     </div>
     <div className="chat-composer-footer">
      <span role="status">{initial.blocked?'Chat history is unreadable in this tab.':!enabled?'Connect to send a message.':notice}</span>
      {active&&<button type="button" className="chat-secondary" title="Hermes can finish on the server. Check the reply here later." onClick={()=>running.current?.controller.abort()}>Stop waiting</button>}
     </div>
-   </form>
+   </form></div>
+ <div className="aside tile stack"><h3>What Hermes changed</h3>{changes.length?<Changes targets={changes}/>:<p className="mu">Nothing yet. Tasks and events it adds or moves show up here.</p>}</div></div>
   </>}
  </section>
 }
