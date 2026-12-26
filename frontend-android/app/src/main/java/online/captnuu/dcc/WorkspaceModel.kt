@@ -1,5 +1,7 @@
 package online.captnuu.dcc
 
+import androidx.core.content.edit
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -183,6 +185,9 @@ class WorkspaceModel internal constructor(application:Application,private val de
         catch(_:Exception){
             val retained=withContext(Dispatchers.IO){sessions.hasSession()}
             val cached = retained && mutable.value.snapshots.isNotEmpty()
+            if (retained && dependencies.registerConnectivity && !mutable.value.signedIn) {
+                withContext(Dispatchers.IO) { readMailReadAuthority() }?.let { push.restoreLocal(it) }
+            }
             mutable.value = mutable.value.copy(
                 restorePending = retained && !mutable.value.signedIn,
                 reconnecting = retained,
@@ -515,8 +520,9 @@ class WorkspaceModel internal constructor(application:Application,private val de
         if(name=="task")parseManualTaskReadback(JSONObject(raw))
         if(readGenerations[name]==generation&&(fence==null||hermes.isCurrent(fence)) && cacheSnapshot(name,raw)){
             if(name in morningSources && dependencies.registerConnectivity){
-                getApplication<Application>().morningPrefs().edit()
-                    .putLong("refresh-$name",System.currentTimeMillis()).apply()
+                getApplication<Application>().morningPrefs().edit {
+                    putLong("refresh-$name",System.currentTimeMillis())
+                }
             }
         }
     }

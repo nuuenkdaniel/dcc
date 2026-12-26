@@ -1,5 +1,7 @@
 package online.captnuu.dcc
 
+import androidx.core.content.edit
+
 import android.Manifest
 import android.app.*
 import android.content.Context
@@ -39,18 +41,40 @@ internal fun pushAllowed(data:Map<String,String>,device:String?,enabled:Boolean,
 internal data class PushOptions(val enabled:Boolean=false,val jira:Boolean=true,val sites:Set<String> = pushSites.keys,
     val quiet:Boolean=false,val start:Int=1320,val end:Int=420,val busy:Boolean=false,val message:String="")
 
+internal data class MorningOptions(val enabled:Boolean=false, val minute:Int=DEFAULT_MORNING)
+
 internal class PushController(private val app:Application,private val scope:CoroutineScope,
     private val tokenProvider:suspend ()->String={
         withContext(Dispatchers.IO){Tasks.await(FirebaseMessaging.getInstance().token,15,TimeUnit.SECONDS)}
     },
     private val post:suspend (JSONObject)->Unit){
     private val prefs=app.pushPrefs()
+    private val local=app.morningPrefs()
+    val morning=MutableStateFlow(MorningOptions(local.getBoolean("enabled",false),local.getInt("minute",DEFAULT_MORNING)))
+
+    fun setMorning(next:MorningOptions){
+        if(owner==null || next.minute !in 0..1439)return
+        local.edit {
+            if(next.minute!=morning.value.minute)remove("shown")
+            putBoolean("enabled",next.enabled)
+            putInt("minute",next.minute)
+        }
+        morning.value=next
+        if(next.enabled)MorningAlarm.schedule(app) else MorningAlarm.stop(app)
+    }
+
     private val mutex=Mutex()
     val options=MutableStateFlow(PushOptions())
     private var owner:String?=null
+    val bound get()=owner!=null
     private var lastSync=0L
     private var generation=0L
-    fun bind(account:String){
+    // A restored session can edit its local alarm before the server is reachable.
+    fun restoreLocal(account:String){
+        if(prefs.getString("owner",null)==account && prefs.getBoolean("enabled",false))load(account)
+    }
+
+    private fun load(account:String){
         if(owner!=account){
             if(prefs.getString("owner",null)!=account)clear()
             owner=account
@@ -58,11 +82,17 @@ internal class PushController(private val app:Application,private val scope:Coro
                 prefs.getStringSet("sites",pushSites.keys)!!.toSet(),prefs.getBoolean("quiet",false),
                 prefs.getInt("start",1320),prefs.getInt("end",420))
         }
+    }
+    fun bind(account:String){
+        load(account)
         if(!options.value.busy && (options.value.enabled||prefs.getBoolean("remove",false)) &&
             (System.currentTimeMillis()-lastSync>3600000L||prefs.getBoolean("refresh",false)&&System.currentTimeMillis()-lastSync>60000L)) sync(options.value)
     }
     fun clear(){
         generation++
+        local.edit { clear() }
+        morning.value=MorningOptions()
+        MorningAlarm.stop(app)
         owner=null
         lastSync=0L
         prefs.edit().clear().apply()
@@ -82,6 +112,7 @@ internal class PushController(private val app:Application,private val scope:Coro
         // Disable locally immediately, even while offline. Retry revocation on reconnect.
         if(!next.enabled){
             prefs.edit().putBoolean("enabled",false).putBoolean("remove",true).apply()
+            MorningAlarm.stop(app)
             app.getSystemService(NotificationManager::class.java).apply{cancel("dcc-push",1);cancel("dcc-push",2)}
         }
         options.value=next.copy(busy=true,message="Saving…")
@@ -100,6 +131,7 @@ internal class PushController(private val app:Application,private val scope:Coro
                     prefs.edit().putString("owner",account).putString("device",id).putBoolean("enabled",next.enabled)
                         .putBoolean("jira",next.jira).putStringSet("sites",next.sites).putBoolean("quiet",next.quiet)
                         .putInt("start",next.start).putInt("end",next.end).remove("remove").remove("refresh").apply()
+                    if(next.enabled && !previous.enabled)MorningAlarm.schedule(app)
                     if(test)post(body("test"))
                     if(generation==current)options.value=next.copy(busy=false,message=if(test)"Test queued." else "")
                 }catch(e:CancellationException){throw e}
@@ -156,6 +188,7 @@ internal fun Context.displayPush(data:Map<String,String>){
 }
 
 @Composable internal fun PushSettings(push:PushController,close:()->Unit){
+    val morning by push.morning.collectAsState()
     val value by push.options.collectAsState()
     val allowed=timerAlertState().notifications
     val context=LocalContext.current
@@ -172,6 +205,18 @@ internal fun Context.displayPush(data:Map<String,String>){
             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName))
         }
         if(value.enabled){
+            ToggleRow("Morning summary",morning.enabled,"Events, tasks and important email. Silent on empty days."){
+                push.setMorning(morning.copy(enabled=it))
+            }
+            if(morning.enabled){
+                val hour=morning.minute/60
+                val minute=morning.minute%60
+                ActionButton("Every day at %02d:%02d".format(java.util.Locale.US,hour,minute),Modifier.fillMaxWidth(),false){
+                    TimePickerDialog(context,{_,h,m->
+                        push.setMorning(push.morning.value.copy(minute=h*60+m))
+                    },hour,minute,true).show()
+                }
+            }
             ToggleRow("Jira assignments",value.jira,"New assignments only. Ticket details stay private.",!value.busy){push.update(value.copy(jira=it))}
             if(value.jira)pushSites.forEach{(site,name)->
                 ToggleRow(name,site in value.sites,enabled=!value.busy){

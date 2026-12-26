@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.*
  var permissions by remember{mutableStateOf(false)}
  var jiraAccounts by remember{mutableStateOf(false)}
  var managePush by remember{mutableStateOf(false)}
+ val canManagePush=state.signedIn || (state.restorePending && model?.push?.bound==true)
  val shape=RoundedCornerShape(20.dp)
  FullPage("Settings",close,back=true){
   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -73,7 +74,7 @@ import androidx.compose.ui.unit.*
     SettingsRow(R.drawable.dcc_shield,if(state.signedIn)"Signed in" else "Local workspace","dcc.home.captnuu.online · "+state.connectionLabel())
     if(state.signedIn)MailControls(state,model,true)
     if(state.signedIn && model!=null)SettingsRow(R.drawable.dcc_list,"Jira accounts"){jiraAccounts=true}
-    if(state.signedIn && model!=null)SettingsRow(R.drawable.dcc_bell,"Notifications","Jira assignments, quiet hours and test alerts"){managePush=true}
+    if(canManagePush && model!=null)SettingsRow(R.drawable.dcc_bell,"Notifications","Morning summary, Jira assignments and quiet hours"){managePush=true}
     SettingsRow(R.drawable.dcc_bell,"Timer alerts",when{!alerts.notifications->"Notifications are off";!alerts.precise->"Precise alarms are off";else->"On"}){permissions=true}
    }
   }
@@ -94,6 +95,6 @@ import androidx.compose.ui.unit.*
   val data by produceState(org.json.JSONObject(),raw){value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){org.json.JSONObject(raw?:"{}")}}
   JiraAccounts(data,model,state.online,done)
  }
- if(managePush && state.signedIn && model!=null)EditorOverlay(true,false,{managePush=false}){PushSettings(model.push,it)}
+ if(managePush && canManagePush && model!=null)EditorOverlay(true,false,{managePush=false}){PushSettings(model.push,it)}
  if(permissions)EditorOverlay(true,false,{permissions=false}){TimerPermissions(alerts,it)}
 }

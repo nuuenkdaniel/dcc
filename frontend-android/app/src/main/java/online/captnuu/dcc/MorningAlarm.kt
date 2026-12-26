@@ -1,5 +1,7 @@
 package online.captnuu.dcc
 
+import androidx.core.content.edit
+
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.Notification
@@ -119,9 +121,9 @@ internal object MorningAlarm {
         manager.createNotificationChannel(NotificationChannel(MORNING_CHANNEL, "Morning summary", NotificationManager.IMPORTANCE_DEFAULT))
         if (manager.getNotificationChannel(MORNING_CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) return
         if (owner(context) != account || session() != account ||
-            prefs.getInt("minute", DEFAULT_MORNING) != minute || !due(now)) return
+            prefs.getInt("minute", DEFAULT_MORNING) != minute || !due(start)) return
         manager.notify(MORNING_CHANNEL, ID, notification(context, summary, now))
-        prefs.edit().putString("shown", now.toLocalDate().toString()).apply()
+        prefs.edit { putString("shown", now.toLocalDate().toString()) }
     }
 
     suspend fun receive(app: DccApplication, action: String?) {
@@ -129,6 +131,10 @@ internal object MorningAlarm {
         schedule(app)
         if (action != FIRE && action != Intent.ACTION_BOOT_COMPLETED) return
         val model = app.workspace
+        if (!model.state.value.restoring && model.morningOwner() == null) {
+            stop(app)
+            return
+        }
         deliver(app, action == Intent.ACTION_BOOT_COMPLETED, model::morningOwner,
             { model.state.value.copy(signedIn = model.morningOwner() != null) },
             { model.refreshMorning() })
