@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.*
 }
 
 @Composable internal fun DccField(label:String,value:String,modifier:Modifier=Modifier,placeholder:String="",lines:Int=1,
-    enabled:Boolean=true, emphasis:Boolean=false, secret:Boolean=false,change:(String)->Unit){
+    enabled:Boolean=true, emphasis:Boolean=false, secret:Boolean=false,keyboard:KeyboardOptions=sentenceKeyboard,change:(String)->Unit){
     val c=LocalDccColors.current
     Column(modifier.fillMaxWidth(),Arrangement.spacedBy(6.dp)){
         Label(label)
@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.*
         BasicTextField(value,change,Modifier.fillMaxWidth().then(surface).semantics { contentDescription=label }
             .heightIn(min=when(lines){1->48.dp;2->68.dp;else->89.dp}).padding(horizontal=if(emphasis)2.dp else 14.dp,vertical=if(lines>1)12.dp else 0.dp),
             enabled=enabled,singleLine=lines==1,maxLines=if(lines==1)1 else 8,textStyle=style.copy(color=c.ink),cursorBrush=SolidColor(c.ac),
-            keyboardOptions=KeyboardOptions(keyboardType=if(secret)KeyboardType.Password else KeyboardType.Text),
+            keyboardOptions=if(secret)KeyboardOptions(keyboardType=KeyboardType.Password) else keyboard,
             visualTransformation=if(secret)PasswordVisualTransformation() else VisualTransformation.None,
             decorationBox={editor->Box(contentAlignment=if(lines==1)Alignment.CenterStart else Alignment.TopStart){
                 if(value.isEmpty())Text(placeholder,color=c.mu,style=style)
@@ -92,3 +92,6 @@ import androidx.compose.ui.unit.*
         }
     }
 }
+
+internal val sentenceKeyboard=KeyboardOptions(capitalization=androidx.compose.ui.text.input.KeyboardCapitalization.Sentences)
+internal val numberKeyboard=KeyboardOptions(keyboardType=KeyboardType.Number)

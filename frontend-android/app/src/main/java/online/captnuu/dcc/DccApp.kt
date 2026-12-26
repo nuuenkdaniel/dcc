@@ -79,9 +79,9 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
  var local by rememberSaveable { mutableStateOf(false) }
  val destination=restoredDestination(selected)
  val pages=rememberSaveableStateHolder()
-  var hermesModalOpen by remember{mutableStateOf(false)}
+  var hermesModalOpen by rememberSaveable{mutableStateOf(false)}
   var mailModalOpen by remember{mutableStateOf(false)}
-  var modalOwnsIme by remember{mutableStateOf(false)}
+  var modalOwnsIme by rememberSaveable{mutableStateOf(false)}
   val modalVisibility=remember { {visible:Boolean->
    hermesModalOpen=visible
    if(visible)modalOwnsIme=true
@@ -95,10 +95,10 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   LaunchedEffect(anyModalOpen,imeBottom){
    if(!anyModalOpen&&imeBottom==0){
     withFrameNanos{}
-    if(!anyModalOpen&&workspaceIme.getBottom(density)==0)modalOwnsIme=false
+    if(!hermesModalOpen&&!mailModalOpen&&workspaceIme.getBottom(density)==0)modalOwnsIme=false
    }
   }
-  val keyboardVisible=!modalOwnsIme&&imeBottom>0
+  val keyboardVisible=!anyModalOpen&&!modalOwnsIme&&imeBottom>0
   val editors=remember{mutableSetOf<Any>()}
   val launch=LocalLaunch.current
   var pendingDay by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,6 +108,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
     pendingDay=launch.action.takeUnless{it==OPEN_JIRA}
    }
   }
+  androidx.activity.compose.BackHandler(destination!=Destination.Today){selected=Destination.Today.name}
   CompositionLocalProvider(LocalEditors provides editors) {
    Box(Modifier.fillMaxSize().windowInsetsPadding(if(modalOwnsIme)WindowInsets(0,0,0,0) else workspaceIme)) {
  val showTabs = (!state.restoring || state.snapshots.isNotEmpty()) && (state.signedIn || local || destination == Destination.Focus || state.snapshots.isNotEmpty())

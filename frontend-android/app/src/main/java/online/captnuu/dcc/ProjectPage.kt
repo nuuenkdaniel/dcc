@@ -376,7 +376,7 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
      picker.show()
     }
    }
-   DccField("Estimate (min)",minutes,Modifier.weight(1f),enabled=!busy,change=time)
+   DccField("Estimate (min)",minutes,Modifier.weight(1f),keyboard=numberKeyboard,enabled=!busy,change=time)
   }
   Column(verticalArrangement=Arrangement.spacedBy(6.dp)){Label("Priority");Segment(priorities,d.optInt("importance")-1){if(!busy)field("importance",it+1)}}
   DccField("Instructions",d.optString("description"),lines=4,enabled=!busy){field("description",it.take(12000))}

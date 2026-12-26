@@ -45,11 +45,11 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
  fun close(){reading=null;onMailModal(false)}
  reading?.let{id->
   val entry=(all+unfiltered.optJSONArray("briefing").objects()).firstOrNull{it.getJSONObject("data").optString("id")==id}
-  var pinned by remember(id){mutableStateOf(entry)}
+  var pinned by remember(id,model?.hermes?.ownerFence()?.owner){mutableStateOf(entry)}
   if(entry!=null) SideEffect { pinned=entry }
   (entry?:pinned)?.let {
    val msg=mailMessage(it)
-   MailReader(if(entry==null)msg.copy(marked=state.confirmedMarks[id]?:msg.marked) else msg,model,state.busy||id in state.marking,onFeedback){close()}
+   MailReader(if(entry==null)msg.copy(marked=state.confirmedMarks[id]?:msg.marked) else msg,model,state.busy||id in state.marking,if(state.signedIn)onFeedback else null,importanceFailed=state.importanceFailure==id){close()}
   }
  }
  val card=RoundedCornerShape(20.dp)
@@ -128,7 +128,7 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
    item("day-$day"){Text(when(day){today->"Today";today.minusDays(1)->"Yesterday";null->"Messages";else->day.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))},Modifier.padding(top=6.dp),style=fig(17,700),color=c.ink)}
    items(entries,key={it.getJSONObject("data").getString("id")}){m->
     val msg=mailMessage(m)
-    val time=mailTime(msg.data.optString("receivedAt"))?.format(DateTimeFormatter.ofPattern(if(day==today)"h:mm" else "EEE"))
+    val time=mailTime(msg.data.optString("receivedAt"))?.format(DateTimeFormatter.ofPattern(if(day==today)"h:mm a" else "EEE",java.util.Locale.US))
     Column(Modifier.fillMaxWidth().then(if(animateMail)Modifier.animateItem(
      fadeInSpec=Motion.move(),placementSpec=Motion.move(),fadeOutSpec=Motion.leave()) else Modifier).testTag("mail-row-${msg.id}").dccPress(card){read(msg.id)}.background(c.sf).padding(14.dp,10.dp),Arrangement.spacedBy(4.dp)){
      Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){

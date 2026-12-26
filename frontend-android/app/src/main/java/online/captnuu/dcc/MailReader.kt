@@ -116,7 +116,7 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
  return resourceOwner?.fetchImageResult(target)?.let{toWebResource(it)} ?: mailBlockedResponse()
 }
 
-@Composable internal fun MailReader(message:MailMessage,model:WorkspaceModel?,busy:Boolean=false,onFeedback:((String,Boolean)->Unit)?=null,resourceTerminalInterceptor:((okhttp3.Request)->okhttp3.Response?)?=null,externalLinkLauncher:MailExternalLinkLauncher?=null,diagnostics:MailDocumentDiagnostics?=null,inlinePage:Boolean=false,onClose:()->Unit) {
+@Composable internal fun MailReader(message:MailMessage,model:WorkspaceModel?,busy:Boolean=false,onFeedback:((String,Boolean)->Unit)?=null,resourceTerminalInterceptor:((okhttp3.Request)->okhttp3.Response?)?=null,externalLinkLauncher:MailExternalLinkLauncher?=null,diagnostics:MailDocumentDiagnostics?=null,inlinePage:Boolean=false,importanceFailed:Boolean=false,onClose:()->Unit) {
  val context=androidx.compose.ui.platform.LocalContext.current
  fun currentFence()=model?.hermes?.ownerFence()
  fun fenceCurrent(f:HermesOwnerFence?=currentFence())=f!=null && model?.hermes?.isCurrent(f)==true
@@ -168,6 +168,7 @@ internal fun mailResourcePolicy(request:WebResourceRequest,documentUrl:String,do
   Surface(Modifier.fillMaxSize().testTag("mail-reader"),color=LocalDccColors.current.bg) {
    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
     MessageHeading(message,close,busy,onFeedback)
+    if(importanceFailed)Text("Couldn’t save importance. Please try again.",style=fig(14),color=LocalDccColors.current.bad,modifier=Modifier.padding(horizontal=20.dp))
     if(status.isNotBlank())Text(status,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp))
     if(resourceStatus.isNotBlank())Text(resourceStatus,style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(horizontal=16.dp,vertical=2.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(loadingHtml || loadingPlain)LinearProgressIndicator(Modifier.fillMaxWidth())

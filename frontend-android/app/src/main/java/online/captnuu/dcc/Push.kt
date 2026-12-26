@@ -211,10 +211,10 @@ internal fun Context.displayPush(data:Map<String,String>){
             if(morning.enabled){
                 val hour=morning.minute/60
                 val minute=morning.minute%60
-                ActionButton("Every day at %02d:%02d".format(java.util.Locale.US,hour,minute),Modifier.fillMaxWidth(),false){
+                ActionButton("Every day at "+LocalTime.of(hour,minute).clockLabel(),Modifier.fillMaxWidth(),false){
                     TimePickerDialog(context,{_,h,m->
                         push.setMorning(push.morning.value.copy(minute=h*60+m))
-                    },hour,minute,true).show()
+                    },hour,minute,false).show()
                 }
             }
             ToggleRow("Jira assignments",value.jira,"New assignments only. Ticket details stay private.",!value.busy){push.update(value.copy(jira=it))}
@@ -230,11 +230,11 @@ internal fun Context.displayPush(data:Map<String,String>){
                         val minute=h*60+m
                         if(minute!=if(start)value.end else value.start)
                             push.update(if(start)value.copy(start=minute) else value.copy(end=minute))
-                    },(if(start)value.start else value.end)/60,(if(start)value.start else value.end)%60,true).show()
+                    },(if(start)value.start else value.end)/60,(if(start)value.start else value.end)%60,false).show()
                 }
                 Row {
-                    ActionButton("From %02d:%02d".format(value.start/60,value.start%60),Modifier.weight(1f),false,enabled=!value.busy){pick(true)}
-                    ActionButton("To %02d:%02d".format(value.end/60,value.end%60),Modifier.weight(1f),false,enabled=!value.busy){pick(false)}
+                    ActionButton("From "+LocalTime.of(value.start/60,value.start%60).clockLabel(),Modifier.weight(1f),false,enabled=!value.busy){pick(true)}
+                    ActionButton("To "+LocalTime.of(value.end/60,value.end%60).clockLabel(),Modifier.weight(1f),false,enabled=!value.busy){pick(false)}
                 }
             }
             ActionButton("Send test notification",Modifier.fillMaxWidth(),enabled=allowed&&!value.busy){push.test()}

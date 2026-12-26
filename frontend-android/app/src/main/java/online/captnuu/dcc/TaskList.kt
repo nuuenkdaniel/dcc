@@ -101,7 +101,7 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
                 Text("Open only", Modifier.lineBox(fig(14,600),14f), c.ac, style = fig(14,600))
             }
         }
-        Crossfade(finding, animationSpec = Motion.move(), label = "Find a task") { search ->
+        if(offline&&!finding)Text("Connect to add or change tasks.",color=c.mu,style=fig(14)) else Crossfade(finding, animationSpec = Motion.move(), label = "Find a task") { search ->
             val focus = remember { FocusRequester() }
             val value = if (search) query else title
             val style = fig(if (search) 16 else 15)
@@ -113,7 +113,7 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
                 BasicTextField(value, { if (search) query = it else change(it) },
                     Modifier.weight(1f).heightIn(min = 48.dp).testTag(if (search) "task-find" else "task-add").focusRequester(focus),
                     enabled = search || online, singleLine = true, textStyle = style.copy(color=c.ink),
-                    cursorBrush = SolidColor(c.ac), keyboardOptions = KeyboardOptions(imeAction=ImeAction.Done),
+                    cursorBrush = SolidColor(c.ac), keyboardOptions = KeyboardOptions(imeAction=ImeAction.Done,capitalization=if(search)androidx.compose.ui.text.input.KeyboardCapitalization.None else androidx.compose.ui.text.input.KeyboardCapitalization.Sentences),
                     keyboardActions = KeyboardActions(onDone={ if (!search) add() else defaultKeyboardAction(ImeAction.Done) }),
                     decorationBox = { editor ->
                         Box(Modifier.padding(horizontal=2.dp), Alignment.CenterStart) {

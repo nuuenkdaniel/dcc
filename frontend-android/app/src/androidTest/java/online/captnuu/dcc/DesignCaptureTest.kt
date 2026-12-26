@@ -452,6 +452,63 @@ class DesignCaptureTest {
         ))
     ))
 
+    @Test fun easeFrames(){
+        val frames=listOf("Day","Month","OfflineDay","Timed","AllDay","Delete")
+        var frame by mutableStateOf("Day")
+        var dark by mutableStateOf(true)
+        var width by mutableIntStateOf(390)
+        var scale by mutableFloatStateOf(1f)
+        compose.activityRule.scenario.onActivity { it.enableEdgeToEdge() }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f,scale)){
+                DccTheme(dark){key(frame,dark,width,scale){
+                    val c=LocalDccColors.current
+                    val month=frame=="Month"
+                    val offline=frame=="OfflineDay"
+                    Box(Modifier.requiredSize(width.dp,if(month)960.dp else 912.dp).background(c.bg).testTag("capture"),
+                        contentAlignment=androidx.compose.ui.Alignment.BottomCenter){
+                        if(frame in frames.take(3)){
+                            val rows=if(month)listOf(Appointment("1","Linear algebra final","9:00 AM","12:00 PM","School","Main hall"),
+                                Appointment("2","End of exam drinks","8:00 PM","10:00 PM","Personal"))
+                                else listOf(Appointment("3","Scheduler pairing","11:00 AM","12:00 PM","Work"))
+                            Column {
+                                Box(Modifier.weight(1f).padding(horizontal=20.dp)){
+                                    TodayPage(date.plusDays(if(month)7 else 1),month,dots,{rows},androidx.compose.foundation.lazy.rememberLazyListState(),
+                                        {},{},{},if(offline)null else ({}),{},{},38.dp,offline=offline,today=date,banners={
+                                            if(offline)SaveBanner(true,"You’re offline","Saved at 9:20 AM",true){}
+                                        }){
+                                        TaskList(DayTasks(if(offline)listOf(DayTask("books","Return the library books"))else emptyList(),emptyList()),"",{},{},!offline,{},{},offline=offline)
+                                    }
+                                }
+                                TabBar(Destination.Today,{},inset=0.dp){
+                                    Box(Modifier.padding(start=14.dp,end=14.dp,top=12.dp,bottom=6.dp)){
+                                        HermesPill(androidx.compose.ui.text.input.TextFieldValue(),{},{},{},Modifier.fillMaxWidth())
+                                    }
+                                }
+                            }
+                        }else{
+                            val deleting=frame=="Delete"
+                            val form=if(frame=="AllDay")EventForm("Trip to Montreal","","",true,"2026-12-03","2026-12-06","Personal")
+                                else EventForm("Study group",if(deleting)"Room 204" else "","",false,"2026-12-03T14:00","2026-12-03T15:00","School")
+                            EventPage(form,listOf("School","Work","Personal","Club").map{it to it},if(deleting)"School" else null,
+                                false,true,"",{},{},{},{},{},38.dp,0.dp)
+                            if(deleting){
+                                Box(Modifier.fillMaxSize().background(c.scrim))
+                                DeleteEventSheet(form,{},0.dp){}
+                            }
+                        }
+                    }
+                }}
+            }
+        }
+        for(w in listOf(390,320,360))for(font in listOf(1f,2f))for(name in frames)for(night in listOf(true,false)){
+            if(!night && (w!=390||font!=1f))continue
+            compose.runOnIdle{frame=name;dark=night;width=w;scale=font}
+            compose.waitForIdle()
+            capture(name+(if(night)"" else "Light")+(if(w==390&&font==1f)"" else "-$w-$font"))
+        }
+    }
+
     @Test fun todayFrames() {
         val frames=mapOf("Main" to 1286,"MainSearch" to 952,"Month" to 960,"Offline" to 844)
         var frame by mutableStateOf("Main")

@@ -895,7 +895,7 @@ class HermesShellTest {
     }
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test @SdkSuppress(minSdkVersion=30)
-    fun realBackAndExternalImeHideKeepChatSelectionAndExactInboxUntilX(){
+    fun realBackHidesKeyboardThenChatAndPreservesSelectionAndExactInbox(){
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate);var sends=0
         val memory=object:SessionStorage{var raw:String?=null;override fun read()=raw;override fun write(value:String){raw=value};override fun clear(){error("No clear")}}
         val controller=HermesConversationController(scope,{memory},{sends++;error("No real transport")})
@@ -910,7 +910,11 @@ class HermesShellTest {
             compose.onNodeWithTag("hermes-chat-editor").performTextInputSelection(androidx.compose.ui.text.TextRange(2,7));assertSelection()
             back();compose.onNodeWithTag("hermes-chat").assertIsDisplayed()
             captureFullWindow("keyboard-back-keeps-chat",expectIme=false);assertSelection()
-            back();compose.onNodeWithTag("hermes-chat").assertIsDisplayed();stableFullWindowGeometry("keyboard-second-back",expectIme=false);assertSelection()
+            back();compose.waitForIdle()
+            compose.onNodeWithTag("hermes-chat").assertDoesNotExist()
+            assertEquals(before,inboxGeometry("keyboard-after-back"))
+            openChat();stableFullWindowGeometry("keyboard-second-back",expectIme=true);assertSelection()
+            back();stableFullWindowGeometry("keyboard-before-reopen",expectIme=false);assertSelection()
             compose.onNodeWithTag("hermes-chat-editor").performTouchInput{click()}
             stableFullWindowGeometry("keyboard-tap-reopens",expectIme=true);assertSelection()
             // Actual IME hide on the Dialog's token, bypassing our Back handler:

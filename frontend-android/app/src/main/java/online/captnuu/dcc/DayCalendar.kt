@@ -58,12 +58,12 @@ internal data class Appointment(val id:String, val title:String, val start:Strin
     },label="Date"){body(it)}
 }
 
-@Composable internal fun CalendarGrid(day:LocalDate, month:Boolean, dots:Map<LocalDate,List<String>>, select:(LocalDate)->Unit) {
+@Composable internal fun CalendarGrid(day:LocalDate, month:Boolean, dots:Map<LocalDate,List<String>>, today:LocalDate=LocalDate.now(), select:(LocalDate)->Unit) {
     val c=LocalDccColors.current
     val first=if(month)day.withDayOfMonth(1) else day
     val start=first.minusDays(first.dayOfWeek.value-1L)
     val weeks=if(month)(first.dayOfWeek.value-1+first.lengthOfMonth()+6)/7 else 1
-    val height=if(month)50.dp else 64.dp
+    val height=(if(month)50.dp else 64.dp)*androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
     val gap=if(month)2.dp else 4.dp
     val radius=RoundedCornerShape(if(month)14.dp else 16.dp)
     val style=fig(12,600)
@@ -82,7 +82,9 @@ internal data class Appointment(val id:String, val title:String, val start:Strin
                         repeat(7){i->
                             val date=start.plusDays(week*7L+i)
                             val active=date==day
-                            Column(Modifier.weight(1f).height(height).semantics { selected=active;contentDescription=date.label("MMMM d") }
+                            Column(Modifier.weight(1f).height(height)
+                                .then(if(date==today&&!active)Modifier.border(1.5.dp,c.ac,radius) else Modifier)
+                                .semantics { selected=active;contentDescription=(if(date==today)"Today, " else "")+date.label("MMMM d") }
                                 .dccPress(radius){select(date)},Arrangement.spacedBy(4.dp,Alignment.CenterVertically),Alignment.CenterHorizontally) {
                                 if(!month)Text("MTWTFSS"[i].toString(),Modifier.lineBox(style,12f),if(active)c.onac else c.mu,style=style)
                                 val number=if(month)fig(16,600,true,16f) else fig(17,700,true,17f)
@@ -100,7 +102,7 @@ internal data class Appointment(val id:String, val title:String, val start:Strin
 }
 
 @Composable internal fun Schedule(title:String, events:List<Appointment>, month:Boolean, create:(()->Unit)?,
-    open:(Appointment)->Unit, prepare:(Appointment)->Unit) {
+    open:(Appointment)->Unit, prepare:(Appointment)->Unit, covered:Boolean=true) {
     val c=LocalDccColors.current
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -111,15 +113,15 @@ internal data class Appointment(val id:String, val title:String, val start:Strin
                 Text("Event",Modifier.lineBox(fig(14,700),14f),c.ac,style=fig(14,700))
             }
         }
-        if(events.isEmpty())Text("Nothing scheduled.",Modifier.lineBox(fig(15),15f),c.mu,style=fig(15))
+        if(events.isEmpty())Text(if(covered)"Nothing scheduled." else "Not saved on this phone.",Modifier.lineBox(fig(15),15f),c.mu,style=fig(15))
         events.forEach { event -> key(event.id) {
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).dccPress(RoundedCornerShape(12.dp)){open(event)},Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
-                    Column(Modifier.widthIn(min=64.dp)) {
+                    Column(Modifier.width(76.dp*androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f))) {
                         val time=fig(14,700,true,18.2f)
                         Text(event.start,Modifier.lineBox(time,13f),c.ink,style=time)
                         val until=fig(13,400,true,16.9f)
-                        if(event.end.isNotBlank())Text("to ${event.end}",Modifier.lineBox(until,11.5f),c.mu,style=until)
+                        if(event.end.isNotBlank())Text("to ${event.end}",Modifier.lineBox(until,11.5f),c.mu,style=until,softWrap=false)
                     }
                     Box(Modifier.size(4.dp,36.dp).background(c.area(event.calendar),CircleShape))
                     Column(Modifier.weight(1f)) {

@@ -23,12 +23,7 @@ import kotlinx.coroutines.*
     sheet:Boolean, dirty:Boolean, dismiss:()->Unit, busy:Boolean=false, onClosing:()->Unit={},
     content:@Composable (close:()->Unit)->Unit
 ){
-    val editors=LocalEditors.current
-    DisposableEffect(editors) {
-        val owner=Any()
-        editors?.add(owner)
-        onDispose { editors?.remove(owner) }
-    }
+    ProtectEditor()
     val scope=rememberCoroutineScope()
     val progress=remember { Animatable(0f) }
     var height by remember { mutableFloatStateOf(1f) }
@@ -143,5 +138,14 @@ import kotlinx.coroutines.*
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=8.dp,
             bottom=if(footer==null)maxOf(bottom,20.dp) else 20.dp),Arrangement.spacedBy(18.dp),content=body)
         if(footer!=null)Box(Modifier.fillMaxWidth().padding(start=20.dp,end=20.dp,top=12.dp,bottom=maxOf(24.dp,bottom))){footer()}
+    }
+}
+
+@Composable internal fun ProtectEditor(){
+    val editors=LocalEditors.current
+    DisposableEffect(editors) {
+        val owner=Any()
+        editors?.add(owner)
+        onDispose { editors?.remove(owner) }
     }
 }

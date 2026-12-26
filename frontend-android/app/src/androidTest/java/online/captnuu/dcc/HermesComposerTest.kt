@@ -86,11 +86,16 @@ class HermesComposerTest {
         assertEquals(TextRange(2,7),compose.onNodeWithTag("hermes-chat-editor").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
         compose.onNodeWithContentDescription("Close chat").performClick();openChat()
         assertEquals(TextRange(2,7),compose.onNodeWithTag("hermes-chat-editor").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        compose.waitUntil(5000){compose.onNodeWithTag("hermes-chat").fetchSemanticsNode().config[HermesChatImeBottom]>0}
         pressAndroidBack()
         compose.waitUntil(5000){compose.onNodeWithTag("hermes-chat").fetchSemanticsNode().config[HermesChatImeBottom]==0}
         compose.onNodeWithTag("hermes-chat").assertIsDisplayed()
         assertEquals(TextRange(2,7),compose.onNodeWithTag("hermes-chat-editor").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
-        pressAndroidBack();compose.onNodeWithTag("hermes-chat").assertIsDisplayed()
+        pressAndroidBack();compose.onNodeWithTag("hermes-chat").assertDoesNotExist();openChat()
+        compose.waitUntil(5000){compose.onNodeWithTag("hermes-chat").fetchSemanticsNode().config[HermesChatImeBottom]>0}
+        assertEquals(TextRange(2,7),compose.onNodeWithTag("hermes-chat-editor").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        pressAndroidBack()
+        compose.waitUntil(5000){compose.onNodeWithTag("hermes-chat").fetchSemanticsNode().config[HermesChatImeBottom]==0}
         compose.onNodeWithTag("hermes-chat-editor").performTouchInput{click()}
         compose.waitUntil(5000){compose.onNodeWithTag("hermes-chat").fetchSemanticsNode().config[HermesChatImeBottom]>0}
         assertEquals(TextRange(2,7),compose.onNodeWithTag("hermes-chat-editor").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])

@@ -39,7 +39,7 @@ internal fun TabHeader(
     canCreate: Boolean = true,
     statusInset: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
     changeMonth: ((Long) -> Unit)? = null,
-    createLabel:String="New project",sync:(()->Unit)?=null
+    createLabel:String="New project",sync:(()->Unit)?=null, todayAction:(()->Unit)?=null
 ) {
     val c = LocalDccColors.current
     Row(
@@ -62,6 +62,7 @@ internal fun TabHeader(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if(todayAction!=null)TodayButton(todayAction)
             if (changeMonth != null) {
                 RoundAction(R.drawable.dcc_back, "Previous month") { changeMonth(-1) }
                 RoundAction(R.drawable.dcc_next, "Next month") { changeMonth(1) }
@@ -69,5 +70,13 @@ internal fun TabHeader(
             if (newProject != null) RoundAction(R.drawable.dcc_plus, createLabel, canCreate, newProject)
             RoundAction(R.drawable.dcc_gear, "Settings", onClick = onSettings)
         }
+    }
+}
+
+@Composable internal fun TodayButton(click:()->Unit) {
+    val c=LocalDccColors.current
+    Box(Modifier.heightIn(min=44.dp).background(c.acs,CircleShape).dccPress(CircleShape,onClick=click)
+        .padding(horizontal=16.dp),Alignment.Center) {
+        Text("Today",Modifier.lineBox(fig(14,700),14f),c.ink,style=fig(14,700))
     }
 }

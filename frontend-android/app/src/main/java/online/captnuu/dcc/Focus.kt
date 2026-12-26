@@ -115,7 +115,8 @@ import kotlin.math.roundToInt
   if(i in steps.indices&&to in steps.indices&&to!=i)steps=steps.toMutableList().apply{add(to,removeAt(i))}
  }
  val items=steps.map{it.second}
- SideEffect{dirty(focus!=timer.focus||rest!=timer.rest||items!=timer.steps||name.isNotBlank()||minutes!="15")}
+ val changed=focus!=timer.focus||rest!=timer.rest||items!=timer.steps||name.isNotBlank()||minutes!="15"
+ SideEffect{dirty(changed)}
  SheetBody("Set up your session",close){
   Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
    @Composable fun RowScope.duration(label:String,value:Int,max:Int,change:(Int)->Unit){
@@ -164,7 +165,7 @@ import kotlin.math.roundToInt
    }}
   }
   Row(Modifier.fillMaxWidth().background(c.sf2,RoundedCornerShape(14.dp)).padding(horizontal=10.dp),Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
-   BasicTextField(name,{name=it},Modifier.weight(1f).semantics{contentDescription="Mini timer name"},singleLine=true,textStyle=fig(15).copy(color=c.ink),
+   BasicTextField(name,{name=it},Modifier.weight(1f).semantics{contentDescription="Mini timer name"},keyboardOptions=sentenceKeyboard,singleLine=true,textStyle=fig(15).copy(color=c.ink),
     decorationBox={inner->if(name.isEmpty())Text("Add a step",style=fig(15),color=c.mu);inner()})
    BasicTextField(minutes,{minutes=it.filter(Char::isDigit).take(3)},Modifier.width(36.dp).semantics{contentDescription="Minutes (1–120)"},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,textStyle=fig(15).copy(color=c.ink))
    Text("min",style=fig(14),color=c.mu)

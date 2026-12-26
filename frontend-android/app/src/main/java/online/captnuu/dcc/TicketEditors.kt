@@ -81,7 +81,7 @@ internal class CommentDraft {
  val c=LocalDccColors.current
  Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
   BasicTextField(text,{draft.text=it;draft.id=UUID.randomUUID().toString()},Modifier.weight(1f).background(c.sf2,CircleShape).heightIn(min=48.dp).padding(horizontal=16.dp).semantics{contentDescription="Add a comment"},
-   enabled=enabled&&!busy,maxLines=5,textStyle=fig(15).copy(color=c.ink),cursorBrush=SolidColor(c.ac),decorationBox={editor->
+   keyboardOptions=sentenceKeyboard,enabled=enabled&&!busy,maxLines=5,textStyle=fig(15).copy(color=c.ink),cursorBrush=SolidColor(c.ac),decorationBox={editor->
     Box(contentAlignment=Alignment.CenterStart){if(text.isEmpty())Text("Add a comment",color=c.mu,style=fig(15));editor()}
    })
   Box(Modifier.size(48.dp).dccPress(CircleShape,enabled&&!busy&&text.isNotBlank()){

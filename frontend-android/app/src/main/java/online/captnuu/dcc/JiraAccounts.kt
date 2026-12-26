@@ -101,7 +101,7 @@ import java.util.UUID
       Text(line,if(i==0)Modifier.dccPress(RectangleShape){uri.openUri("https://id.atlassian.com/manage-profile/security/api-tokens")} else Modifier,c.ink,style=fig(15,line=22.5f))
      }}
     }
-    if(!connected)DccField("Email",email){email=it}
+    if(!connected)DccField("Email",email,keyboard=androidx.compose.foundation.text.KeyboardOptions.Default){email=it}
     DccField("API token",token,placeholder="Paste token",secret=true){token=it}
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
      ActionButton(if(busy)"Checking…" else "Check and save",enabled=online&&!busy){

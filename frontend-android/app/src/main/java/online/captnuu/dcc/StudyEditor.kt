@@ -142,7 +142,7 @@ import java.util.UUID
       DccField("Source text",text,lines=4,enabled=enabled,change=source)
       Text("Check this before pulling topics from it.",color=c.mu,style=fig(13))
      }
-     DccField("Hermes session ID (optional)",session,placeholder="Paste an ID to load that chat",enabled=enabled,change=sessionChange)
+     DccField("Hermes session ID (optional)",session,keyboard=androidx.compose.foundation.text.KeyboardOptions.Default,placeholder="Paste an ID to load that chat",enabled=enabled,change=sessionChange)
      if(session.isNotEmpty())ActionButton("Load selected session",primary=false,enabled=enabled&&Regex("^[a-f0-9]{12,64}$").matches(session),click=load)
     }else{
      Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween){
@@ -157,7 +157,7 @@ import java.util.UUID
        if(edit){
         DccField("Topic",topic.optString("title"),enabled=editable){update("title",it.take(240))}
         DccField("References / definition of done",topic.optString("notes"),lines=3,enabled=editable){update("notes",it.take(4000))}
-        DccField("Total minutes (5–1800)",topic.optString("minutes"),enabled=editable){update("minutes",it.toIntOrNull()?:0)}
+        DccField("Total minutes (5–1800)",topic.optString("minutes"),keyboard=numberKeyboard,enabled=editable){if(it.isEmpty()||it.toIntOrNull()!=null)update("minutes",it.toIntOrNull()?:"")}
         Row{
          ActionButton("Remove topic",primary=false,enabled=editable,danger=true){remove=topic.getString("id")}
          ActionButton("Done",primary=false){edit=false}

@@ -79,6 +79,8 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
     val modalVisibility=LocalHermesModalVisibility.current
     key(state.ownerKey){
         var open by rememberSaveable{mutableStateOf(false)}
+        // Restoring a visible chat after rotation is not a new entrance.
+        var entering by remember{mutableStateOf(false)}
         var continueChoice by remember{mutableStateOf(false)}
         var legacyDetails by remember{mutableStateOf(false)}
         // Covers restored-open composition, owner changes and host disposal in
@@ -94,7 +96,7 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
         val change:(TextFieldValue)->Unit={v->if(!closing.value){start=v.selection.start;end=v.selection.end;composition=v.composition;compositionText=v.text;if(v.text!=text)onEdit(v.text)}}
         val workspaceFocus=LocalFocusManager.current;val keyboard=LocalSoftwareKeyboardController.current
         val list=rememberLazyListState();var displayed by rememberSaveable{mutableStateOf("")}
-        val showChat={if(!open)displayed="";modalVisibility(true);closing.value=false;open=true}
+        val showChat={if(!open){displayed="";entering=true};modalVisibility(true);closing.value=false;open=true}
         val close={closing.value=true;workspaceFocus.clearFocus(force=true);keyboard?.hide();open=false;modalVisibility(false)}
         val canSend=state.storageReady&&!state.busy&&!state.receiptChecking&&text.isNotBlank()
         val send={if(canSend){showChat();if(!state.conversationFirst&&state.available&&(needsHermesClose(state)||repeatsUnconfirmedHermesRequest(state)))continueChoice=true else onSend()}}
@@ -109,7 +111,7 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
             })
         LaunchedEffect(open){if(open)workspaceFocus.clearFocus(force=true)}
         // Reuse the transcript across dialog openings and IME animation frames.
-        val cachedHistory = remember(state.timeline,state.archive,state.receipt,state.conversationFirst,state.historyReady) {
+        val cachedHistory = remember(state.timeline,state.archive,state.receipt,state.conversationFirst,state.historyReady,state.view,state.submitted) {
             lazy { transcript(state) }
         }
         if(open)Dialog(onDismissRequest={},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false,dismissOnClickOutside=false,dismissOnBackPress=false)){
@@ -151,7 +153,7 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
             }
             val chatFocus=LocalFocusManager.current;val chatKeyboard=LocalSoftwareKeyboardController.current
             // Fence synchronous selection-collapse callbacks before clearing focus.
-            val rise = remember { Animatable(0f) }
+            val rise = remember { Animatable(if(entering)0f else 1f) }
             val closeDialog: () -> Unit = {
                 if (!closing.value) {
                     closing.value = true
@@ -167,10 +169,10 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                 keyboardDismissed=true;keyboardHidePending=imeBottom>0||imeTarget>0;restoreMenuKeyboard=false;editorFocusAllowed=false
                 chatKeyboard?.hide()
             }
-            val backDialog={when{legacyDetails->legacyDetails=false;continueChoice->continueChoice=false;confirmRecovery->confirmRecovery=false;confirmClose->confirmClose=false;menuOpen->dismissMenu("back");else->hideEditorKeyboard()}}
+            val backDialog={when{legacyDetails->legacyDetails=false;continueChoice->continueChoice=false;confirmRecovery->confirmRecovery=false;confirmClose->confirmClose=false;menuOpen->dismissMenu("back");imeBottom>0||imeTarget>0->hideEditorKeyboard();else->closeDialog()}}
             val latestClose by rememberUpdatedState(backDialog)
             val dialogView=LocalView.current
-            // Back dismisses transient controls or only the IME, never chat.
+            // Back dismisses transient controls before the IME, then chat.
             // The overlay-priority
             // callback precedes the IME on gesture-back platforms; pre-IME key
             // handling below covers older Android/hardware Back.
@@ -199,7 +201,7 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
             LaunchedEffect(continueChoice,legacyDetails){
                 if(continueChoice||legacyDetails){menuSelection=value.selection;menuSelectionFenced=true;menuHadKeyboard=imeBottom>0;restoreMenuKeyboard=false;editorFocusAllowed=false}
             }
-            LaunchedEffect(imeBottom,imeTarget,menuOpen,confirmClose,confirmRecovery,continueChoice,legacyDetails,windowFocused){
+            LaunchedEffect(imeBottom,imeTarget,editorFocused,menuOpen,confirmClose,confirmRecovery,continueChoice,legacyDetails,windowFocused){
                 if(!menuOpen&&!confirmClose&&!confirmRecovery&&!continueChoice&&!legacyDetails&&windowFocused){
                     if(keyboardDismissed&&imeBottom==0&&imeTarget==0)keyboardHidePending=false
                     if(keyboardDismissed&&!keyboardHidePending&&imeTarget>0){
@@ -210,7 +212,11 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                         menuSelection=value.selection;menuSelectionFenced=true;menuHadKeyboard=false
                         keyboardDismissed=true;keyboardHidePending=imeBottom>0;editorFocusAllowed=false
                     }
-                    if(imeBottom>0)hadEditorIme=true
+                    // Ignore an outgoing window's transient IME insets during rotation.
+                    if(editorFocused && imeBottom>0 && imeTarget==imeBottom){
+                        withFrameNanos {}
+                        hadEditorIme=true
+                    }
                 }
             }
             val editorChange:(TextFieldValue)->Unit={v->
@@ -260,7 +266,10 @@ internal val LocalHermesModalVisibility=staticCompositionLocalOf<(Boolean)->Unit
                     if(!menuOpen&&!confirmClose&&!confirmRecovery&&!continueChoice&&!legacyDetails&&!keyboardDismissed&&!(hadEditorIme&&imeTarget==0&&!restoreMenuKeyboard)&&!closing.value&&windowFocused&&editorFocusAllowed){
                         if(restoreMenuKeyboard&&menuSelectionFenced){start=menuSelection.start;end=menuSelection.end}
                         focus.requestFocus()
-                        if(!requestedKeyboard||restoreMenuKeyboard){chatKeyboard?.show();requestedKeyboard=true}
+                        if(!requestedKeyboard||restoreMenuKeyboard){
+                            chatKeyboard?.show()
+                            requestedKeyboard=true
+                        }
                         restoreMenuKeyboard=false
                     }
                 }

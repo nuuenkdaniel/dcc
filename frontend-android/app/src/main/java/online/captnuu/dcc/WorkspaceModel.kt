@@ -35,7 +35,7 @@ internal const val MAIL_MAX_WIRE_BYTES = MAIL_MAX_DECODED_BYTES * 6 + 4096 // bo
 internal const val MAIL_CACHE_AUTHORITY_FILE = "mail-read-owner.enc"
 data class WorkspaceState(val restoring:Boolean=false,val restorePending:Boolean=false,val signedIn:Boolean=false,val busy:Boolean=false,val notice:String="Sign in to connect to your workspace.",val pending:List<String> = emptyList(),val snapshots:Map<String,String> = emptyMap(),val online:Boolean=false,val legacyDrafts:List<String> = emptyList(),val failedWrite:String?=null,val reconnecting:Boolean=false,
     val refreshing:Boolean=false,val mailList:String?=null,val marking:Set<String> = emptySet(),
-    val confirmedMarks:Map<String,Boolean> = emptyMap())
+    val confirmedMarks:Map<String,Boolean> = emptyMap(),val importanceFailure:String?=null)
 
 internal fun WorkspaceState.refreshConnection(failed: Boolean): WorkspaceState =
     copy(reconnecting = failed && (signedIn || restorePending))
@@ -841,7 +841,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
     fun feedback(id:String,important:Boolean) {
         val fence=hermes.ownerFence()?:return
         if(id in mutable.value.marking)return
-        mutable.value=mutable.value.copy(marking=mutable.value.marking+id)
+        mutable.value=mutable.value.copy(marking=mutable.value.marking+id,importanceFailure=null)
         action {
             try {
                 request("/api/v1/mail/feedback",JSONObject().put("id",id).put("important",important),fence)
@@ -854,7 +854,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
                 }
             } catch(e:CancellationException){throw e}
             catch(_:Exception){
-                if(mailFenceCurrent(fence))mutable.value=mutable.value.copy(notice="Couldn’t save importance. Please try again.")
+                if(mailFenceCurrent(fence))mutable.value=mutable.value.copy(importanceFailure=id,notice="Couldn’t save importance. Please try again.")
             } finally {
                 if(mailFenceCurrent(fence))mutable.value=mutable.value.copy(marking=mutable.value.marking-id)
             }

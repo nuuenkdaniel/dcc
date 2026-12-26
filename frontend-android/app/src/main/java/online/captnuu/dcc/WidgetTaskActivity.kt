@@ -109,7 +109,7 @@ class WidgetTaskActivity : ComponentActivity() {
     .background(c.sf2,androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).focusRequester(focus),
     enabled=ready,singleLine=true,textStyle=fig(16).copy(color=c.ink),
     cursorBrush=androidx.compose.ui.graphics.SolidColor(c.ac),
-    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={submit()}),
+    keyboardOptions=sentenceKeyboard.copy(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={submit()}),
     decorationBox={editor->Box(Modifier.heightIn(min=52.dp).padding(horizontal=14.dp),androidx.compose.ui.Alignment.CenterStart){
      if(title.isEmpty())Text("Task title",color=c.mu,style=fig(16))
      editor()

@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.*
    Text(if(reconnect)"You’re still signed in on this phone. Check your connection, then try again." else "Sign in to load your workspace.",color=c.mu,style=fig(15))
   }
   if(!reconnect)Column(verticalArrangement=Arrangement.spacedBy(16.dp)){
-   DccField("Username",username,enabled=enabled){username=it}
+   DccField("Username",username,keyboard=androidx.compose.foundation.text.KeyboardOptions.Default,enabled=enabled){username=it}
    DccField("Password",password,enabled=enabled,secret=true){password=it}
   }
   Column(verticalArrangement=Arrangement.spacedBy(10.dp)){

@@ -56,7 +56,7 @@ internal fun calendarSources(state:WorkspaceState)=state.snapshots["calendar"]?.
         },{save()},{confirm=true},{preparing=true})
  }
  if(confirm)EditorOverlay(true,false,{confirm=false}){
-    DeleteEventSheet(form,it){confirm=false;save(true)}
+    DeleteEventSheet(form,it,repeating=event!=null&&repeatingEvent(event,workspaceSnapshot(state,"calendar").optJSONArray("events").objects())){confirm=false;save(true)}
  }
  if(preparing&&event!=null)StudyEditor(state,event,model){preparing=false}
 }
@@ -65,9 +65,9 @@ internal data class EventForm(val title:String,val location:String,val descripti
     val start:String,val end:String,val calendar:String)
 
 @Composable internal fun DeleteEventSheet(form:EventForm,close:()->Unit,
-    inset:Dp=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),delete:()->Unit){
+    inset:Dp=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),repeating:Boolean=false,delete:()->Unit){
     SheetBody("Delete this event?",close,inset=inset){
-        Text("${form.title} on ${runCatching{LocalDate.parse(form.start.take(10)).label("EEE, MMM d")}.getOrDefault(form.start)} will be cancelled. Other weeks stay on your calendar.",
+        Text("${form.title} on ${runCatching{LocalDate.parse(form.start.take(10)).label("EEE, MMM d")}.getOrDefault(form.start)} will be cancelled."+if(repeating)" Other weeks stay on your calendar." else "",
             style=fig(15,line=22.5f),color=LocalDccColors.current.ink)
         Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)){
             ActionButton("Keep it",Modifier.weight(1f),primary=false,click=close)
@@ -86,26 +86,59 @@ internal data class EventForm(val title:String,val location:String,val descripti
         Column(modifier,Arrangement.spacedBy(6.dp)){
             Label(name)
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp).dccPress(RoundedCornerShape(14.dp),enabled,onClick=click)
-                .background(c.sf2).padding(horizontal=14.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
+                .background(c.sf2).padding(horizontal=14.dp),Arrangement.spacedBy(10.dp),Alignment.CenterVertically){
                 Glyph(icon,20,c.ac)
-                Text(value,color=c.ink,style=fig(16,500,true))
+                Text(value,Modifier.lineBox(fig(15,600,true),15f),color=c.ink,style=fig(15,600,true))
             }
         }
     }
-    Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)){
-        Picker(Modifier.weight(1f),label,date.label(if(date.year==LocalDate.now().year)"EEE, MMM d" else "EEE, MMM d, yyyy"),R.drawable.dcc_cal){
+    @Composable fun DateField(modifier:Modifier) {
+        Picker(modifier,label,date.label(if(date.year==LocalDate.now().year)"EEE, MMM d" else "EEE, MMM d, yyyy"),R.drawable.dcc_cal){
             DatePickerDialog(context,{_,y,m,d->update(LocalDate.of(y,m+1,d).toString()+if(allDay)"" else "T$time")},date.year,date.monthValue-1,date.dayOfMonth).show()
         }
-        if(!allDay)Picker(Modifier.width(120.dp),"Time",time.toString().take(5),R.drawable.dcc_timer){
-            TimePickerDialog(context,{_,h,m->update(date.atTime(h,m).toString())},time.hour,time.minute,true).show()
+    }
+    @Composable fun Clock(modifier:Modifier) {
+        Picker(modifier,"Time",time.clockLabel(),R.drawable.dcc_timer){
+            TimePickerDialog(context,{_,h,m->update(date.atTime(h,m).toString())},time.hour,time.minute,false).show()
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if(!allDay && maxWidth < 300.dp*androidx.compose.ui.platform.LocalDensity.current.fontScale)
+            Column(verticalArrangement=Arrangement.spacedBy(10.dp)){DateField(Modifier.fillMaxWidth());Clock(Modifier.fillMaxWidth())}
+        else Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)){
+            DateField(Modifier.weight(1f))
+            if(!allDay) Clock(Modifier.width(136.dp))
         }
     }
 }
+
+internal fun LocalTime.clockLabel()=format(java.time.format.DateTimeFormatter.ofPattern("h:mm a",java.util.Locale.US))
+internal fun repeatingEvent(event:JSONObject,events:List<JSONObject>):Boolean {
+    if(!event.isNull("recurrenceId")&&event.optString("recurrenceId").isNotBlank())return true
+    return !event.isNull("uid")&&event.optString("uid").isNotBlank()&&events.any{
+        it.optString("id")!=event.optString("id") && it.optString("calendarId")==event.optString("calendarId") &&
+            it.optString("uid")==event.optString("uid")
+    }
+}
+internal fun EventForm.moveStart(value:String,zone:ZoneId=ZoneId.systemDefault()):EventForm {
+    val moved=runCatching {
+        if(allDay)LocalDate.parse(end).plusDays(LocalDate.parse(value).toEpochDay()-LocalDate.parse(start).toEpochDay()).toString()
+        else {
+            fun at(s:String)=LocalDateTime.parse(s).atZone(zone)
+            at(value).plus(Duration.between(at(start),at(end))).toLocalDateTime().toString()
+        }
+    }.getOrDefault(end)
+    return copy(start=value,end=moved)
+}
+internal fun lastDay(exclusive:String)=LocalDate.parse(exclusive).minusDays(1).toString()
+internal fun afterLast(day:String)=LocalDate.parse(day).plusDays(1).toString()
 
 @Composable internal fun EventPage(form:EventForm,options:List<Pair<String,String>>,source:String?,readOnly:Boolean,
     enabled:Boolean,error:String,close:()->Unit,change:(EventForm)->Unit,save:()->Unit,delete:()->Unit,prepare:()->Unit,
     top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),bottom:Dp=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()){
     val c=LocalDccColors.current
+    var oldStart by rememberSaveable{mutableStateOf("09:00")}
+    var oldEnd by rememberSaveable{mutableStateOf("10:00")}
     val edit=source!=null
     val canEdit=!readOnly && enabled
     FullPage(if(readOnly)"Event" else if(edit)"Edit event" else "New event",close,top=top,bottom=bottom,
@@ -118,13 +151,17 @@ internal data class EventForm(val title:String,val location:String,val descripti
         }
         Box(Modifier.background(c.sf,RoundedCornerShape(20.dp)).padding(horizontal=16.dp,vertical=6.dp)){
             ToggleRow("All day",form.allDay,enabled=canEdit){active->
-                val day=runCatching{LocalDate.parse(form.start.take(10))}.getOrNull()?:return@ToggleRow
-                change(form.copy(allDay=active,start=if(active)day.toString() else "${day}T09:00",
-                    end=if(active)day.plusDays(1).toString() else "${day}T10:00"))
+                if(active){
+                    oldStart=form.start.substringAfter("T")
+                    oldEnd=form.end.substringAfter("T")
+                    change(form.copy(allDay=true,start=form.start.take(10),end=afterLast(form.end.take(10))))
+                }else change(form.copy(allDay=false,start=form.start+"T"+oldStart,end=lastDay(form.end)+"T"+oldEnd))
             }
         }
-        EventTime("Starts",form.start,form.allDay,canEdit){change(form.copy(start=it))}
-        EventTime(if(form.allDay)"Ends (exclusive)" else "Ends",form.end,form.allDay,canEdit){change(form.copy(end=it))}
+        EventTime(if(form.allDay)"First day" else "Starts",form.start,form.allDay,canEdit){change(form.moveStart(it))}
+        EventTime(if(form.allDay)"Last day" else "Ends",if(form.allDay)lastDay(form.end) else form.end,form.allDay,canEdit){
+            change(form.copy(end=if(form.allDay)afterLast(it) else it))
+        }
         DccField("Location",form.location,placeholder="Add a place",enabled=canEdit){change(form.copy(location=it))}
         DccField("Description",form.description,placeholder="Add details",lines=3,enabled=canEdit){change(form.copy(description=it))}
         if(edit)Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp)){

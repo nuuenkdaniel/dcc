@@ -90,7 +90,7 @@ class MorningDeviceTest {
             }
             for (name in listOf("Setting","SettingLight")) {
                 compose.runOnIdle { dark = name=="Setting" }
-                compose.onNodeWithText("Every day at 07:30").assertIsDisplayed()
+                compose.onNodeWithText("Every day at 7:30 AM").assertIsDisplayed()
                 val image=compose.onNodeWithTag("capture").captureToImage().asAndroidBitmap()
                 File(compose.activity.filesDir,"$name.png").outputStream().use {
                     image.compress(Bitmap.CompressFormat.PNG,100,it)

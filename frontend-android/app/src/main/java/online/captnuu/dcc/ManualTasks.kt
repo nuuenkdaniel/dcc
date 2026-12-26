@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
  val pendingIds=records.pending
  val online=state.online&&state.snapshots.containsKey("task")&&model!=null
  var title by rememberSaveable(date){mutableStateOf("")}
+ if(title.isNotBlank())ProtectEditor()
  var error by rememberSaveable{mutableStateOf("")}
  var editing by rememberSaveable{mutableStateOf<String?>(null)}
 
@@ -66,13 +67,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
     if(row.planned) actions[row.id]?.let { onComplete(it,!row.completed) }
     else find(row.id)?.let { save(JSONObject(it.toString()).put("completed",!row.completed)) }
   },edit={row ->
-    if(row.planned) stepId=row.id else if(online)editing=find(row.id)?.toString()
-  },offline=state.signedIn&&!state.online&&state.snapshots.isNotEmpty())
+    if(online&&row.planned) stepId=row.id else if(online)editing=find(row.id)?.toString()
+  },offline=(state.restorePending||state.signedIn&&!state.online)&&state.snapshots.isNotEmpty())
   stepId?.let { actions[it] }?.let { entry ->
    val group=day.groups.firstOrNull{group->group.steps.any{it.id==stepId}}
    PlannedEditor(entry,group?.title.orEmpty(),model){stepId=null}
   }
-  if(!online&&!state.signedIn)Text("Connect to make changes",style=MaterialTheme.typography.bodySmall)
+  if(!online&&!state.signedIn&&!state.restorePending)Text("Connect to make changes",style=MaterialTheme.typography.bodySmall)
   LaunchedEffect(reviewFailed,failed?.optString("id")){if(reviewFailed && failed!=null){editing=failed.toString();reviewed()}}
   if(legacy.isNotEmpty()||records.localDeletes>0){
    MotionTextButton(onClick={review=!review}){Text("Review previous device tasks")}
