@@ -558,6 +558,17 @@ class WorkspaceModel internal constructor(application:Application,private val de
         if (mutable.value.signedIn) mutable.value = mutable.value.refreshConnection(connectionFailed)
         checkWorkspaceWrites()
     }
+    internal suspend fun jiraRefresh(){
+        val fence=hermes.ownerFence()?:return
+        if(mutable.value.online&&hermes.isCurrent(fence))refreshDataset("jira",fence)
+    }
+    internal suspend fun jira(path:String,body:JSONObject?=null):JSONObject{
+        val fence=checkNotNull(hermes.ownerFence())
+        check(mutable.value.online&&mutable.value.signedIn)
+        val raw=request("/api/v1/jira"+path,body,fence)
+        check(hermes.isCurrent(fence))
+        return withContext(Dispatchers.Default){JSONObject(raw)}
+    }
     suspend fun api(path:String,body:JSONObject?=null):JSONObject {
         require(path.startsWith("/api/v1/"))
         return JSONObject(request(path,body))

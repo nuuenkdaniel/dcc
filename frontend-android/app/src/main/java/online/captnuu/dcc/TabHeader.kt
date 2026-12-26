@@ -38,7 +38,8 @@ internal fun TabHeader(
     newProject: (() -> Unit)? = null,
     canCreate: Boolean = true,
     statusInset: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
-    changeMonth: ((Long) -> Unit)? = null
+    changeMonth: ((Long) -> Unit)? = null,
+    createLabel:String="New project",sync:(()->Unit)?=null
 ) {
     val c = LocalDccColors.current
     Row(
@@ -53,7 +54,11 @@ internal fun TabHeader(
                 val style = DccType.fig(14, 19.6f, 400).copy(
                     textMotion = androidx.compose.ui.text.style.TextMotion.Animated
                 )
-                Text(subtitle, Modifier.lineBox(style, 14f), c.mu, style = style)
+                if(sync==null)Text(subtitle, Modifier.lineBox(style, 14f), c.mu, style = style)
+                else Row(Modifier.dccPress(CircleShape,onClick=sync),Arrangement.spacedBy(6.dp),Alignment.CenterVertically){
+                    Text(subtitle, Modifier.lineBox(style,14f),c.mu,style=style)
+                    Glyph(R.drawable.dcc_refresh,16,c.mu)
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -61,7 +66,7 @@ internal fun TabHeader(
                 RoundAction(R.drawable.dcc_back, "Previous month") { changeMonth(-1) }
                 RoundAction(R.drawable.dcc_next, "Next month") { changeMonth(1) }
             }
-            if (newProject != null) RoundAction(R.drawable.dcc_plus, "New project", canCreate, newProject)
+            if (newProject != null) RoundAction(R.drawable.dcc_plus, createLabel, canCreate, newProject)
             RoundAction(R.drawable.dcc_gear, "Settings", onClick = onSettings)
         }
     }

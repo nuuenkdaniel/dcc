@@ -41,6 +41,14 @@ fun projectFieldError(title:String,deadline:String,minutes:String):String? = whe
 fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("title","").put("kind","project").put("category","school").put("description","").put("deadline","").put("importance",2).put("remainingMinutes",60).put("progress","").put("status","active").put("resources",JSONArray())
 
 @Composable fun ProjectPage(state:WorkspaceState,model:WorkspaceModel?,refresh:()->Unit,complete:(JSONObject,Boolean)->Unit,onSettings:()->Unit={}) {
+ val prefs=LocalContext.current.getSharedPreferences("dcc-ticket-view",0)
+ var tickets by rememberSaveable{mutableStateOf(prefs.getBoolean("tickets",false))}
+ var initial by rememberSaveable{mutableStateOf("")}
+ fun side(value:Boolean){tickets=value;prefs.edit().putBoolean("tickets",value).apply()}
+ if(tickets){
+  TicketPage(state,model,{side(false)},onSettings,initial){initial=""}
+  return
+ }
  val planner=remember(state.snapshots["planner"],state.pending){workspaceSnapshot(state,"planner")}
  var filter by rememberSaveable {mutableStateOf("active")}
  var draft by rememberSaveable {mutableStateOf<String?>(null)}
@@ -64,11 +72,11 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
   }
   if(message.isNotBlank())Text(message,style=fig(14),color=LocalDccColors.current.mu)
   ProjectList(planner,projects,filter,{filter=it},onSettings,{version=0;draft=newProjectDraft().toString()},
-   enabled,{message="";selected=it},{menu=it})
+   enabled,{message="";selected=it},{menu=it},tickets={side(true)})
  }
  entry(selected)?.let{e->
   EditorOverlay(false,false,{selected=null}){close->
-   ProjectDetail(e,planner,enabled,close,{edit(e)},{menu=selected},complete,feedback=message)
+   ProjectDetail(e,planner,enabled,close,{edit(e)},{menu=selected},complete,feedback=message,openTicket={initial=it;side(true)})
   }
  }
  entry(menu)?.let{e->
@@ -148,7 +156,7 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
 
 @Composable internal fun ProjectList(planner:JSONObject,projects:List<JSONObject>,filter:String,change:(String)->Unit,settings:()->Unit,
  create:()->Unit,enabled:Boolean,open:(String)->Unit,menu:(String)->Unit,today:LocalDate=LocalDate.now(),
- top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding()){
+ top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),tickets:(()->Unit)?=null){
  val c=LocalDccColors.current
  val shape=RoundedCornerShape(20.dp)
  val active=planner.optJSONArray("projects").objects().count{it.getJSONObject("data").optString("status")=="active"}
@@ -157,6 +165,10 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
    Column {
     TabHeader("Projects","$active active",settings,create,enabled,top)
     Spacer(Modifier.height(4.dp))
+    if(tickets!=null){
+     Segment(listOf("Projects","Tickets"),0){if(it==1)tickets()}
+     Spacer(Modifier.height(16.dp))
+    }
     val options=listOf("active","complete","all")
     Segment(options.map{it.cap()},options.indexOf(filter),"project-filter-"){change(options[it])}
    }
@@ -216,7 +228,7 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
 }
 
 @Composable internal fun ProjectDetail(entry:JSONObject,planner:JSONObject,enabled:Boolean,close:()->Unit,edit:()->Unit,menu:()->Unit,
- complete:(JSONObject,Boolean)->Unit,today:LocalDate=LocalDate.now(),top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),feedback:String=""){
+ complete:(JSONObject,Boolean)->Unit,today:LocalDate=LocalDate.now(),top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),feedback:String="",openTicket:((String)->Unit)?=null){
  val c=LocalDccColors.current
  val d=entry.getJSONObject("data")
  val tasks=remember(planner,d){projectTasks(planner,d)}
@@ -265,8 +277,8 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
         val uri=androidx.compose.ui.platform.LocalUriHandler.current
         val ticket=a.getString("jiraKey")
         val site=a.getString("jiraSite")
-        MotionTextButton(onClick={uri.openUri("https://$site.atlassian.net/browse/$ticket")}){
-         Text("Jira · $ticket · "+a.optString("title"))
+        MotionTextButton(onClick={openTicket?.invoke("$site:$ticket")?:uri.openUri("https://$site.atlassian.net/browse/$ticket")}){
+         Text(listOf("Jira",ticket,a.optString("jiraStatus"),a.optString("title")).filter{it.isNotBlank()}.joinToString(" · "))
         }
        }else{
         val origin=if(a.optString("source")=="manual-project"&&a.optString("origin")!="hermes")"Manual" else "Hermes"
