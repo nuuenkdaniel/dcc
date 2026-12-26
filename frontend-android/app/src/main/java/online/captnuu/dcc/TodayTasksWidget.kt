@@ -22,6 +22,11 @@ import org.json.JSONObject
 import java.time.LocalDate
 
 class DccApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        MorningAlarm.schedule(this)
+    }
+
     val workspace by lazy {
         WorkspaceModel(this).also { model ->
             CoroutineScope(Dispatchers.Main.immediate).launch {

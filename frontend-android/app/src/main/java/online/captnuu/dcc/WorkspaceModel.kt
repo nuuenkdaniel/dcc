@@ -507,11 +507,11 @@ class WorkspaceModel internal constructor(application:Application,private val de
         return try{refreshDataset("planner",plan.fence);result}
         catch(e:Exception){"$result Refresh to see the latest tasks."}
     }
-    private suspend fun refreshDataset(name:String,fence:HermesOwnerFence?=hermes.ownerFence()){
+    private suspend fun refreshDataset(name:String,fence:HermesOwnerFence?=hermes.ownerFence(),bounded:Boolean=false){
         val path=when(name){"task"->"/api/v1/planner/manual-tasks";"mail"->"/api/v1/mail/page";else->"/api/v1/$name/snapshot"}
         val generation=(readGenerations[name]?:0L)+1
         readGenerations[name]=generation
-        val raw=request(path,ownerFence=fence)
+        val raw=request(path,ownerFence=fence,boundedRead=bounded)
         if(name=="task")parseManualTaskReadback(JSONObject(raw))
         if(readGenerations[name]==generation&&(fence==null||hermes.isCurrent(fence)) && cacheSnapshot(name,raw)){
             if(name in morningSources && dependencies.registerConnectivity){
@@ -525,6 +525,30 @@ class WorkspaceModel internal constructor(application:Application,private val de
     }
     fun saveManualTask(expected:JSONObject?,task:JSONObject):String =
         submitWorkspaceWrite("/api/v1/planner/manual-tasks",JSONObject().put("expected",expected?:JSONObject.NULL).put("task",task))
+
+    internal fun morningOwner():String? = if(sessions.hasSession()) receiptOwner ?: readMailReadAuthority() else null
+
+    internal suspend fun refreshMorning() {
+        // A cold launch already runs restoreSession and refreshAll.
+        if (mutable.value.restoring) {
+            state.first { !it.restoring }
+            return
+        }
+        if (morningOwner() == null) return
+        if (!mutable.value.signedIn) {
+            refresh()
+            state.first { !it.busy }
+            return
+        }
+        val fence = hermes.ownerFence() ?: return
+        kotlinx.coroutines.coroutineScope {
+            for (name in morningSources) launch {
+                try { refreshDataset(name, fence, bounded = true) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Fallback per dataset. */ }
+            }
+        }
+    }
 
     internal fun widgetOwner():String? {
         if(!sessions.hasSession())return null
