@@ -248,6 +248,9 @@
   font-weight: 500;
 }
 .jira .jchoices .current {
+  opacity: 1;
+  color: var(--jink);
+  font-size: 15px;
   background: var(--jsf2);
   font-weight: 700;
 }

@@ -314,3 +314,25 @@ test('early and late hours, overlaps and midnight clipping', async ({ page }) =>
   await expect(night).toContainText('Dec 26')
   expect((await night.boundingBox())!.height).toBe(50)
 })
+
+for (const width of [1440, 390]) {
+  test('ticket header targets at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await setup(page, 'Tickets')
+    await show(page, 'Tickets')
+    const settings = page.locator('.jira .settings-link')
+    const create = page.getByRole('button', { name: 'New ticket' })
+    await expect(create).toBeEnabled()
+    const box = (await create.boundingBox())!
+    if (width === 1440) {
+      await expect(settings).toBeHidden()
+      await page.mouse.click(box.x + box.width - 10, box.y + box.height / 2)
+      await expect(page.getByRole('dialog', { name: 'New ticket' })).toBeVisible()
+    } else {
+      await expect(settings).toBeVisible()
+      const link = (await settings.boundingBox())!
+      expect(link.x >= box.x + box.width || box.x >= link.x + link.width ||
+        link.y >= box.y + box.height || box.y >= link.y + link.height).toBeTruthy()
+    }
+  })
+}
