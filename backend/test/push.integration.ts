@@ -34,7 +34,7 @@ test('FCM workspace isolation, Jira baselines, retries, rotation and invalidatio
     if(failed)throw Error('no connection')
     const project={id:'100',key:'J',name:site}
     return {projects:[project],tickets:ids.map(id=>({id,key:'J-'+id,title:'Private title',project}))}
-   },true)
+   },true,async url=>String(url).endsWith('tenant_info')?Response.json({cloudId:'12345678-1234-1234-1234-123456789012'}):String(url).endsWith('myself')?Response.json({accountId:'test'}):new Response(null,{status:403}))
   })
   const post=(path:string,payload:Record<string,unknown>,cookie='')=>app.inject({method:'POST',url:'/api/v1/'+path,headers:{origin,cookie},payload})
   const login=()=>post('auth/login',{username:auth.username,password:auth.password})

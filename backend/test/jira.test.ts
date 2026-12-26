@@ -57,7 +57,7 @@ test('repeated sync preserves project names, categories and the last complete ti
   if(offline)throw Error()
   const project={id:'1',key:'TEST',name:site}
   return {projects:[project],tickets:[{project,id:'2',key:'TEST-2',title:'Test'}]}
- })
+ },false,async url=>String(url).endsWith('tenant_info')?Response.json({cloudId:'12345678-1234-1234-1234-123456789012'}):String(url).endsWith('myself')?Response.json({accountId:'test'}):new Response(null,{status:403}))
  const post=(site:string,fields={})=>app.inject({method:'POST',url:'/api/v1/jira',payload:{site,...fields}})
  try{
   for(const site of ['issretail','workitsbu','meet-pebble']){
