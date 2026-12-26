@@ -1,0 +1,20 @@
+.narrow{display:none!important}
+.in .chip{font-size:14px}
+.mail-page .list{gap:12px}
+.mail-page .email-card{display:flex;width:100%;border-radius:14px;text-align:left;align-items:start;padding:12px;gap:12px;background:none;border:none;box-shadow:none;margin:0 0 2px}
+.email-card .dot{margin-top:8px}
+.email-card .row>.fill{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.email-card small,.brief-item small{font:400 13px/1.4 Figtree;color:var(--mu)}
+.email-card .row+.row{margin-top:2px;color:var(--mu);font-size:14px;font-weight:400;height:20px}
+.mail-page .email-card[aria-current=true],.mail-summary{background:var(--acs)}
+.mail-summary{padding:14px;border-radius:14px}
+.in .detail{padding:24px}
+.mail-page .brief-item{text-align:left;align-items:start;flex-direction:column;padding:12px 0;border-radius:0;border-bottom:1px solid var(--ln);font-size:16px}
+.mail-page .email-html-frame{width:100%;height:420px;background:#fff;color:#1B1A28;border:0;border-radius:12px}
+.mail-page .email-html-frame-expanded{height:80vh}
+.mail-page .email-body{color:var(--ink);white-space:pre-wrap;font:400 16px/1.5 Figtree}
+.mail-page a{color:var(--ac)}
+.mail-page .email-view-toggle{display:flex;align-self:start;padding:4px;background:var(--sf2);border-radius:99px;margin:0}
+.mail-page .email-view-toggle button{min-height:36px;font-size:14px}
+.mail-page .email-view-toggle button[aria-pressed=true]{background:var(--ac);color:var(--onac)}
+@media(max-width:800px){.md .narrow{display:flex!important}.md{width:100%}}

@@ -1,35 +1,62 @@
 import {useEffect,useState} from 'react'
-import type {Dispatch,SetStateAction} from 'react'
+import {Header,Switcher,Panel,go,useQuery} from './Parts'
+import {Icon} from './TicketIcon'
+import {Mark} from './Mark'
+import './mail.css'
 import {EmailBody} from './EmailBody'
 import {EmailHtmlCacheProvider} from './EmailHtmlCacheProvider'
 import {accountLabel,isImportant,type MailMessage,type MailState} from './useMail'
 
 export function Inbox(props:{mail:MailState}){return <EmailHtmlCacheProvider><InboxContent {...props}/></EmailHtmlCacheProvider>}
 function InboxContent({mail}:{mail:MailState}){
- const selected=new URLSearchParams(location.search).get('message')
- const [account,setAccount]=useState('all'),[search,setSearch]=useState(''),[filter,setFilter]=useState('all'),[opened,setOpened]=useState<Set<string>>(()=>new Set(selected?[selected]:[])),[showCachedOlder,setShowCachedOlder]=useState(false)
+ const selected=useQuery('message')
+ const [account,setAccount]=useState('all'),[search,setSearch]=useState(''),[filter,setFilter]=useState('all'),[showCachedOlder,setShowCachedOlder]=useState(false)
  useEffect(()=>{const timer=window.setTimeout(()=>void mail.setFilters({account,search,important:filter==='important'}),search?250:0);return()=>window.clearTimeout(timer)},[account,filter,mail.setFilters,search])
  const query=search.trim().toLowerCase()
  const rows=mail.snapshot.messages.filter(m=>(account==='all'||m.data.account===account)&&(filter==='all'||filter==='unread'&&m.data.unread||filter==='important'&&isImportant(m))&&(!query||`${m.data.subject} ${m.data.sender}`.toLowerCase().includes(query)))
  const cachedRows=mail.cachedOlderMessages.filter(m=>filter!=='unread'||m.data.unread)
- return <section className="content inbox-view">
-  <header className="topbar"><div><p className="eyebrow">Your messages</p><h1>Inbox</h1></div></header>
-  <p className="local-note" role="status">{mail.message}</p>
-  <details><summary>Mailbox connection</summary>{mail.snapshot.accounts.map(a=><p key={a.account}>{accountLabel(a.account)} · {a.last_success?new Date(a.last_success).toLocaleString():'Initial import pending'}{a.error?' · '+a.error:''}</p>)}</details>
-    <div className="mail-controls"><label>Account<select aria-label="Account" value={account} onChange={e=>{setAccount(e.target.value);setShowCachedOlder(false)}}><option value="all">All accounts</option>{['personal','school','work'].map(a=><option key={a} value={a}>{accountLabel(a)}</option>)}</select></label><label>Show<select value={filter} onChange={e=>{setFilter(e.target.value);setShowCachedOlder(false)}}><option value="all">All messages</option><option value="unread">Unread</option><option value="important">Important</option></select></label><input aria-label="Search emails" placeholder="Search emails" value={search} onChange={e=>{setSearch(e.target.value);setShowCachedOlder(false)}}/></div>
-    <p className="local-note">{filter==='unread'?`${rows.length} loaded unread`:`${mail.total} current mailbox messages`} · Opening mail here does not mark it read in your mailbox.</p>
-  {rows.length===0&&<div className="card empty-state"><p>No matching emails</p><small>Initial import includes the past 30 days of Inbox messages. Synced history is retained.</small></div>}
-     {rows.map(m=><MessageCard key={m.data.id} mail={mail} message={m} opened={opened} setOpened={setOpened}/>)}
-    {mail.snapshot.messages.length<mail.total&&<button className="secondary-action" disabled={mail.loadingMore} onClick={()=>void mail.loadMore()}>{mail.loadingMore?'Loading…':'Load more'}</button>}
-    {cachedRows.length>0&&<section className="cached-mail" aria-label="Cached older mail"><button type="button" className="secondary-action" aria-expanded={showCachedOlder} onClick={()=>setShowCachedOlder(value=>!value)}>{showCachedOlder?'Hide':'Show'} cached older mail ({cachedRows.length})</button><p className="local-note">Saved on this device from the previous mailbox cache. These messages are separate from the current server count and may no longer be present online.</p>{showCachedOlder&&cachedRows.map(m=><MessageCard key={m.data.id} mail={mail} message={m} opened={opened} setOpened={setOpened}/>)}</section>}
-   </section>
+
+ const more=mail.snapshot.messages.length<mail.total
+ const current=[...mail.snapshot.messages,...mail.snapshot.briefing,...cachedRows].find(m=>m.data.id===selected)
+ const unread=mail.snapshot.messages.filter(m=>m.data.unread).length
+ const checks=mail.snapshot.accounts.flatMap(a=>a.last_success?[Date.parse(a.last_success)]:[]).filter(Number.isFinite)
+ const line=unread+(more?'+':'')+' unread'+(checks.length?' · checked '+Math.max(0,Math.floor((Date.now()-Math.min(...checks))/60000))+' min ago':'')
+ const open=(id:string)=>go('/inbox?message='+encodeURIComponent(id))
+ const card=(m:MailMessage)=><button key={m.data.id} className="email-card" aria-current={selected===m.data.id} onClick={()=>open(m.data.id)}>
+ <i className="dot" style={{background:'var(--'+m.data.account+',var(--ac))'}}/><span className="fill"><span className="row"><span className="fill" style={{fontWeight:m.data.unread?700:500}}>{sender(m)}</span><small>{when(m)}</small></span>
+ <span className="row"><span className="fill">{m.data.subject||'(no subject)'}</span>{!!m.data.attachments?.length&&<Icon name="clip" size={16}/>}{isImportant(m)&&<Icon name="star" size={16}/>}</span></span></button>
+ return <section className="in mail-page"><Header title="Inbox" line={line}/>
+ {mail.message&&!mail.message.startsWith('Email cache up to date')&&<p role="status">{mail.message}</p>}
+ <div className="md" data-open={!!selected}><div className="list stack">
+ <div className="row find"><Icon name="search" size={20}/><input aria-label="Search email" placeholder="Search email" value={search} onChange={e=>{setSearch(e.target.value);setShowCachedOlder(false)}}/></div>
+ <div className="row wrap">{['all','school','work','personal'].map(a=><button className="chip" key={a} aria-pressed={a===account} onClick={()=>{setAccount(a);setShowCachedOlder(false)}}>{a!=='all'&&<i className="dot" style={{background:'var(--'+a+')'}}/>}{a==='all'?'All':accountLabel(a)}</button>)}</div>
+ <Switcher value={filter[0].toUpperCase()+filter.slice(1)} options={['All','Unread','Important']} change={val=>{setFilter(val.toLowerCase());setShowCachedOlder(false)}}/>
+ {!rows.length&&<p>{mail.busy?'Loading…':'No matching emails'}</p>}
+ <div>{rows.map(card)}</div>
+ {more&&<button className="quiet" disabled={mail.loadingMore} onClick={()=>void mail.loadMore()}>{mail.loadingMore?'Loading…':'Load more'}</button>}
+ {cachedRows.length>0&&<section className="cached-mail" aria-label="Cached older mail"><button className="quiet" aria-expanded={showCachedOlder} onClick={()=>setShowCachedOlder(!showCachedOlder)}>{showCachedOlder?'Hide':'Show'} older saved mail ({cachedRows.length})</button><p className="mu">Saved on this device from the previous mailbox cache. These messages are separate from the current server count and may no longer be present online.</p>{showCachedOlder&&cachedRows.map(card)}</section>}
+ </div>
+ <section className="detail tile stack" aria-label="Reading">{selected?<><button className="narrow text" onClick={()=>go('/inbox')}><Icon name="back"/>Inbox</button>
+ {current?<Reader key={current.data.id} mail={mail} message={current}/>:mail.busy?'Loading…':more?<button disabled={mail.loadingMore} onClick={()=>mail.loadMore()}>Load more</button>:'Message unavailable'}</>:<>
+ <h2 className="row"><Mark/>Today’s brief</h2>{mail.snapshot.briefing.map(m=><button className="brief-item" key={m.data.id} onClick={()=>open(m.data.id)}>{m.analysis?.summary||m.data.subject}<small>{sender(m)}{m.analysis?.reason&&' · '+m.analysis.reason}</small></button>)}
+ {!mail.snapshot.briefing.length&&<p>No important emails today.</p>}<p className="mu">Opening an email here doesn’t mark it as read in your mailbox.</p></>}</section></div></section>
 }
-
-function MessageCard({mail,message:m,opened,setOpened}:{mail:MailState;message:MailMessage;opened:Set<string>;setOpened:Dispatch<SetStateAction<Set<string>>>}){const active=opened.has(m.data.id);return <details className="card email-card" open={active} onToggle={event=>{const open=event.currentTarget.open;setOpened(previous=>{const next=new Set(previous);if(open)next.add(m.data.id);else next.delete(m.data.id);return next})}}>
- <summary><span className="email-account">{accountLabel(m.data.account)}</span><strong>{m.data.subject||'(no subject)'}</strong><small>{m.data.unread?'Unread · ':''}{new Date(m.data.receivedAt).toLocaleString()}</small><span className="email-sender">{m.data.sender}</span></summary>
- {active&&<div className="email-details"><p><strong>From:</strong> {m.data.sender}<br/><strong>To:</strong> {m.data.to}</p>{m.analysis?.summary&&<p>{m.analysis.summary}</p>}<OnDemandBody mail={mail} message={m}/>{m.data.bodyNotice&&<p className="local-note">{m.data.bodyNotice}</p>}{!!m.data.attachments?.length&&<div><strong>Attachments</strong><ul>{m.data.attachments.map(a=><li key={a.part}><a href={`/api/v1/mail/attachment/${encodeURIComponent(m.data.id)}/${encodeURIComponent(a.part)}`}>{a.name}</a> <small>({Math.ceil(a.size/1024)} KB approximate)</small></li>)}</ul></div>}<div className="project-buttons" role="group" aria-label="Message importance"><button aria-pressed={m.override===true} onClick={()=>void mail.feedback(m.data.id,m.override===true?null:true)}>Important</button><button aria-pressed={m.override===false} onClick={()=>void mail.feedback(m.data.id,m.override===false?null:false)}>Not important</button></div></div>}
- </details>}
-
+const sender=(m:MailMessage)=>m.data.sender.split('<')[0].trim()||m.data.address
+function when(m:MailMessage){
+ const d=new Date(m.data.receivedAt),y=new Date();y.setDate(y.getDate()-1)
+ return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):d.toDateString()===y.toDateString()?'Yesterday':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})
+}
+function Reader({message:m,mail}:{message:MailMessage;mail:MailState}){
+ const [details,D]=useState(false),[busy,B]=useState(false)
+ const important=isImportant(m)
+ return <><div className="row"><span className="fill">{accountLabel(m.data.account)}</span><button className="quiet" disabled={busy} aria-pressed={important} onClick={async()=>{B(true);try{await mail.feedback(m.data.id,!important)}finally{B(false)}}}><Icon name="star"/>{busy?'Saving…':important?'Important':'Not important'}</button></div>
+ <h2>{m.data.subject}</h2><div className="row"><b className="round">{sender(m)?.[0]}</b><div><b>{sender(m)}</b><p className="mu">{m.data.address} · {when(m)}</p></div></div>
+ {m.analysis?.summary&&<div className="row mail-summary"><Mark/>{m.analysis.summary}</div>}
+ <OnDemandBody mail={mail} message={m}/>
+ <button className="text" onClick={()=>D(true)}>Details</button>
+ {details&&<Panel title="Message details" close={()=>D(false)}><p>From<br/>{m.data.sender}</p><p>To<br/>{m.data.to}</p><p>{new Date(m.data.receivedAt).toLocaleString()}</p><p>{m.data.bodyNotice}</p><p>Remote images load directly from your browser without a proxy and can reveal your IP. Basic URL checks do not verify reputation, DNS results, or redirects. Embedded CID images remain unavailable.</p></Panel>}
+ {m.data.attachments?.map(a=><div className="row" key={a.part}><Icon name="clip"/><span className="fill">{a.name}</span><a href={'/api/v1/mail/attachment/'+encodeURIComponent(m.data.id)+'/'+encodeURIComponent(a.part)}>Save</a></div>)}</>
+}
 function OnDemandBody({mail,message}:{mail:MailState;message:MailState['snapshot']['messages'][number]}){
  const [attempt,setAttempt]=useState(0),body=message.data.body,state=mail.bodyStates[message.data.id]
  useEffect(()=>{if(body===undefined)void mail.loadBody(message.data.id,attempt>0).catch(()=>{})},[attempt,body,mail.loadBody,message.data.id])

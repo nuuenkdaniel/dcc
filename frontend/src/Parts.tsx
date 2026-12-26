@@ -13,3 +13,7 @@ export function Switcher({options,value,change}:{options:string[],value:string,c
 export function Panel({title,close,children}:{title:string,close:()=>void,children:ReactNode}){return <AccessibleDialog className="panel" label={title} onClose={close}><div className="stack"><div className="row"><h2 className="fill">{title}</h2><Round icon="x" label="Close" onClick={close}/></div>{children}</div></AccessibleDialog>}
 export function More({open,change}:{open:boolean,change:(b:boolean)=>void}){return <button type="button" className="text" aria-expanded={open} onClick={()=>change(!open)}>{open?'Fewer':'More'} options <Icon name={open?'up':'down'}/></button>}
 export function Toggle({label,on,change}:{label:string,on:boolean,change:(b:boolean)=>void}){return <button type="button" className="row toggle" role="switch" aria-checked={on} onClick={()=>change(!on)}><span className="fill">{label}</span><i/></button>}
+
+import {useSyncExternalStore} from 'react'
+const listen=(fn:()=>void)=>{window.addEventListener('popstate',fn);return()=>window.removeEventListener('popstate',fn)}
+export function useQuery(key:string){return useSyncExternalStore(listen,()=>new URLSearchParams(location.search).get(key))}
