@@ -1,3 +1,4 @@
+import {TaskRow,TaskDialog} from './Tasks'
 import {useEffect,useState,type ReactNode} from 'react'
 import {Schedule,type Snapshot} from './Schedule'
 import {type Action,type Planner,visibleActionGroups} from './usePlanner'
@@ -5,9 +6,9 @@ import type {useServerTasks} from './useServerTasks'
 import type {MailState} from './useMail'
 import {EmailSummary} from './EmailSummary'
 import {equalSharedTask,validSharedTask} from './sharedTasks'
-import {Header,Panel,Switcher,Toggle,Round,go} from './Parts'
+import {Header,Switcher,Round,go} from './Parts'
 import {Icon} from './TicketIcon'
-import {PlanControls} from './Projects'
+import {PlanControls} from './PlannerStatus'
 import './today.css'
 type Task = { id: string; title: string; date: string; notes: string; completed: boolean; sample?: boolean; important?: boolean; deleted?: boolean }
 const STORAGE_KEY = 'productivity-app.tasks.v1'
@@ -127,20 +128,4 @@ function Study({group,planner:p,children}:{group:Action[],planner:Planner,childr
  const count=group.filter(t=>t.completed).length
  return <section className="tile study"><button className="row" aria-expanded={open} onClick={()=>toggle(!open)}><span className="fill"><b>{prep?.title||project?.title}</b><small>{date&&new Date(date.length===10?date+'T12:00':date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+' · '}{group.reduce((n,t)=>n+(t.completed?0:t.minutes),0)} min left</small></span><small>{count} of {group.length}</small><Icon name={open?'up':'down'}/></button>
  {open&&<>{children}<div className="row wrap">{prep&&<button className="text" onClick={()=>go('/today/prepare?event='+encodeURIComponent(prep.event.id))}>Edit study plan</button>}<button className="text" disabled={busy||p.disabled||p.status.requested} onClick={async()=>{setBusy(true);try{await p.refresh()}finally{setBusy(false)}}}>{busy?'Requesting…':p.status.requested?'Planning queued…':'Plan today again'}</button>{p.status.summary&&<details><summary>Why this plan</summary>{p.status.summary}</details>}</div></>}</section>
-}
-export function TaskRow({task:t,edit,save,disabled,pending,project,step,place}:{task:Task|Action,edit:()=>void,save:(t:Task|Action)=>void,disabled:boolean,pending:boolean,project?:Planner['projects'][number],step?:boolean,place?:()=>void}){
- return <div className="row task-line"><button className="tick" aria-label={(t.completed?'Reopen ':'Finish ')+t.title} aria-pressed={t.completed} disabled={disabled} onClick={()=>save({...t,completed:!t.completed})}><i>{t.completed&&<Icon name="check" size={16}/>}</i></button>
- <button className="fill task-name" onClick={edit}><span className={t.completed?'finished fill':'fill'}>{t.title}</span>{pending?<small>Saving…</small>:<>{project&&<small><i className="dot" style={{background:category(project.category)}}/>{project.title}</small>}{'minutes'in t&&<small>{t.minutes} min</small>}</>}</button>
- {place?<button className="quiet" disabled={disabled} onClick={place}>Do today</button>:!step&&<button className="star" aria-label={(t.important?'Unstar ':'Star ')+t.title} aria-pressed={!!t.important} disabled={disabled} onClick={()=>save({...t,important:!t.important})}><Icon name="star"/></button>}</div>
-}
-export function TaskDialog({task,save,close,disabled}:{task:Task|Action,save:(t:Task|Action,deleted?:boolean)=>void,close:()=>void,disabled:boolean}){
- const [t,set]=useState(task)
- const manual=!('projectId'in t),project='source'in t&&t.source==='manual-project'
- return <Panel title="Edit task" close={()=>{if(t===task||confirm('Discard changes?'))close()}}>
- <label>Title<input maxLength={240} value={t.title} onChange={e=>set({...t,title:e.target.value})}/></label>
- {(manual||project)&&<div className="row"><label className="fill">Day<input type="date" value={t.date} onChange={e=>set({...t,date:e.target.value})}/></label>{project&&<label className="fill">Minutes<input type="number" min={5} max={180} value={t.minutes} onChange={e=>set({...t,minutes:+e.target.value})}/></label>}</div>}
- <label>Notes<textarea rows={3} maxLength={4000} placeholder="Optional" value={t.notes} onChange={e=>set({...t,notes:e.target.value})}/></label>
- {(manual||project)?<Toggle label="Star this task" on={!!t.important} change={important=>set({...t,important})}/>:t.completed&&<div>How did it go? <div className="row wrap">{['comfortable','review'].map(f=><button key={f} className="chip" aria-pressed={t.feedback===f} onClick={()=>set({...t,feedback:f})}>{f==='review'?'Needs review':'Comfortable'}</button>)}</div></div>}
- <div className="row"><button className="solid fill" disabled={disabled||!t.title.trim()||((manual||project)&&!t.date)||project&&(!Number.isInteger(t.minutes)||t.minutes<5||t.minutes>180)} onClick={()=>save(t)}>Save task</button><button className="danger" disabled={disabled} onClick={()=>save('projectId'in task?{...task,dismissed:true}:{...task,deleted:true},true)}>Delete</button></div>
- </Panel>
 }

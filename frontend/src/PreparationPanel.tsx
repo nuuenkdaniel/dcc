@@ -2,7 +2,7 @@ import {Header,More,Toggle,Round} from './Parts'
 import {Icon} from './TicketIcon'
 import {useState} from 'react'
 import type {Planner,Preparation,Exam,Topic} from './usePlanner'
-import {PlannerStatus} from './Projects'
+import {PlannerStatus} from './PlannerStatus'
 import {protectedFetch} from './auth'
 async function post(path:string,data:unknown){const r=await protectedFetch('/api/v1/planner/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw Error(result.error??'Could not connect');return result}
 export function PreparationPanel({event,planner:p,onClose}:{event:Exam;planner:Planner;onClose:()=>void}){
