@@ -9,9 +9,9 @@ import {useAutomaticRead,useWorkspaceWrites} from './workspaceWrites'
 import {projectCalendarChanges,snapshotConfirmsChange,type CalendarEvent} from './calendarProjection'
 type Calendar={id:string;name:string;readOnly?:boolean}
 type Event=Exam&CalendarEvent
-type Snapshot={calendars:Calendar[];events:Event[];lastSuccess:string|null;error?:string;coverageStart?:string;coverageEnd?:string}
+export type Snapshot={calendars:Calendar[];events:Event[];lastSuccess:string|null;error?:string;coverageStart?:string;coverageEnd?:string}
 const empty:Snapshot={calendars:[],events:[],lastSuccess:null}
-export function Schedule({date,planner}:{date:string;planner:Planner}){
+export function Schedule({date,planner,onData}:{date:string;planner:Planner;onData?:(v:Snapshot)=>void}){
  const session=useWorkspaceSession()
  const key=session?.owner?`dcc.confirmed.calendar.${session.owner}`:null
  const [preparing,setPreparing]=useState<Event|null>(null)
@@ -29,6 +29,7 @@ export function Schedule({date,planner}:{date:string;planner:Planner}){
   return()=>{mounted=false}
  },[session])
  const [hidden,setHidden]=useState<string[]>(()=>{try{const v=JSON.parse(localStorage.getItem('daymark.hidden-calendars')??'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return []}})
+ useEffect(()=>onData?.({...snapshot,events:snapshot.events.filter(e=>!hidden.includes(e.calendarId))}),[onData,snapshot,hidden])
  const publish=useCallback((data:Snapshot)=>{
   if(session?.signal.aborted)return
   ref.current=data

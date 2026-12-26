@@ -1,3 +1,4 @@
+import {Today} from './Today'
 import {Mark} from './Mark'
 import {JiraConnections} from './JiraConnections'
 import {Tickets} from './Tickets'
@@ -8,13 +9,11 @@ import {TellHermes} from './TellHermes'
 import {HermesChat,type HermesScope} from './HermesChat'
 import {useHermesChatAccess} from './useHermesChatAccess'
 import {useMail} from './useMail'
-import {EmailSummary} from './EmailSummary'
-import {usePlanner,studyCardCount,visibleActionGroups,visiblePlanGroups} from './usePlanner'
-import {Projects,ActionCard,StudyCard,PlanControls} from './Projects'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {usePlanner} from './usePlanner'
+import {Projects} from './Projects'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import { AuthGate } from './AuthGate'
-import { Schedule } from './Schedule'
 import { Inbox } from './Inbox'
 import { Settings } from './Settings'
 import { usePreferences } from './usePreferences'
@@ -24,9 +23,7 @@ import {useBrowserTimer} from './timerContext'
 import {startFocusTimer,canReorderFocusTimers,reorderFocusTimers} from './focusTimer'
 import { LogoutAction } from './LogoutAction'
 import {AccessibleDialog} from './AccessibleDialog'
-import {equalSharedTask,validSharedTask} from './sharedTasks'
 
-type Task = { id: string; title: string; date: string; notes: string; completed: boolean; sample?: boolean; important?: boolean; deleted?: boolean }
 type PreviewView = 'jira' | 'tickets' | 'home' | 'today' | 'inbox' | 'pomodoro' | 'login' | 'settings' | 'projects' | 'prices'
 
 const VIEW_PATHS: Record<PreviewView, string> = {
@@ -45,40 +42,7 @@ const viewFromPath = (path: string): PreviewView => {
   return match?.[0] ?? 'today'
 }
 
-const STORAGE_KEY = 'productivity-app.tasks.v1'
-const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-const today = () => localDate(new Date())
-const formatMonth = (date: Date) => new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(date)
-const formatDay = (date: string) => new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00`))
 const formatTime = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
-
-const readTasks = (): { tasks: Task[]; error: boolean } => {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]')
-    if (!Array.isArray(parsed) || !parsed.every(validSharedTask) || new Set(parsed.map(task=>task.id)).size!==parsed.length) return { tasks: [], error: true }
-    return { tasks: parsed, error: false }
-  } catch {
-    return { tasks: [], error: true }
-  }
-}
-
-function calendarDays(month: Date) {
-  const start = new Date(month.getFullYear(), month.getMonth(), 1)
-  const offset = (start.getDay() + 6) % 7
-  const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
-  return Array.from({ length: Math.ceil((offset + count) / 7) * 7 }, (_, index) => {
-    const day = new Date(month.getFullYear(), month.getMonth(), index - offset + 1)
-    return { date: localDate(day), day: day.getDate(), current: day.getMonth() === month.getMonth() }
-  })
-}
-
-function sampleTasks(date: string): Task[] {
-  return [
-    { id: 'sample-calendar', title: 'Review calendar integration', date, notes: 'Confirm the calendar states and event layout.', completed: false, sample: true },
-    { id: 'sample-study', title: 'Study session · operating systems', date, notes: '45 minutes · review scheduling notes and practice questions.', completed: true, sample: true },
-  ]
-}
-
 
 function DevToolbar({ view, sampleData, onViewChange, onSampleDataChange }: {
   view: PreviewView
@@ -280,28 +244,7 @@ export function Workspace() {
   const preferencesState = usePreferences()
   const planner = usePlanner()
   const serverTasks=useServerTasks()
-  const tasks:Task[]=serverTasks.tasks
-  const [legacyTasks]=useState(readTasks)
-  const [legacyBase]=useState(()=>{
-    try{
-      const value:unknown=JSON.parse(localStorage.getItem('dcc.manual-tasks.base.v1')??'[]')
-      return Array.isArray(value)?value.filter(validSharedTask):[]
-    }catch{return []}
-  })
-  const legacyChanges=legacyTasks.tasks.filter(task=>!equalSharedTask(task,legacyBase.find(base=>base.id===task.id))&&!equalSharedTask(task,serverTasks.confirmed.find(remote=>remote.id===task.id)))
-  const readError=!serverTasks.online||!serverTasks.ready||serverTasks.unavailable
-  const pendingTaskIds=new Set(serverTasks.jobs.map(job=>job.watch.key))
-  const [deletedTask,setDeletedTask]=useState<Task|null>(null)
-  const [failedDraft,setFailedDraft]=useState<Task|null>(null)
-  const [selectedDate, setSelectedDate] = useState(today)
-  const [followingToday,setFollowingToday]=useState(true)
-  useEffect(()=>{if(!followingToday)return;const update=()=>{const day=today();setSelectedDate(previous=>{if(previous!==day){const now=new Date();now.setDate(1);setMonth(now)}return day})};const timer=setInterval(update,30000);window.addEventListener('focus',update);document.addEventListener('visibilitychange',update);return()=>{clearInterval(timer);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update)}},[followingToday])
-  const [month, setMonth] = useState(() => { const date = new Date(); date.setDate(1); return date })
-  const [title, setTitle] = useState('')
-  const [expanded, setExpanded] = useState<string | null>(null)
   const [showSampleData, setShowSampleData] = useState(false)
-  const [taskFilter, setTaskFilter] = useState('All')
-  const [taskSearch, setTaskSearch] = useState('')
   const [sidebarCollapsed,setSidebarCollapsed]=useState(()=>localStorage.getItem('dcc.fold')==='true')
 
   const navigate = (view: PreviewView) => {
@@ -315,25 +258,6 @@ export function Workspace() {
     window.addEventListener('popstate', followHistory)
     return () => window.removeEventListener('popstate', followHistory)
   }, [])
-
-  const days = useMemo(() => calendarDays(month), [month])
-  const displayedTasks = [...tasks.filter(task=>!task.deleted), ...(showSampleData ? sampleTasks(selectedDate) : [])]
-  const curatedCount = studyCardCount(planner.actions.filter(a=>a.date===selectedDate&&!a.dismissed))
-  const selectedTasks = displayedTasks.filter((task) => task.date === selectedDate)
-  const planGroups = visiblePlanGroups(planner,selectedDate,taskFilter,taskSearch)
-  const unplacedActions=planner.actions.filter(action=>action.needsRescheduling&&!action.completed&&!action.dismissed)
-  const unplacedGroups=visibleActionGroups(planner,unplacedActions,taskFilter,taskSearch)
-  const unplacedCount=unplacedGroups.reduce((count,group)=>count+group.length,0)
-  const visibleTasks = selectedTasks.filter(task => (!taskSearch || task.title.toLowerCase().includes(taskSearch.toLowerCase())) && (taskFilter === 'All' || (taskFilter === 'Open' && !task.completed) || (taskFilter === 'Completed' && task.completed) || (taskFilter === 'Important' && task.important))).sort((a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important)))
-  const addTask = () => {
-    const clean = title.trim()
-    if (!clean||readError) return
-    if(serverTasks.save({id:crypto.randomUUID(),title:clean,date:selectedDate,notes:'',completed:false}))setTitle('')
-  }
-  const updateTask = (id: string, update: Partial<Task>) => {
-    const task=tasks.find(item=>item.id===id)
-    return !!task&&!readError&&serverTasks.save({...task,...update})
-  }
 
   const onHermesCreated=(scope?:HermesScope)=>{
     if(scope!=='calendar')void planner.sync(true)
@@ -358,40 +282,7 @@ export function Workspace() {
           ) : previewView === 'pomodoro' ? (
             <PomodoroView />
           ) : (
-            <section className="content" id="home">
-              <header className="topbar"><div><p className="eyebrow">Personal workspace</p><h1>{preferencesState.preferences.name.trim() ? `${preferencesState.preferences.name.trim()}’s day` : 'Your day, at a glance.'}</h1></div><div className="date-chip">{formatDay(selectedDate)}</div></header>
-              {previewView==='home'&&<TellHermes onCreated={onHermesCreated}/>}
-              <div className="layout-grid">
-                <section className="card calendar-card" aria-labelledby="calendar-heading">
-                  <div className="section-heading"><div><p className="eyebrow">Planning</p><h2 id="calendar-heading">{formatMonth(month)}</h2></div><div className="calendar-actions"><button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Previous month">←</button><button className="today-button" onClick={() => { const now = new Date(); now.setDate(1); setMonth(now); setFollowingToday(true);setSelectedDate(today()) }}>Today</button><button onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Next month">→</button></div></div>
-                  <div className="weekdays">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <span key={day}>{day}</span>)}</div>
-                  <div className="calendar-grid">{days.map(({ date, day, current }) => <button key={date} className={`calendar-day ${current ? '' : 'outside'} ${date === selectedDate ? 'selected' : ''}`} onClick={() => {setFollowingToday(false);setSelectedDate(date)}} aria-pressed={date === selectedDate} aria-current={date === today() ? 'date' : undefined} aria-label={formatDay(date)}><span>{day}</span></button>)}</div>
-                  <Schedule planner={planner} date={selectedDate} />
-                </section>
-                <section className="card tasks-card" aria-labelledby="tasks-heading">
-                  <div className="section-heading"><div><p className="eyebrow">{formatDay(selectedDate)}</p><h2 id="tasks-heading">Daily plan</h2></div><span className="task-count">{selectedTasks.length+curatedCount}</span></div>
-                  <form className="task-form" onSubmit={(event) => { event.preventDefault(); addTask() }}><label htmlFor="task-title">Task title</label><div className="form-row"><input id="task-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Add a daily action…" /><button type="submit" disabled={readError}>Add task</button></div></form>
-                  <div className="task-filters"><div className="filter-tabs">{['All', 'Open', 'Important', 'Completed'].map(filter => <button key={filter} aria-pressed={taskFilter === filter} onClick={() => setTaskFilter(filter)}>{filter}</button>)}</div><input aria-label="Search tasks" placeholder="Search tasks" value={taskSearch} onChange={event => setTaskSearch(event.target.value)} /></div>
-                  <div className="task-list">{planGroups.map(group=>(group[0].preparationId||group[0].assignmentStep)?<StudyCard key={group[0].preparationId??group[0].projectId} actions={group} planner={planner}/>:<ActionCard key={group[0].id} action={group[0]} planner={planner}/>)}{visibleTasks.length === 0 && planGroups.length === 0 ? <div className="empty-state"><span className="empty-icon">○</span><p>{selectedTasks.length+curatedCount ? 'No matching tasks' : planner.loadState==='loading'?'Loading tasks…':planner.loadState==='signed-out'?'Sign in to load generated tasks':planner.loadState==='offline'?'Unable to refresh tasks — showing cached data':planner.loadState==='storage-error'?'Task storage needs attention':'No tasks for this day'}</p><small>Start with one clear, achievable step.</small></div> : visibleTasks.map((task) => <article className={`task-card ${task.completed ? 'completed' : ''} ${task.sample ? 'sample' : ''}`} key={task.id}><div className="task-summary"><input type="checkbox" checked={task.completed} disabled={task.sample||readError||pendingTaskIds.has(task.id)} onChange={() => updateTask(task.id, { completed: !task.completed })} aria-label={`Complete ${task.title}`} /><button className="task-title" aria-expanded={expanded === task.id} onClick={() => setExpanded(expanded === task.id ? null : task.id)} aria-label={`${expanded === task.id ? 'Collapse' : 'Expand'} ${task.title}`}>{task.title}</button><span className="task-state">{!task.sample&&'Manual · '}{task.sample ? 'Sample' : pendingTaskIds.has(task.id) ? 'Saving…' : task.completed ? 'Completed' : task.important ? 'Important' : 'Open'}</span></div>{expanded === task.id && <div className="task-details"><div className="task-edit-grid"><label>Name<input aria-label={`${task.title} name`} key={task.title} defaultValue={task.title} disabled={task.sample||readError||pendingTaskIds.has(task.id)} onBlur={event => { if (event.target.value.trim()&&event.target.value!==task.title) updateTask(task.id, { title: event.target.value }) }} /></label></div><label className="priority-toggle"><input type="checkbox" checked={Boolean(task.important)} disabled={task.sample||readError||pendingTaskIds.has(task.id)} onChange={event => updateTask(task.id, { important: event.target.checked })} />Important</label><textarea aria-label={`${task.title} notes`} key={task.notes} defaultValue={task.notes} disabled={task.sample||readError||pendingTaskIds.has(task.id)} placeholder="Add context or notes" onBlur={(event) => {if(event.target.value!==task.notes)updateTask(task.id,{notes:event.target.value})}} /><button className="delete-task" disabled={task.sample||readError||pendingTaskIds.has(task.id)} onClick={() => { if(updateTask(task.id,{deleted:true}))setDeletedTask(task) }}>Delete task</button></div>}</article>)}</div>
-                  {deletedTask&&serverTasks.confirmed.some(task=>task.id===deletedTask.id&&task.deleted)&&<div className="undo-message" role="status">Task removed. <button disabled={readError} onClick={()=>{if(updateTask(deletedTask.id,{deleted:false}))setDeletedTask(null)}}>Undo</button></div>}
-                  {serverTasks.message&&<p role="status">{serverTasks.message}</p>}
-                  {serverTasks.failed&&!failedDraft&&<button onClick={()=>setFailedDraft(serverTasks.failed!.task)}>Edit failed task</button>}
-                  {failedDraft&&<form className="task-edit-grid" onSubmit={event=>{event.preventDefault();if(serverTasks.save(failedDraft))setFailedDraft(null)}}>
-                    <label>Task title<input value={failedDraft.title} onChange={event=>setFailedDraft({...failedDraft,title:event.target.value})} required maxLength={240}/></label>
-                    <label>Notes<textarea value={failedDraft.notes} onChange={event=>setFailedDraft({...failedDraft,notes:event.target.value})} maxLength={4000}/></label>
-                    <button type="submit" disabled={readError}>Save task</button><button type="button" onClick={()=>setFailedDraft(null)}>Cancel</button>
-                  </form>}
-                  {legacyTasks.error&&<p role="alert">Previous device tasks could not be read. The original data is retained.</p>}
-                  {serverTasks.ready&&legacyChanges.length>0&&<details><summary>Review previous device tasks</summary>{legacyChanges.map(task=><div key={task.id}><span>{task.title}{task.deleted?' (previous deletion)':''}</span>{!task.deleted&&<button disabled={readError||pendingTaskIds.has(task.id)} onClick={()=>serverTasks.save(task)}>Save this version</button>}</div>)}</details>}
-                  {showSampleData && <p className="sample-note">Sample cards are temporary and cannot change your saved tasks.</p>}
-                  {readError&&<p role="status">{!serverTasks.online||serverTasks.unavailable?'Connect to make changes':'Loading tasks…'}</p>}
-                  {planner.loadState==='signed-out'&&<button className="primary-action" onClick={()=>navigate('login')}>Sign in</button>}
-                   {unplacedActions.length>0&&<details className="rescheduling-details"><summary><span>Needs rescheduling</span><span className="rescheduling-count">{unplacedCount} {unplacedCount===1?'task':'tasks'}</span></summary><div className="rescheduling-content"><p>Unfinished tasks without a scheduled day. They stay saved until completed, dismissed, or rescheduled.</p>{unplacedGroups.length>0?<div className="rescheduling-list">{unplacedGroups.map(group=>(group[0].preparationId||group[0].assignmentStep)?<StudyCard key={group[0].preparationId??group[0].projectId} actions={group} planner={planner}/>:<ActionCard key={group[0].id} action={group[0]} planner={planner}/>)}</div>:<p className="rescheduling-empty">No unfinished tasks match the current filters.</p>}</div></details>}
-                  <PlanControls planner={planner}/>
-                </section>
-              </div>
-              {!offlineSession&&<EmailSummary mail={mail}/>}
-            </section>
+<Today planner={planner} serverTasks={serverTasks} mail={offlineSession?undefined:mail} showSampleData={showSampleData}>{previewView==='home'&&<TellHermes onCreated={onHermesCreated}/>}</Today>
           )}
          </main>
     </>

@@ -10,7 +10,7 @@ type CustomProjectPreview={projectId:string;prompt:string;dateWindow?:DateWindow
 type CustomSuggestion={title:string;date:string;minutes:number;notes:string}
 type CuratorCall=(input:unknown)=>Promise<unknown>
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-export async function migratePlanner(pool:Pool){await pool.query(`CREATE TABLE IF NOT EXISTS planner_entities(id uuid PRIMARY KEY,kind text NOT NULL,version integer NOT NULL DEFAULT 1,data jsonb NOT NULL);CREATE TABLE IF NOT EXISTS planner_runs(id integer PRIMARY KEY CHECK(id=1),day text,last_success timestamptz,error text,summary text,requested boolean NOT NULL DEFAULT false,next_attempt timestamptz NOT NULL DEFAULT now());INSERT INTO planner_runs(id) VALUES(1) ON CONFLICT DO NOTHING;`)}
+export async function migratePlanner(pool:Pool){await pool.query(`CREATE TABLE IF NOT EXISTS planner_entities(id uuid PRIMARY KEY,kind text NOT NULL,version integer NOT NULL DEFAULT 1,data jsonb NOT NULL);CREATE TABLE IF NOT EXISTS planner_day_moves(id uuid PRIMARY KEY,version integer NOT NULL, day text NOT NULL, previous jsonb NOT NULL);CREATE TABLE IF NOT EXISTS planner_runs(id integer PRIMARY KEY CHECK(id=1),day text,last_success timestamptz,error text,summary text,requested boolean NOT NULL DEFAULT false,next_attempt timestamptz NOT NULL DEFAULT now());INSERT INTO planner_runs(id) VALUES(1) ON CONFLICT DO NOTHING;`)}
 export async function plannerSnapshot(pool:Pool){const rows=(await pool.query<Entry>('SELECT kind,version,data FROM planner_entities ORDER BY id')).rows;return {preparations:rows.filter(r=>r.kind==='preparation'),projects:rows.filter(r=>r.kind==='project'),actions:rows.filter(r=>r.kind==='action'),status:(await pool.query('SELECT day,last_success,error,summary,requested FROM planner_runs WHERE id=1')).rows[0]}}
 export function validDate(value:unknown){
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false
@@ -20,8 +20,8 @@ export function validDate(value:unknown){
 export function isAutomatedAction(action:Entity){return action.source!=='manual-project'}
 export function scheduledActionMinutes(actions:Record<string,unknown>[],day:string){return actions.filter(action=>action.date===day&&!action.dismissed).reduce((sum,action)=>sum+Number(action.minutes),0)}
 function validManualProjectAction(d:Entity){
- const allowed=new Set(['id','source','projectId','title','date','minutes','notes','completed','dismissed','origin','edited'])
- return Object.keys(d).every(key=>allowed.has(key))&&uuidPattern.test(d.id)&&d.source==='manual-project'&&uuidPattern.test(String(d.projectId))&&validDate(d.date)&&typeof d.notes==='string'&&d.notes.length<=4000&&typeof d.completed==='boolean'&&typeof d.dismissed==='boolean'&&Number.isInteger(d.minutes)&&Number(d.minutes)>=5&&Number(d.minutes)<=180&&(d.origin===undefined||d.origin==='hermes')&&(d.edited===undefined||typeof d.edited==='boolean')
+ const allowed=new Set(['id','source','projectId','title','date','minutes','notes','completed','dismissed','origin','edited','important'])
+ return (d.important===undefined||typeof d.important==='boolean')&&Object.keys(d).every(key=>allowed.has(key))&&uuidPattern.test(d.id)&&d.source==='manual-project'&&uuidPattern.test(String(d.projectId))&&validDate(d.date)&&typeof d.notes==='string'&&d.notes.length<=4000&&typeof d.completed==='boolean'&&typeof d.dismissed==='boolean'&&Number.isInteger(d.minutes)&&Number(d.minutes)>=5&&Number(d.minutes)<=180&&(d.origin===undefined||d.origin==='hermes')&&(d.edited===undefined||typeof d.edited==='boolean')
 }
 function validEntity(kind:string,d:Entity){
  const text=(k:string,n:number)=>typeof d[k]==='string'&&(d[k] as string).length<=n
@@ -32,6 +32,8 @@ function validEntity(kind:string,d:Entity){
  return kind==='action'&&(d.source==='manual-project'?validManualProjectAction(d):text('notes',4000)&&typeof d.completed==='boolean'&&typeof d.dismissed==='boolean'&&(d.feedback===undefined||['','comfortable','review'].includes(String(d.feedback)))&&Number.isInteger(d.minutes)&&Number(d.minutes)>=5&&Number(d.minutes)<=180)
 }
 export async function saveEntityInTransaction(c:PoolClient,kind:string,version:number,data:Entity){
+ let move:'place'|'undo'|undefined
+ const today=easternDay(new Date())
  if(!data||typeof data!=='object'||!Number.isInteger(version)||version<0||!validEntity(kind,data))return {code:400,error:'Invalid fields'}
  await c.query('SELECT pg_advisory_xact_lock(817340)');const old=(await c.query<Entry>('SELECT kind,version,data FROM planner_entities WHERE id=$1',[data.id])).rows[0]
  if(old&&old.kind!==kind){return {code:400,error:'Wrong entity type'}}
@@ -41,12 +43,39 @@ export async function saveEntityInTransaction(c:PoolClient,kind:string,version:n
    if(data.source!=='manual-project'||!(await c.query("SELECT id FROM planner_entities WHERE id=$1 AND kind='project'",[data.projectId])).rows[0]){return {code:400,error:'Invalid action source'}}
   }else if(kind==='action'&&old){
    const manual=old.data.source==='manual-project'
-   if((manual&&(data.source!=='manual-project'||old.data.projectId!==data.projectId))||(!manual&&(old.data.projectId!==data.projectId||old.data.date!==data.date||data.source!==old.data.source))){return {code:400,error:'Invalid action source'}}
+   if((manual&&(data.source!=='manual-project'||old.data.projectId!==data.projectId))||(!manual&&(old.data.projectId!==data.projectId||old.data.preparationId!==data.preparationId||data.source!==old.data.source))){return {code:400,error:'Invalid action source'}}
+   const before=old.data
+   if(!manual&&(before.date!==data.date||before.needsRescheduling!==data.needsRescheduling)){
+    const invalid={code:400,error:'Invalid rescheduling'}
+    if(before.completed||before.dismissed||before.source==='jira')return invalid
+    const equal=(a:Entity,b:Entity)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort())
+    if(before.needsRescheduling===true&&data.needsRescheduling===false){
+     if(!equal({...before,date:data.date,needsRescheduling:false},data)||!validDate(data.date)||String(data.date)<today)return invalid
+     const parent=(await c.query<Entry>('SELECT kind,version,data FROM planner_entities WHERE id=$1',[before.preparationId||before.projectId])).rows[0]
+     if(!parent)return invalid
+     let deadline=parent.data.deadline
+     if(before.preparationId){
+      if(parent.kind!=='preparation')return invalid
+      const cal=(await c.query('SELECT snapshot FROM calendar_sync_state WHERE id=1')).rows[0]
+      const event=resolveExam(parent.data as unknown as Preparation,cal?.snapshot?.events??[])
+      if(!event)return invalid
+      deadline=examDay(event)
+     }else if(parent.kind!=='project')return invalid
+     if(deadline&&(!validDate(deadline)||String(data.date)>=String(deadline)))return invalid
+     move='place'
+    }else{
+     const saved=(await c.query('SELECT previous FROM planner_day_moves WHERE id=$1 AND version=$2 AND day=$3',[data.id,old.version,today])).rows[0]
+     if(!saved||!equal(saved.previous,data))return invalid
+     move='undo'
+    }
+   }
   }
  if(kind==='action'&&old&&(old.data.title!==data.title||old.data.notes!==data.notes))data={...data,edited:true}
  if(kind==='preparation'){const cal=(await c.query('SELECT snapshot FROM calendar_sync_state WHERE id=1')).rows[0];const linked=resolveExam(data as unknown as Preparation,cal?.snapshot?.events??[]);if(linked&&String(data.startDate)>=examDay(linked)){return {code:400,error:'Choose a study start date before the exam'}}if(!linked&&data.status!=='paused'){return {code:409,error:'Linked event is not in the current calendar; reconnect and review'}}}
  const same=old&&JSON.stringify(Object.entries(old.data).sort())===JSON.stringify(Object.entries(data).sort())
  if((old?.version??0)!==version&&!same){return {code:409,error:'Changed elsewhere; review your saved draft against the latest version'}}
+ if(old&&move==='place')await c.query('INSERT INTO planner_day_moves(id,version,day,previous) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO UPDATE SET version=$2,day=$3,previous=$4',[data.id,version+1,today,old.data])
+ if(move==='undo')await c.query('DELETE FROM planner_day_moves WHERE id=$1',[data.id])
  if(!same)await c.query('INSERT INTO planner_entities(id,kind,data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=$3,version=planner_entities.version+1',[data.id,kind,data])
  if(kind==='preparation'&&!same)await c.query('UPDATE planner_runs SET requested=true,next_attempt=now() WHERE id=1')
  const entry=(await c.query<Entry>('SELECT kind,version,data FROM planner_entities WHERE id=$1',[data.id])).rows[0]
