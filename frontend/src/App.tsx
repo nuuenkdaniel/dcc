@@ -1,3 +1,4 @@
+import {Mark} from './Mark'
 import {JiraConnections} from './JiraConnections'
 import {Tickets} from './Tickets'
 import {Icon} from './TicketIcon'
@@ -301,7 +302,7 @@ export function Workspace() {
   const [showSampleData, setShowSampleData] = useState(false)
   const [taskFilter, setTaskFilter] = useState('All')
   const [taskSearch, setTaskSearch] = useState('')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed,setSidebarCollapsed]=useState(()=>localStorage.getItem('dcc.fold')==='true')
 
   const navigate = (view: PreviewView) => {
     const path = VIEW_PATHS[view]
@@ -339,23 +340,12 @@ export function Workspace() {
     window.dispatchEvent(new Event(scope==='tasks'?'dcc-task-actions-applied':scope==='projects'?'dcc-project-actions-applied':scope==='calendar'?'dcc-calendar-actions-saved':'dcc-hermes-created'))
   }
 
-  const sidebar = (
-    <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
-      <nav aria-label="Main navigation">
-        <button type="button" aria-label="Today" title="Today" aria-current={previewView==='today'?'page':undefined} className={`nav-item ${previewView==='today'?'active':''}`} onClick={()=>navigate('today')}><Icon name="sun" size={22}/><span className="nav-label">Today</span></button>
-        <button type="button" aria-label={chat?'Hermes':'Home'} title={sidebarCollapsed?(chat?'Hermes':'Home'):undefined} aria-current={previewView==='home'?'page':undefined} className={`nav-item ${previewView === 'home' ? 'active' : ''}`} onClick={() => navigate('home')}><Icon name="hermes-mark-dark" size={22}/><span className="nav-label">{chat?'Hermes':'Home'}</span></button>
-        <button type="button" aria-label="Inbox" title={sidebarCollapsed ? 'Inbox' : undefined} className={`nav-item ${previewView === 'inbox' ? 'active' : ''}`} onClick={() => navigate('inbox')}><Icon name="mail" size={22}/><span className="nav-label">Inbox</span></button>
-        <button type="button" aria-label="Focus" title={sidebarCollapsed ? 'Focus' : undefined} className={`nav-item ${previewView === 'pomodoro' ? 'active' : ''}`} onClick={() => navigate('pomodoro')}><Icon name="timer" size={22}/><span className="nav-label">Focus</span></button>
-        <button type="button" aria-label="Projects" title="Projects" className={`nav-item ${previewView === 'projects' ? 'active' : ''}`} onClick={()=>navigate('projects')}><Icon name="folder" size={22}/><span className="nav-label">Projects</span></button>
-        <button type="button" aria-label="Tickets" title="Tickets" className={`nav-item ${previewView==='tickets'?'active':''}`} onClick={()=>navigate('tickets')}><Icon name="list" size={22}/><span className="nav-label">Tickets</span></button>
-      </nav>
-      <div className="sidebar-utilities">
-      <button type="button" className={`nav-item settings-nav ${['settings','jira'].includes(previewView) ? 'active' : ''}`} aria-label="Settings" title="Settings" onClick={() => navigate('settings')}><Icon name="gear" size={22}/><span className="nav-label">Settings</span></button>
-      <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}>{sidebarCollapsed ? '›' : '‹'}</button>
-      </div>
-      <div className="sidebar-foot"><span className="status-dot" /> Workspace</div>
-    </aside>
-  )
+  const name=preferencesState.preferences.name.trim()||'Workspace'
+  const items:[PreviewView,string,string][]=[['today','Today','sun'],['home',chat?'Hermes':'Home',''],['inbox','Inbox','mail'],['pomodoro','Focus','timer'],['projects','Projects','folder'],['tickets','Tickets','list'],['settings','Settings','gear']]
+  const sidebar=<aside className="side" data-slim={sidebarCollapsed}>
+   <nav aria-label="Main navigation">{items.map(([id,label,icon])=><a key={id} href={VIEW_PATHS[id]} className="item" title={label} aria-label={label} aria-current={previewView===id||id==='settings'&&previewView==='jira'?'page':undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;e.preventDefault();navigate(id)}}>{icon?<Icon name={icon} size={22}/>:<Mark/>}<span className="lb">{label}</span></a>)}</nav>
+   <div className="foot"><b>{name[0].toUpperCase()}</b><div className="lb"><b>{name}</b><span>{offlineSession?'Offline':'Connected'}</span></div><button className="fold" aria-label={sidebarCollapsed?'Show menu names':'Hide menu names'} onClick={()=>{setSidebarCollapsed(!sidebarCollapsed);try{localStorage.setItem('dcc.fold',String(!sidebarCollapsed))}catch{/* optional preference */}}}><Icon name={sidebarCollapsed?'next':'back'}/></button></div>
+  </aside>
 
   return (
     <>

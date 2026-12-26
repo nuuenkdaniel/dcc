@@ -1,3 +1,4 @@
+import {SettingsLink} from './Parts'
 import { TicketForm } from './TicketForm'
 import { useEffect, useRef, useState } from 'react'
 import { AccessibleDialog } from './AccessibleDialog'
@@ -380,7 +381,7 @@ export function Tickets({ accounts }: { accounts: () => void }) {
     <section className="jira">
       <header className="between">
         <div>
-          <h1>Tickets</h1>
+          <SettingsLink/><h1>Tickets</h1>
           <p>{tickets.filter((t) => t.category !== 'done').length} open, assigned to you</p>
         </div>
         <div className="jtools">

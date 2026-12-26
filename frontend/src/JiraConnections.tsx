@@ -1,3 +1,4 @@
+import {SettingsLink} from './Parts'
 import { useState, useEffect } from 'react'
 import { jira, ago, type Account, type Ticket } from './jira'
 import { useWorkspaceSession } from './workspaceSession'
@@ -61,7 +62,7 @@ export function JiraConnections() {
     <section className="jira">
       <div className="jaccounts">
         <header>
-          <h1>Jira accounts</h1>
+          <SettingsLink/><h1>Jira accounts</h1>
           <p>dcc only shows tickets assigned to you.</p>
         </header>
         <div className="jsites">
