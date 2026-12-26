@@ -81,7 +81,7 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
  val keys=listOf("")+linked.flatMap{a->a.rows("projects").map{a.str("site")+":"+it.str("id")}}.distinct().filter{id->tickets.any{it.projectId()==id}}
  val chosen=filter.takeIf{it in keys}.orEmpty()
  val rows=tickets.filter{chosen.isEmpty()||it.projectId()==chosen}
- LazyColumn(Modifier.fillMaxSize().testTag("ticket-list"),contentPadding=PaddingValues(start=20.dp,end=20.dp,bottom=20.dp)){
+ LazyColumn(Modifier.fillMaxSize().testTag("ticket-list"),contentPadding=PaddingValues(bottom=20.dp)){
   item("header"){
    TabHeader("Tickets",subtitle,settings,create,online&&linked.any{it.optBoolean("writable")&&!it.optBoolean("failed")},top,
     createLabel="New ticket",sync={if(online&&!checking)sync()})
@@ -94,7 +94,7 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
   }else{
    linked.firstOrNull{it.optBoolean("failed")}?.let{a->item{
     Spacer(Modifier.height(16.dp))
-    Row(Modifier.fillMaxWidth().background(c.bads,RoundedCornerShape(16.dp)).padding(12.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().background(c.bads,RoundedCornerShape(16.dp)).padding(16.dp,8.dp,8.dp,8.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
      Text(a.str("site")+if(a.str("error")=="token")" hasn’t synced since "+a.str("synced").shortDate()+". Its tickets may be out of date." else " is temporarily unavailable.",Modifier.weight(1f),c.ink,style=fig(14))
      Text("Fix",Modifier.dccPress(CircleShape,onClick=accounts).padding(10.dp),c.bad,style=fig(14,700))
     }
@@ -193,29 +193,119 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
   }
  }
 }
+internal data class Transition(val row:JSONObject,val move:JSONObject,val values:Map<String,String> = emptyMap()){
+ val missing get()=move.rows("fields").firstOrNull{it.str("id") !in values}
+}
 @Composable internal fun TicketPage(state:WorkspaceState,model:WorkspaceModel?,projects:()->Unit,settings:()->Unit,initial:String,opened:()->Unit){
  val raw=state.snapshots["jira"]
+ val prefs=LocalContext.current.getSharedPreferences("dcc-ticket-view",0)
  val data by produceState(JSONObject(),raw){value=withContext(Dispatchers.Default){runCatching{JSONObject(raw?:"{}")}.getOrDefault(JSONObject())}}
  var selected by rememberSaveable{mutableStateOf(initial)}
  var info by remember{mutableStateOf<JSONObject?>(null)}
  var filter by rememberSaveable{mutableStateOf("")}
  var checking by remember{mutableStateOf(false)}
+ var creating by rememberSaveable{mutableStateOf(false)}
+ var editing by rememberSaveable{mutableStateOf(false)}
+ var busy by remember{mutableStateOf(false)}
+ var accounts by rememberSaveable{mutableStateOf(false)}
+ var sheet by remember{mutableStateOf<JSONObject?>(null)}
+ var pending by remember{mutableStateOf<Transition?>(null)}
+ var saving by remember{mutableStateOf<JSONObject?>(null)}
+ var confirmed by remember{mutableStateOf<JSONObject?>(null)}
+ var notice by remember{mutableStateOf<TicketNotice?>(null)}
  val online=state.online&&model!=null
  val scope=rememberCoroutineScope()
- LaunchedEffect(online){if(online)runCatching{model?.jiraRefresh()}}
+ suspend fun reload(){runCatching{model?.jiraRefresh()}}
+ LaunchedEffect(online){if(online)reload()}
+ LaunchedEffect(notice){if(notice?.failed==false){delay(6000);notice=null}}
  val ticket=data.rows("tickets").find{it.ticketId==selected}
+ fun can(t:JSONObject)=data.rows("accounts").any{it.str("site")==t.str("site")&&it.optBoolean("writable")&&!it.optBoolean("failed")}
+ suspend fun details(t:JSONObject)=model!!.jira("/details?site="+t.str("site")+"&key="+t.str("key"))
  LaunchedEffect(selected,online,ticket){
   info=null
-  if(ticket!=null&&online)info=runCatching{model?.jira("/details?site="+ticket.str("site")+"&key="+ticket.str("key"))}.getOrNull()
+  if(ticket!=null&&online)info=runCatching{details(ticket)}.getOrNull()
  }
- TicketList(data,online,filter,{filter=it},projects,settings,{selected=it.ticketId},{},{
-  if(online)scope.launch{
-   checking=true
-   data.rows("accounts").filter{it.str("synced").isNotBlank()}.forEach{a->runCatching{model?.jira("",JSONObject().put("site",a.str("site")))}}
-   runCatching{model?.jiraRefresh()};checking=false
+ fun options(t:JSONObject){
+  if(!online||saving!=null)return
+  sheet=t
+  if(can(t))scope.launch{
+   try{val result=details(t);if(sheet===t)sheet=result}
+   catch(e:Exception){if(sheet===t){sheet=null;notice=TicketNotice("Couldn’t load choices.",failed=true)}}
   }
- },checking,{},settings)
- if(ticket!=null)EditorOverlay(false,false,{selected="";opened()}){close->
-  TicketDetail(info?.takeIf{it.ticketId==selected}?:ticket,close,online,{})
  }
+ fun move(change:Transition){
+  if(model==null||saving!=null||!model.state.value.online)return
+  sheet=null
+  if(change.missing!=null){pending=change;return}
+  pending=null
+  val (row,m,fields)=change
+  val body=JSONObject().put("site",row.str("site")).put("key",row.str("key")).put("transition",m.str("id"))
+   .put("statusId",row.str("statusId")).put("fields",JSONObject(fields))
+  notice=null
+  saving=JSONObject(row.toString()).put("category",m.group).put("status","Saving…")
+  scope.launch{
+   try{
+    val result=model.jira("/status",body)
+    val latest=result.getJSONObject("ticket")
+    confirmed=latest
+    val back=result.rows("moves").firstOrNull{it.str("statusId")==row.str("statusId")&&it.rows("fields").isEmpty()}
+    notice=TicketNotice(row.str("key")+" moved to "+latest.str("status"),if(back!=null)"Undo" else ""){
+     if(back!=null)move(Transition(latest,back))
+    }
+   }catch(e:Exception){
+    notice=when(e.message){
+     "changed"->TicketNotice(row.str("key")+" changed in Jira.",failed=true)
+     "field","permission","limited"->TicketNotice("Jira didn’t save that. "+row.str("key")+" is still "+row.str("status")+".","Try again",true){move(change)}
+     else->TicketNotice(uncertain,failed=true)
+    }
+   }finally{reload();saving=null}
+  }
+ }
+ val shown=saving?:confirmed
+ val snapshot=remember(data,shown){
+  if(shown==null)data else JSONObject().put("accounts",data.optJSONArray("accounts")).put("tickets",JSONArray(data.rows("tickets").map{if(it.ticketId==shown.ticketId)shown else it}))
+ }
+ LaunchedEffect(raw){confirmed=null}
+ Box(Modifier.fillMaxSize()){
+  TicketList(snapshot,online,filter,{filter=it},projects,settings,{selected=it.ticketId},{creating=true},{
+   if(online)scope.launch{
+    checking=true
+    data.rows("accounts").filter{it.str("synced").isNotBlank()}.forEach{a->runCatching{model?.jira("",JSONObject().put("site",a.str("site")))}}
+    reload();checking=false
+   }
+  },checking,::options,{accounts=true},saving=saving?.ticketId.orEmpty())
+  if(ticket==null)notice?.let{Box(Modifier.align(Alignment.BottomCenter)){TicketNoticeBar(it){notice=null}}}
+ }
+ if(ticket!=null)EditorOverlay(false,false,{selected="";opened()}){close->
+  Box(Modifier.fillMaxSize()){
+   TicketDetail(shown?.takeIf{it.ticketId==selected}?:info?.takeIf{it.ticketId==selected}?:ticket,close,online&&saving==null,{options(ticket)}){
+    key(selected){TicketComment(online&&can(ticket)){text,id->
+     try{
+      model!!.jira("/comment",JSONObject().put("site",ticket.str("site")).put("key",ticket.str("key")).put("text",text).put("requestId",id))
+      info=runCatching{details(ticket)}.getOrNull();true
+     }catch(e:Exception){notice=TicketNotice(uncertain,failed=true);false}
+    }}
+   }
+   notice?.let{Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()){TicketNoticeBar(it){notice=null}}}
+  }
+ }
+ sheet?.let{t->EditorOverlay(true,false,{sheet=null}){close->
+  StatusSheet(t,close,t.has("moves"),!can(t),{sheet=null;accounts=true},{move(Transition(t,it))})
+ }}
+ pending?.let{step->step.missing?.let{field->EditorOverlay(true,false,{pending=null}){close->
+  ReasonSheet(step.row,field,close,{move(step.copy(values=step.values+(field.str("id") to it)))})
+ }}}
+ if(creating&&model!=null)EditorOverlay(false,editing,{creating=false;editing=false},busy){close->
+  NewTicket(data.writableProjects(),filter.ifBlank{prefs.getString("project","").orEmpty()},close,online,{editing=it},{busy=it},model::jira,{result,project->
+   prefs.edit().putString("project",project).apply()
+   creating=false;editing=false;filter=""
+   val t=result.optJSONObject("ticket")
+   if(t!=null){
+    selected=t.ticketId
+    notice=TicketNotice(t.str("key")+" created and assigned to you")
+   }else notice=TicketNotice(result.str("created")+if(result.optBoolean("unassigned"))" was created but not assigned." else " was created. Check assignment in Jira.",failed=true)
+   scope.launch{reload()}
+  })
+ }
+ if(accounts&&model!=null)EditorOverlay(false,false,{accounts=false}){close->JiraAccounts(data,model,online,close)}
 }

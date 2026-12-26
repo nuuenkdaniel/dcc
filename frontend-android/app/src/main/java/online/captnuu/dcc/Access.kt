@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.*
  alerts:TimerAlerts=timerAlertState(),initialAppearance:String?=null,update:@Composable ()->Unit={UpdateControl()},signOut:()->Unit){
  val c=LocalDccColors.current
  var permissions by remember{mutableStateOf(false)}
+ var jiraAccounts by remember{mutableStateOf(false)}
  var managePush by remember{mutableStateOf(false)}
  val shape=RoundedCornerShape(20.dp)
  FullPage("Settings",close,back=true){
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.*
    Column(Modifier.fillMaxWidth().background(c.sf,shape)){
     SettingsRow(R.drawable.dcc_shield,if(state.signedIn)"Signed in" else "Local workspace","dcc.home.captnuu.online · "+state.connectionLabel())
     if(state.signedIn)MailControls(state,model,true)
+    if(state.signedIn && model!=null)SettingsRow(R.drawable.dcc_list,"Jira accounts"){jiraAccounts=true}
     if(state.signedIn && model!=null)SettingsRow(R.drawable.dcc_bell,"Notifications","Jira assignments, quiet hours and test alerts"){managePush=true}
     SettingsRow(R.drawable.dcc_bell,"Timer alerts",when{!alerts.notifications->"Notifications are off";!alerts.precise->"Precise alarms are off";else->"On"}){permissions=true}
    }
@@ -86,6 +88,11 @@ import androidx.compose.ui.unit.*
   update()
   ActionButton(if(state.signedIn)"Sign out" else "Sign in",Modifier.fillMaxWidth(),false,danger=state.signedIn,click=signOut)
   Text("Price tracker retired. Stored history is preserved.",color=c.mu,style=fig(13))
+ }
+ if(jiraAccounts&&model!=null&&state.signedIn)EditorOverlay(false,false,{jiraAccounts=false}){done->
+  val raw=state.snapshots["jira"]
+  val data by produceState(org.json.JSONObject(),raw){value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){org.json.JSONObject(raw?:"{}")}}
+  JiraAccounts(data,model,state.online,done)
  }
  if(managePush && state.signedIn && model!=null)EditorOverlay(true,false,{managePush=false}){PushSettings(model.push,it)}
  if(permissions)EditorOverlay(true,false,{permissions=false}){TimerPermissions(alerts,it)}

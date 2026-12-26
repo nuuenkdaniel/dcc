@@ -220,8 +220,11 @@ class WorkspaceModel internal constructor(application:Application,private val de
         if(body!=null) builder.post(body.toString().toRequestBody("application/json".toMediaType()))
         val conversation=path=="/api/v1/hermes/conversation"
         if(conversation&&hermes.state.value.displaySyncVersion==1)builder.header("X-Dcc-Display-Sync","1")
-        val callClient=if(workspaceWrite)client.newBuilder().retryOnConnectionFailure(false).build() else if(boundedRead)hermesConversationClient(client,"read") else if(conversation)hermesConversationClient(client,body?.optString("op")) else if(path.endsWith("/extract")||path.endsWith("/session")||path.endsWith("/material"))client.newBuilder().callTimeout(180,TimeUnit.SECONDS).build() else client
-        val response=if(conversation||boundedRead||workspaceWrite)awaitHermesHttp(callClient,builder.build(),maxBytes=maxBodyBytes) else callClient.newCall(builder.build()).execute().use{HermesHttpResult(it.code,if(it.isSuccessful)it.body?.string()?:"{}" else "{}")}
+        val jira=path.startsWith("/api/v1/jira")
+        val callClient=if(workspaceWrite||jira)client.newBuilder().retryOnConnectionFailure(false).build() else if(boundedRead)hermesConversationClient(client,"read") else if(conversation)hermesConversationClient(client,body?.optString("op")) else if(path.endsWith("/extract")||path.endsWith("/session")||path.endsWith("/material"))client.newBuilder().callTimeout(180,TimeUnit.SECONDS).build() else client
+        val response=if(jira)callClient.newCall(builder.build()).execute().use{
+            HermesHttpResult(it.code,it.body?.string()?:"{}")
+        } else if(conversation||boundedRead||workspaceWrite)awaitHermesHttp(callClient,builder.build(),maxBytes=maxBodyBytes) else callClient.newCall(builder.build()).execute().use{HermesHttpResult(it.code,if(it.isSuccessful)it.body?.string()?:"{}" else "{}")}
             if(response.code==401) {
                 withContext(Dispatchers.Main.immediate){
                     // A delayed response from a prior Hermes/account generation
@@ -234,6 +237,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
                 if(conversation)throw HermesHttpFailure(auth=true,status=response.code)
                 throw IllegalStateException("Sign-in required. Check credentials or sign in again.")
             }
+            if(jira&&response.code !in 200..299)throw IllegalStateException(runCatching{JSONObject(response.body).getString("error")}.getOrDefault("unknown"))
             if(conversation&&response.code !in 200..299)throw HermesHttpFailure(status=response.code)
             if(workspaceWrite&&!clearing&&response.code in listOf(400,404,409))return@withContext JSONObject().put("state",if(response.code==404)"missing" else "failed").put("code",response.code).toString()
             if(response.code==409) throw IllegalStateException("Changed on another device. Refresh before retrying.")
