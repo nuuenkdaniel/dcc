@@ -82,3 +82,57 @@
 @media(max-width:1099px){.jira .jgrid{display:block}.jira{padding:20px}}
 @media(max-width:650px){.jira header,.jira .jrow{flex-wrap:wrap}.jira .jtitle{flex-basis:100%}.jira .jfilters{display:flex;overflow:auto}.jira .jfilters button{flex:none;min-width:190px}.jira .jstatus{min-height:44px}}
 @media(prefers-reduced-motion:no-preference){.jira button,.jira .jrow{transition:background .16s cubic-bezier(.2,0,0,1)}}
+.jira .primary,.jira .jclose,.jira .jcomment button,.jira .jaccount button{justify-content:center;border-radius:50px;background:var(--jsf2);color:var(--jink);padding:0 16px}
+.jira button.primary{background:var(--jac);color:var(--jonac);min-height:48px;padding:0 20px;font-weight:700;white-space:nowrap}
+.jira .jclose{width:44px;padding:0}
+.jira .jcomment,.jira .assigned,.jira .jaccount,.jira .chips{display:flex;align-items:center;gap:8px}
+.jira .jcomment input{border-radius:40px;padding:0 16px;border:1px solid transparent}
+.jira .jcomment button{width:48px;min-height:48px;color:var(--jac)}
+.jira .jcomment button:disabled{color:var(--jmu)}
+.jira .jmenu{position:fixed;z-index:30;width:220px;background:var(--jsf);border:1px solid var(--jln);border-radius:16px;box-shadow:0 12px 32px #00000059;padding:8px;max-height:50vh;overflow:auto}
+.jira .jchoices button:enabled:hover,.jira .jchoices button:focus-visible{background:var(--jacs)}
+.jira .jbanner{padding:8px 8px 8px 16px}
+.jira .jbanner button{padding:0 12px;font-weight:700}
+.jira .jnotice{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:95vw;width:max-content;display:flex;align-items:center;min-height:52px;border-radius:16px;padding:0 8px 0 16px;gap:12px;font-weight:600;color:var(--jbg);background:var(--jink);z-index:40}
+.jira .jnotice button{color:inherit;text-decoration:underline;padding:0 12px;font-weight:700;flex:none}
+.jira .jnotice button+button{position:absolute;right:-45px;color:var(--jmu)}
+.jira.jdialog.resolve{width:min(440px,94vw)}
+.jira .jnew,.jira .jtoken,.jira .jaccounts,.jira .reasons,.jira .jfield,.jira :is(.jnew,.jtoken) label{display:flex;flex-direction:column;gap:20px}
+.jira .jnew{padding:24px}
+.jira .jnew h2{line-height:1.4}
+.jira .jnew p,.jira .jtoken span{color:var(--jmu)}
+.jira .reasons{gap:8px}
+.jira .reasons button{padding:0 16px;background:var(--jsf2);min-height:48px;border-radius:14px;font-size:16px;color:var(--jink)}
+.jira .jfield,.jira :is(.jnew,.jtoken) label{font-size:13px;font-weight:600;color:var(--jmu);gap:6px}
+.jira .jfield{gap:8px}
+.jira :is(.jnew,.jtoken) :is(input,textarea){color:var(--jink);font-size:16px;font-weight:400;border:1px solid transparent}
+.jira textarea{height:89px;padding:12px 14px;resize:vertical}
+.jira .chips{flex-wrap:wrap}
+.jira .chips button{font-size:14px;padding:0 14px;box-shadow:inset 0 0 0 1.5px var(--jln);border-radius:32px;color:var(--jink)}
+.jira .jprojects button{display:block;text-align:left;flex:1;min-height:52px;border-radius:14px;font-size:15px}
+.jira .jprojects small{display:block;font-size:12px}
+.jira .assigned{font-size:14px}
+.jira .assigned i{color:var(--jpersonal)}
+.jira .jnew .primary{min-height:52px;font-size:16px}
+.jira .jpair{display:grid;grid-template-columns:1fr 40.625%;gap:16px}
+.jira .jpair:empty{display:none}
+.jira .jaccounts{width:min(100%,760px);margin:0 auto;gap:24px}
+.jira .jsites,.jira .jtoken{background:var(--jsf);border-radius:20px;padding:8px 20px}
+.jira .jsites section+section{border-top:1px solid var(--jln)}
+.jira .jaccount{padding:14px 0;gap:12px;font-size:16px}
+.jira .mark.invalid{border:3px solid var(--jbad)}
+.jira .jaccount button{font-size:14px;margin-left:auto;min-height:44px;flex:none}
+.jira .jtoken{gap:16px;padding:20px}
+.jira .jtoken>b{font-size:18px}
+.jira ol{padding-left:20px;line-height:1.5;margin:0}
+.jira ol li+li{margin-top:8px}
+.jira ol a{display:inline;text-decoration:underline}
+.jira .jtoken .between{gap:12px}
+@media(max-width:550px){.jira .jpair{display:flex;flex-direction:column}.jira .jaccount,.jira .jtoken .between{flex-wrap:wrap}.jira .jnotice button+button{position:static;color:inherit}}
+.chat-navigation .sidebar .settings-nav{flex:none}
+.jira .jtitle small,.jira .jfilters .between:last-child,.jira .jpanel>.between,.jira .jgroup{font-variant-numeric:tabular-nums}
+.jira .jaccount .invalid+div .secondary{color:var(--jbad)}
+.jira .jaccount button.primary{padding:0 16px;font-weight:600}
+.jira .jtoken span{font-size:14px;flex:1}
+.jira .chips button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--jac)}
+.jira .jfilters button,.jira .jnew,.jira .jtoken{font-synthesis:none}

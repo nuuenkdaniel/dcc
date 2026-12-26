@@ -1,4 +1,3 @@
-import {JiraConnections} from './JiraConnections'
 import {useEffect,useRef,useState} from 'react'
 import type {Planner,Project,Action} from './usePlanner'
 import {formatPlanningMinutes,formatProjectDate} from './projectFormatting'
@@ -107,7 +106,6 @@ export function Projects({planner:p}:{planner:Planner}){
  return <section className="content projects-view">
   <header className="topbar"><div><p className="eyebrow">The bigger picture</p><h1>Projects</h1></div><button className="secondary-action" onClick={newProject} disabled={p.disabled}>New project</button></header>
   <PlannerStatus planner={p}/>
-  <JiraConnections refresh={p.sync}/>
   {p.failed?.kind==='project'&&<button disabled={p.disabled} onClick={()=>{const failed=p.failed!;setBaseVersion(p.versionOf(failed.data.id));setDraft(failed.data as Project)}}>Edit failed project</button>}
   {draft&&<form className="card project-editor" onSubmit={event=>{event.preventDefault();if(p.save('project',draft,baseVersion))setDraft(null)}}>
    <h2>{p.projects.some(project=>project.id===draft.id)?'Edit project':'New project'}</h2>

@@ -102,10 +102,10 @@ test('fake Jira reads, token rotation, transitions and durable receipts',{skip:!
   rejected=false
   assert.equal((await post()).statusCode,200)
   rejected=true
-  assert.equal((await post()).statusCode,401)
+  assert.equal((await post()).statusCode,424)
   rejected=false
   const count=searches
-  assert.equal((await post()).statusCode,401)
+  assert.equal((await post()).statusCode,424)
   assert.equal(searches,count)
  }finally{await app.close();await pool.end();await db.query('DROP SCHEMA '+schema+' CASCADE');await db.end()}
 })

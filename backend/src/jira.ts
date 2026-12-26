@@ -68,7 +68,7 @@ export function jiraRoutes(app:FastifyInstance,pool:Pool,password:string,read=re
   function reject(reply:import('fastify').FastifyReply,error:unknown){
     const e=error instanceof JiraError?error:new JiraError('unavailable')
     if(e.retry)reply.header('Retry-After',e.retry)
-    return reply.code(e.status).send({error:e.code})
+    return reply.code(e.code==="token"?424:e.status).send({error:e.code})
   }
   app.get('/api/v1/jira/snapshot',policy,async()=>{
    const {rows}=await pool.query("SELECT site,synced,failed,failure,writable,catalog,issues FROM jira_connections WHERE secret<>''")

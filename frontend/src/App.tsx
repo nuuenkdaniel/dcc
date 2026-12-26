@@ -1,3 +1,4 @@
+import {JiraConnections} from './JiraConnections'
 import {Tickets,Icon} from './Tickets'
 import {useServerTasks} from './useServerTasks'
 import {useWorkspaceSession} from './workspaceSession'
@@ -24,13 +25,13 @@ import {AccessibleDialog} from './AccessibleDialog'
 import {equalSharedTask,validSharedTask} from './sharedTasks'
 
 type Task = { id: string; title: string; date: string; notes: string; completed: boolean; sample?: boolean; important?: boolean; deleted?: boolean }
-type PreviewView = 'tickets' | 'home' | 'today' | 'inbox' | 'pomodoro' | 'login' | 'settings' | 'projects' | 'prices'
+type PreviewView = 'jira' | 'tickets' | 'home' | 'today' | 'inbox' | 'pomodoro' | 'login' | 'settings' | 'projects' | 'prices'
 
 const VIEW_PATHS: Record<PreviewView, string> = {
   home: '/hermes',
   today: '/today',
   projects: '/projects',
-  tickets:'/tickets',
+  tickets:'/tickets',jira:'/settings/jira',
   prices: '/prices',
   inbox: '/inbox',
   pomodoro: '/pomodoro',
@@ -348,7 +349,7 @@ export function Workspace() {
         <button type="button" aria-label="Tickets" title="Tickets" className={`nav-item ${previewView==='tickets'?'active':''}`} onClick={()=>navigate('tickets')}><Icon name="list" size={22}/><span className="nav-label">Tickets</span></button>
       </nav>
       <div className="sidebar-utilities">
-      <button type="button" className={`nav-item settings-nav ${previewView === 'settings' ? 'active' : ''}`} aria-label="Settings" title="Settings" onClick={() => navigate('settings')}><Icon name="gear" size={22}/><span className="nav-label">Settings</span></button>
+      <button type="button" className={`nav-item settings-nav ${['settings','jira'].includes(previewView) ? 'active' : ''}`} aria-label="Settings" title="Settings" onClick={() => navigate('settings')}><Icon name="gear" size={22}/><span className="nav-label">Settings</span></button>
       <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}>{sidebarCollapsed ? '›' : '‹'}</button>
       </div>
       <div className="sidebar-foot"><span className="status-dot" /> Workspace</div>
@@ -361,7 +362,7 @@ export function Workspace() {
          <main className={`app-shell chat-navigation ${chatVisible?'chat-shell':''}`}>
           {sidebar}
           {chat&&<div className="chat-route" hidden={!chatVisible}><HermesChat key={chat.owner} access={chat} visible={chatVisible} onCreated={onHermesCreated} legacy={<TellHermes onCreated={onHermesCreated}/>}/></div>}
-          {chatVisible?null:previewView==='tickets'?<Tickets key={session?.owner} accounts={()=>location.assign('/settings/jira')}/>:previewView === 'prices' ? <section className="content"><h1>Feature retired</h1><p>Price tracking is no longer available. Stored history is preserved; no checks are scheduled.</p></section> : previewView === 'projects' ? <Projects planner={planner}/> : previewView === 'settings' ? <Settings {...preferencesState} /> : previewView === 'inbox' ? (
+          {chatVisible?null:previewView==='jira'?<JiraConnections/>:previewView==='tickets'?<Tickets key={session?.owner} accounts={()=>navigate('jira')}/>:previewView === 'prices' ? <section className="content"><h1>Feature retired</h1><p>Price tracking is no longer available. Stored history is preserved; no checks are scheduled.</p></section> : previewView === 'projects' ? <Projects planner={planner}/> : previewView === 'settings' ? <Settings {...preferencesState} /> : previewView === 'inbox' ? (
             offlineSession?<section className="content"><h1>Inbox</h1><p>Connect to open Inbox.</p></section>:<Inbox mail={mail} />
           ) : previewView === 'pomodoro' ? (
             <PomodoroView />

@@ -1,48 +1,47 @@
-import {useState} from 'react'
-import {protectedFetch} from './auth'
+import {useState,useEffect} from 'react'
+import {jira,ago,type Account,type Ticket} from './Tickets'
+import {useWorkspaceSession} from './workspaceSession'
 
-type Site={site:string,synced?:string,failed?:boolean,count?:number}
-export function JiraConnections({refresh}:{refresh:()=>Promise<void>}){
- const [sites,setSites]=useState<Site[]>([])
- const [busy,setBusy]=useState(false)
- const [message,setMessage]=useState('')
- async function load(){
-  const response=await protectedFetch('/api/v1/jira')
-  if(!response.ok)throw Error()
-  setSites(await response.json())
- }
- async function change(site:string,fields:Record<string,unknown>,form?:HTMLFormElement){
-  setBusy(true)
-  setMessage('')
+export function JiraConnections(){
+ const [data,set]=useState<{accounts:Account[],tickets:Ticket[]}>({accounts:[],tickets:[]})
+ const [edit,choose]=useState(''),[menu,manage]=useState(''),[busy,save]=useState(false),[error,say]=useState('')
+ const [online,connect]=useState(navigator.onLine)
+ const session=useWorkspaceSession()
+ const offline=!online||session?.offline
+ const account=data.accounts.find(a=>a.site===edit)
+ async function load(){set(await jira('/snapshot',undefined,session?.signal))}
+ useEffect(()=>{
+  const update=()=>connect(navigator.onLine)
+  window.addEventListener('offline',update);window.addEventListener('online',update)
+  if(!offline)void load().catch(()=>say('Jira is temporarily unavailable.'))
+  return ()=>{window.removeEventListener('offline',update);window.removeEventListener('online',update)}
+ },[offline])
+ async function change(site:string,fields:object){
+  if(busy||offline)return
+  save(true);say('')
   try{
-   const response=await protectedFetch('/api/v1/jira',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site,...fields})})
-   if(!response.ok)throw Error()
-   form?.reset()
-   await Promise.all([load(),refresh()])
-  }catch{setMessage('Could not update '+site+'. Check the account, token and project permissions, then retry.')}
-  finally{setBusy(false)}
+   const result=await jira<{writable?:boolean}>('',{site,...fields})
+   choose('');manage('');await load()
+   if(result.writable===false)say('This account can only read.')
+  }catch(e){say(e instanceof Error&&['token','permission'].includes(e.message)?'Check the token and its scopes.':'Couldn’t confirm. Check Jira access and try again.')}
+  finally{save(false)}
  }
- return <details className="card project-editor" onToggle={event=>{
-  if(event.currentTarget.open)void load().catch(()=>setMessage('Could not load Jira connections.'))
- }}>
-  <summary>Jira connections</summary>
-  <p>Open tickets assigned to you sync every five minutes. Update tickets in Jira. Your project names and manual tasks stay in DCC.</p>
-  <p>Use an <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noreferrer">Atlassian API token</a> with the read:jira-work scope.</p>
-  {sites.map(({site,synced,failed,count})=><section key={site}>
-   <strong>{site}.atlassian.net</strong>
-   {synced?<><p>{failed?'Sync failed · Last successful sync':'Last synced'} {new Date(synced).toLocaleString()} · {count} open</p>
-    <div className="project-buttons"><button disabled={busy} onClick={()=>void change(site,{})}>Sync now</button>
-    <button disabled={busy} onClick={()=>{if(confirm('Disconnect '+site+' and remove its imported tickets? DCC projects and manual tasks will stay.'))void change(site,{disconnect:true})}}>Disconnect</button></div></>:
-    <form className="project-fields" onSubmit={event=>{
-     event.preventDefault()
-     const form=event.currentTarget
-     void change(site,Object.fromEntries(new FormData(form)),form)
-    }}>
-     <label>Email<input type="email" name="email" required/></label>
-     <label>API token<input type="password" name="token" autoComplete="new-password" required/></label>
-     <button disabled={busy}>Connect</button>
-    </form>}
-  </section>)}
-  <p role="status">{busy?'Updating Jira…':message}</p>
- </details>
+ return <section className="jira"><div className="jaccounts"><header><h1>Jira accounts</h1><p>dcc only shows tickets assigned to you.</p></header>
+ <div className="jsites">{data.accounts.map(a=>{
+ const count=data.tickets.filter(t=>t.site===a.site&&t.category!=='done').length
+ const expired=a.error==='token'
+ const label=!a.synced?'Connect':expired?'Replace token':a.writable?'Manage':'Allow changes'
+ return <section key={a.site}><div className="jaccount"><i className={'mark '+(a.failed?'invalid':a.synced?'done':'')}/>
+ <div><b>{a.site}.atlassian.net</b><div className="secondary">{!a.synced?'Not connected':expired?'Token expired. Showing tickets from '+new Date(a.synced).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'.':a.failed?'Jira is temporarily unavailable.':count+' open · synced '+ago(a.synced)+(a.writable?'':' · can read only')}</div></div>
+ <button disabled={offline||busy} className={expired||!a.synced?'primary':''} onClick={()=>{manage(label==='Manage'&&menu!==a.site?a.site:'');choose(label==='Manage'?'':a.site)}}>{label}</button></div>
+ {(menu===a.site||edit===a.site&&a.synced&&!expired)&&<div className="chips"><button disabled={busy||offline} onClick={()=>change(a.site,{})}>Sync now</button><button onClick={()=>choose(a.site)}>Replace token</button><button disabled={busy||offline} onClick={()=>{if(confirm('Disconnect '+a.site+' and remove its imported tickets? DCC projects and manual tasks will stay.'))void change(a.site,{disconnect:true})}}>Disconnect</button></div>}</section>
+ })}</div>
+ {account&&<form className="jtoken" key={edit} onSubmit={e=>{e.preventDefault();void change(edit,Object.fromEntries(new FormData(e.currentTarget)))}}>
+ <b>{!account.synced?'Connect ':account.writable||account.error==='token'?'Replace the token for ':'Allow changes for '}{edit}</b>
+ <ol><li><a target="_blank" rel="noreferrer" href="https://id.atlassian.com/manage-profile/security/api-tokens">Open Atlassian’s token page</a> and choose “Create API token with scopes”.</li><li>Pick Jira, then tick <b>read:jira-work</b>, <b>write:jira-work</b> and <b>read:jira-user</b>.</li><li>Paste the new token here.</li></ol>
+ {!account.synced&&<label>Email<input type="email" name="email" required/></label>}
+ <label>API token<input required type="password" name="token" autoComplete="new-password" placeholder="Paste token"/></label>
+ <div className="between"><button className="primary" disabled={offline||busy}>{busy?'Checking…':'Check and save'}</button><span className="secondary">dcc checks that it can read, create and change tickets before replacing the old one.</span></div>
+ </form>}
+ <div role="status">{offline?'Offline':error}</div></div></section>
 }
