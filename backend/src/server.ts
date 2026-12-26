@@ -1,3 +1,4 @@
+import {migratePush,firebaseSender} from './push.js'
 import {migrateJira} from './jira.js'
 import {migrateMail} from './mail.js'
 import {migratePlanner,callCurator} from './planner.js'
@@ -15,7 +16,7 @@ try { process.loadEnvFile('.env') } catch (error) {
 }
 const config = loadConfig()
 const pool=process.env.DATABASE_URL ? new Pool({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000,max:5}):null
-if(pool) {await migrate(pool);await migratePlanner(pool);await migrateMail(pool);await migrateJira(pool)}
+if(pool) {await migrate(pool);await migratePlanner(pool);await migrateMail(pool);await migrateJira(pool);await migratePush(pool)}
 const calendar=readCalendarConfig()
 const username=process.env.DAYMARK_USERNAME,password=process.env.DAYMARK_PASSWORD,origin=process.env.APP_ORIGIN
 if(origin && new URL(origin).origin!==origin) throw new Error('APP_ORIGIN must be an exact origin')
@@ -36,7 +37,8 @@ const workspaceCalendar=pool&&calendar?{
   return row?.source_hash===sourceHash(calendar)?{...row.snapshot as Snapshot,error:row.error as string|null}:{calendars:[],events:[]}
  }
 }:undefined
-const app = buildApp({...(workspaceCalendar?{workspaceCalendar}:{}), ...(taskActions?{taskActions}:{}), ...(pool?{plannerPool:pool}:{}), logger: { level: config.logLevel }, ...(auth?{auth}:{}), ...(pool && calendar?{calendarRefresh:()=>runSync(pool,calendar.interval,sourceHash(calendar),()=>fetchSnapshot(calendar),true,30),calendarChange:(change)=>applyChange(pool,calendar,change),calendarSnapshot:async()=>{
+const pushProject=process.env.DCC_FCM_PROJECT
+const app = buildApp({...(pushProject?{pushSender:firebaseSender(pushProject)}:{}),...(workspaceCalendar?{workspaceCalendar}:{}), ...(taskActions?{taskActions}:{}), ...(pool?{plannerPool:pool}:{}), logger: { level: config.logLevel }, ...(auth?{auth}:{}), ...(pool && calendar?{calendarRefresh:()=>runSync(pool,calendar.interval,sourceHash(calendar),()=>fetchSnapshot(calendar),true,30),calendarChange:(change)=>applyChange(pool,calendar,change),calendarSnapshot:async()=>{
  const row=(await pool.query('SELECT snapshot,last_success,error,source_hash FROM calendar_sync_state WHERE id=1')).rows[0]
  if(row.source_hash!==sourceHash(calendar)) return {calendars:[],events:[],lastSuccess:null,error:'Awaiting first sync'}
  return {...row.snapshot,lastSuccess:row.last_success,error:row.error}

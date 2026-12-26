@@ -1,3 +1,4 @@
+import {pushService,type Sender} from './push.js'
 import {jiraRoutes,jiraActions} from './jira.js'
 import {workspaceWriteRoutes,processCalendarWrite,type CalendarOperations} from './workspace-writes.js'
 import {manualTaskRoutes} from './manual-tasks.js'
@@ -17,7 +18,7 @@ import {plainRecord} from './mcp/contracts.js'
 import {conversationDiagnostics} from './mcp/conversation-diagnostics.js'
 
 // Construction is separate from listening so tests require no network port.
-export function buildApp(options: { taskActions?:TaskActions; workspaceCalendar?:CalendarOperations; calendarRefresh?:()=>Promise<string>; plannerPool?:Pool; curator?:(input:unknown)=>Promise<unknown>; logger?: FastifyServerOptions['logger']; auth?: AuthConfig; calendarSnapshot?:()=>Promise<unknown>; calendarChange?:(change:EventChange)=>Promise<{code:number;error?:string;saved?:boolean}> } = {}) {
+export function buildApp(options: { pushSender?:Sender; taskActions?:TaskActions; workspaceCalendar?:CalendarOperations; calendarRefresh?:()=>Promise<string>; plannerPool?:Pool; curator?:(input:unknown)=>Promise<unknown>; logger?: FastifyServerOptions['logger']; auth?: AuthConfig; calendarSnapshot?:()=>Promise<unknown>; calendarChange?:(change:EventChange)=>Promise<{code:number;error?:string;saved?:boolean}> } = {}) {
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 1048576 })
   const diagnostics=options.taskActions?conversationDiagnostics(app):undefined
   if(options.taskActions){
@@ -117,7 +118,11 @@ export function buildApp(options: { taskActions?:TaskActions; workspaceCalendar?
     })
     priceRoutes(scope) // Retired compatibility endpoints never touch storage.
     if(options.plannerPool){manualTaskRoutes(scope,options.plannerPool);mailRoutes(scope,options.plannerPool);workspaceWriteRoutes(scope,options.plannerPool,authenticatedOwner,options.workspaceCalendar)}
-    if(options.plannerPool&&options.auth) jiraRoutes(scope,options.plannerPool,options.auth.password)
+    if(options.plannerPool&&options.auth){
+      const push=options.pushSender?pushService(options.plannerPool,options.auth,options.pushSender):undefined
+      push?.routes(scope,authenticatedOwner)
+      jiraRoutes(scope,options.plannerPool,options.auth.password,undefined,!!push)
+    }
     scope.get('/api/v1/planner/snapshot',async(_request,reply)=>{
       if(!options.plannerPool)return reply.code(503).send({error:'Planner unavailable'})
       const snapshot=await plannerSnapshot(options.plannerPool)

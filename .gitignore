@@ -62,3 +62,4 @@ dist-ssr
 /frontend-android/app/google-services.json
 **/*firebase-adminsdk*.json
 **/dcc-fcm*.json
+**/productvity-app-d9550-*.json

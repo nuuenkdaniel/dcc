@@ -6,6 +6,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+if (file("google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    tasks.matching { it.name == "processBenchmarkGoogleServices" }.configureEach { enabled = false }
+}
+
 val releaseFile = File(System.getProperty("user.home"), ".local/share/dcc-signing/signing.properties")
 val releaseSecrets = Properties().apply { if (releaseFile.isFile) releaseFile.inputStream().use { load(it) } }
 gradle.taskGraph.whenReady {
@@ -48,6 +53,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
+    implementation("com.google.firebase:firebase-messaging:24.1.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

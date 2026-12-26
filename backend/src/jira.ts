@@ -1,3 +1,4 @@
+import {enqueueJira} from './push.js'
 import {createCipheriv,createDecipheriv,randomBytes,randomUUID,scryptSync} from 'node:crypto'
 import type {FastifyInstance} from 'fastify'
 import type {Pool} from 'pg'
@@ -59,7 +60,7 @@ export async function jiraActions(pool:Pool){
   return rows.rows.flatMap(row=>row.tickets)
 }
 
-export function jiraRoutes(app:FastifyInstance,pool:Pool,password:string,read=readJira){
+export function jiraRoutes(app:FastifyInstance,pool:Pool,password:string,read=readJira,push=false){
   const key=scryptSync(password,'dcc-jira-credentials-v1',32)
   function seal(credentials:Credentials){
     const iv=randomBytes(12)
@@ -86,6 +87,10 @@ export function jiraRoutes(app:FastifyInstance,pool:Pool,password:string,read=re
       try{
         await client.query('BEGIN')
         await client.query('SELECT pg_advisory_xact_lock(817340)')
+        if(push){
+          const latest=(await client.query('SELECT secret,synced FROM jira_connections WHERE site=$1 FOR UPDATE',[site])).rows[0]
+          if(latest?.secret!==old?.secret||latest?.synced?.getTime()!==old?.synced?.getTime())throw Error('Concurrent sync')
+        }
         for(const project of result.projects){
           if(projects[project.id]) continue
           const id=randomUUID()
@@ -100,6 +105,9 @@ export function jiraRoutes(app:FastifyInstance,pool:Pool,password:string,read=re
         await client.query(`INSERT INTO jira_connections(site,secret,synced,projects,tickets) VALUES($1,$2,now(),$3,$4)
           ON CONFLICT(site) DO UPDATE SET secret=excluded.secret,synced=now(),failed=false,projects=excluded.projects,tickets=excluded.tickets`,
           [site,credentials?seal(credentials):old.secret,projects,JSON.stringify(tickets)])
+        if(push&&!credentials&&old?.secret){
+          await enqueueJira(client,site,old.tickets.map((t:{data:{id:string}})=>t.data.id),tickets.map(t=>t.data.id))
+        }
         await client.query('COMMIT')
         return true
       }catch(error){await client.query('ROLLBACK');throw error}
@@ -127,7 +135,10 @@ export function jiraRoutes(app:FastifyInstance,pool:Pool,password:string,read=re
     if(disconnect===true){
       if(busy.has(site)) return reply.code(409).send()
       busy.add(site)
-      try{await pool.query("UPDATE jira_connections SET secret='',tickets='[]' WHERE site=$1",[site])}
+      try{
+       await pool.query(push?`WITH disconnected AS (UPDATE jira_connections SET secret='',tickets='[]' WHERE site=$1 RETURNING site)
+         DELETE FROM push_queue WHERE site IN (SELECT site FROM disconnected)`:"UPDATE jira_connections SET secret='',tickets='[]' WHERE site=$1",[site])
+      }
       finally{busy.delete(site)}
       return {ok:true}
     }

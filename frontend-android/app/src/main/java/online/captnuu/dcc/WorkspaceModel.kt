@@ -88,7 +88,12 @@ class WorkspaceModel internal constructor(application:Application,private val de
     private fun persistMailReadAuthority(owner:String){ if(Regex("^[a-f0-9]{64}$").matches(owner)) runCatching{mailAuthority.write(JSONObject().put("owner",owner).toString())} }
     private fun readMailReadAuthority():String? = runCatching{ val raw=mailAuthority.read()?:return null; JSONObject(raw).optString("owner").takeIf{Regex("^[a-f0-9]{64}$").matches(it)} }.getOrNull()
     private fun clearMailReadAuthority(){ runCatching{mailAuthority.clear()} }
-    private fun clearWorkspaceCache(){cache.clear();dependencies.clearCachedMailBodies();clearMailReadAuthority()}
+    internal val push by lazy { PushController(getApplication(),viewModelScope){body->
+        val fence=hermes.ownerFence()?:error("Sign in first")
+        check(fence.owner==body.getString("workspaceOwner"))
+        check(JSONObject(request("/api/v1/push",body,fence)).getBoolean("ok"))
+    } }
+    private fun clearWorkspaceCache(){push.clear();cache.clear();dependencies.clearCachedMailBodies();clearMailReadAuthority()}
     private val queue=MutationQueue(stored("outbox.enc",strict=true))
     private val refreshLock=Mutex()
     private val writes=linkedMapOf<String,JSONObject>()
@@ -146,7 +151,8 @@ class WorkspaceModel internal constructor(application:Application,private val de
                 }
             }else hermes.bind(owner)
             persistMailReadAuthority(owner)
-        }else{hermes.unbind();receiptOwner=null;writes.clear();clearMailReadAuthority()}
+            push.bind(owner)
+        }else{push.clear();hermes.unbind();receiptOwner=null;writes.clear();clearMailReadAuthority()}
         updateConnectivity()
         try{hermes.chatCapabilities(api("/api/v1/hermes/action-capabilities"))}catch(_:Exception){hermes.availability(false)}
     }
@@ -709,6 +715,7 @@ class WorkspaceModel internal constructor(application:Application,private val de
         }
     }
     fun signOut()=operation {
+        push.clear()
         writes.clear()
         receiptOwner=null
         hermes.unbind()

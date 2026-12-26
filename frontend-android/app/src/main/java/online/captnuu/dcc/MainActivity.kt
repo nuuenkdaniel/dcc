@@ -11,6 +11,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val model = (application as DccApplication).workspace
         val showTasks = intent.action == TodayTasksWidget.OPEN_TASKS
-        setContent { DccTheme { DccApp(model, showTasks) } }
+        setContent { DccTheme { DccApp(model, showTasks, intent.action==OPEN_JIRA) } }
     }
 }

@@ -77,3 +77,16 @@ Android Studio was already absent from pacman's installed package inventory and 
 ## Migration verification
 
 On the preserved dirty `fix/hermes-contextual-chat` checkout, relocated debug assembly, all **152 JVM tests** and lint passed in a forced **offline** run after cleanup. Lint reported **24 warnings, no errors/fatals**. Dedicated API-35 AVD discovery/startup passed read-only; the daily AVD was not booted. Existing source changes were hash-checked for preservation, apart from the intentional appended README instructions; no app source, branch, commit or remote was changed. Successful toolchain verification is not new acceptance of all unreleased application behavior.
+
+### Running the validation emulator on Linux
+
+Run both commands on the host with access to /dev/kvm. A sandbox may hide the device even when KVM works on the host. Check that the first command reports KVM is usable and that port 5580 is free before launching.
+
+```sh
+./frontend-android/android-env emulator -accel-check
+./frontend-android/android-env emulator -avd dcc-validation-api35 -port 5580 \
+  -read-only -no-snapshot -accel on -no-window -no-audio \
+  -gpu swiftshader_indirect -cores 3 -memory 3072
+```
+
+Keep acceleration required. Software emulation on this laptop caused Android to terminate DCC and system apps during startup. In another terminal, target only the instance you started with `./frontend-android/android-env adb -s emulator-5580`. Wait for `shell getprop sys.boot_completed` to return 1 before installing APKs. Stop that instance with `emu kill` when finished.

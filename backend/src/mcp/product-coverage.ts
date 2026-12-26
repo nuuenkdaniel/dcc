@@ -4,6 +4,7 @@ type Coverage={tools:readonly ToolName[];boundary:string}
 // Explicit product-route inventory, not routing or authorization. Empty tool lists
 // are exclusions/remaining work, never permission to use a generic route executor.
 export const PRODUCT_ROUTE_COVERAGE:Record<string,Coverage>={
+  '/api/v1/push':{tools:[],boundary:'Device registration, preferences and test alerts belong to the signed-in device.'},
   '/api/v1/hermes/conversation':{tools:[],boundary:'Authenticated owner/client-bound bounded continuation and structured receipts. Immutable supported task checklist before writes; no new product capability or generic executor.'},
   '/api/v1/hermes/actions':{tools:[],boundary:'Unified authenticated action admission; server-owned catalog only.'},
   '/api/v1/hermes/task-actions':{tools:[],boundary:'Compatibility admission with the original three-tool policy.'},

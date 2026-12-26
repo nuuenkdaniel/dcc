@@ -48,7 +48,7 @@ enum class Destination(val label:String,val description:String) {
 }
 fun restoredDestination(name:String)=Destination.entries.firstOrNull{it.name==name}?:Destination.Today
 fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
-@Composable fun DccApp(model:WorkspaceModel=viewModel(),showTasks:Boolean=false) {
+@Composable fun DccApp(model:WorkspaceModel=viewModel(),showTasks:Boolean=false,openProjects:Boolean=false) {
  val state by model.state.collectAsStateWithLifecycle()
  val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
  DisposableEffect(lifecycle,model){
@@ -70,7 +70,7 @@ fun JSONArray?.objects():List<JSONObject> = if(this==null) emptyList() else (0 u
   }
  }
  CompositionLocalProvider(LocalUpdates provides updates) {
-  Workspace(state,model::signIn,model::refresh,model::signOut,model::complete,model::feedback,projectModel=model,initialTasksVisible=showTasks)
+  Workspace(state,model::signIn,model::refresh,model::signOut,model::complete,model::feedback,initialDestination=if(openProjects)Destination.Projects else Destination.Today,projectModel=model,initialTasksVisible=showTasks)
  }
 }
 @Composable fun Workspace(state:WorkspaceState,onLogin:(String,String)->Unit,onRefresh:()->Unit,onLogout:()->Unit,onComplete:(JSONObject,Boolean)->Unit,onFeedback:(String,Boolean)->Unit,initialDestination:Destination=Destination.Today,projectModel:WorkspaceModel?=null,hermesContent:(@Composable (Modifier)->Unit)?=null,initialTasksVisible:Boolean=false) {
