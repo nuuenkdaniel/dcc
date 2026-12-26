@@ -6,7 +6,7 @@ import type {useServerTasks} from './useServerTasks'
 import type {MailState} from './useMail'
 import {EmailSummary} from './EmailSummary'
 import {equalSharedTask,validSharedTask} from './sharedTasks'
-import {Header,Switcher,Round,go} from './Parts'
+import {Header,Panel,Switcher,Round,go} from './Parts'
 import {Icon} from './TicketIcon'
 import {PlanControls} from './PlannerStatus'
 import './today.css'
@@ -58,6 +58,7 @@ export function Today({planner:p,serverTasks,mail,showSampleData,children}:{plan
   }
 
  const [month,setMonth]=useState(false),[snapshot,setSnapshot]=useState<Snapshot>(),[filter,setFilter]=useState('All'),[search,setSearch]=useState('')
+ const [review,R]=useState(false)
  const [edit,setEdit]=useState<Task|Action>(),[undo,setUndo]=useState<Task|Action>(),[waiting,wait]=useState<string[]>([])
  useEffect(()=>{if(!undo)return;const timer=setTimeout(()=>setUndo(undefined),6000);return()=>clearTimeout(timer)},[undo])
  const pick=(day:string)=>{setFollowingToday(day===today());setSelectedDate(day)}
@@ -109,7 +110,7 @@ export function Today({planner:p,serverTasks,mail,showSampleData,children}:{plan
  {serverTasks.message&&<p role="status">{serverTasks.message}</p>}
  {serverTasks.failed&&<button onClick={()=>setEdit(serverTasks.failed!.task)}>Edit failed task</button>}
  {legacyTasks.error&&<p role="alert">Previous device tasks could not be read. The original data is retained.</p>}
- {serverTasks.ready&&legacyChanges.length>0&&<details><summary>Review previous device tasks</summary>{legacyChanges.map(t=><div key={t.id}>{t.title}{t.deleted?' (previous deletion)':<button disabled={lock(t)} onClick={()=>save(t)}>Save this version</button>}</div>)}</details>}
+ {serverTasks.ready&&legacyChanges.length>0&&<><div className="banner">Some changes on this device were never saved<button onClick={()=>R(true)}>Review</button></div>{review&&<Panel title="Review previous device tasks" close={()=>R(false)}>{legacyChanges.map(t=><div key={t.id}>{t.title}{t.deleted?' (previous deletion)':<button disabled={lock(t)} onClick={()=>save(t)}>Save this version</button>}</div>)}</Panel>}</>}
  {showSampleData&&<p>Sample cards are temporary and cannot change your saved tasks.</p>}
  {p.status.error&&<div role="alert" className="banner bad">{p.status.error}<button onClick={()=>p.refresh()} disabled={p.disabled||p.status.requested}>Plan today again</button></div>}
  <PlanControls planner={p}/>

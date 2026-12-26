@@ -82,7 +82,7 @@ export function Workspace() {
 
   const navigate = (view: PreviewView) => {
     const path = VIEW_PATHS[view]
-    if (window.location.pathname !== path) window.history.pushState({}, '', path)
+    if (window.location.pathname+window.location.search !== path){window.history.pushState({}, '', path);window.dispatchEvent(new PopStateEvent('popstate'))}
     setPreviewView(view)
   }
 
@@ -109,6 +109,7 @@ export function Workspace() {
       {import.meta.env.DEV && <DevToolbar view={previewView} sampleData={showSampleData} onViewChange={navigate} onSampleDataChange={setShowSampleData} />}
          <main className={`app-shell chat-navigation ${chatVisible?'chat-shell':''}`}>
           {sidebar}
+          {offlineSession&&<div className="offline banner" role="status">You’re offline. This is your last saved copy. Connect to make changes.<button onClick={()=>window.dispatchEvent(new Event('online'))}>Try again</button></div>}
           {chat&&<div className="chat-route" hidden={!chatVisible}><HermesChat key={chat.owner} access={chat} visible={chatVisible} onCreated={onHermesCreated} legacy={<TellHermes onCreated={onHermesCreated}/>}/></div>}
           {chatVisible?null:previewView==='prepare'?<Schedule date={new Date().toLocaleDateString('en-CA')} planner={planner} prepare/>:previewView==='jira'?<JiraConnections/>:previewView==='tickets'?<Tickets key={session?.owner} accounts={()=>navigate('jira')}/>:previewView === 'prices' ? <section className="content"><h1>Feature retired</h1><p>Price tracking is no longer available. Stored history is preserved; no checks are scheduled.</p></section> : previewView === 'projects' ? <Projects planner={planner}/> : previewView === 'settings' ? <Settings {...preferencesState} /> : previewView === 'inbox' ? (
             offlineSession?<section className="content"><h1>Inbox</h1><p>Connect to open Inbox.</p></section>:<Inbox mail={mail} />

@@ -1,3 +1,4 @@
+import {Mark} from './Mark'
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react'
 import {AUTH_REQUIRED_EVENT} from './auth'
 import {Login} from './Login'
@@ -72,7 +73,7 @@ export function AuthGate({children}:{children:ReactNode}){
   useEffect(()=>()=>{checkGeneration.current++;ownerController.current?.abort()},[])
   const signedIn=(owner:string|null)=>{checkGeneration.current++;checking.current=false;acceptOwner(owner);try{if(validWorkspaceOwner(owner))localStorage.setItem(lastVerifiedKey,JSON.stringify({owner,at:Date.now()}))}catch{/* Storage is optional. */}window.history.replaceState({},'',initialRequest.current);setState('authenticated')}
   if(state==='authenticated'||state==='offline')return <WorkspaceSessionContext.Provider key={workspace?.owner??'unverified'} value={workspace&&state==='offline'?{...workspace,offline:true}:workspace}>{children}</WorkspaceSessionContext.Provider>
- if(state==='checking')return <main className="login-preview"><section className="login-card"><h1>Welcome back</h1><p className="subtitle" role="status">Checking your session…</p></section></main>
- if(state==='unavailable')return <main className="login-preview"><section className="login-card"><h1>Connection unavailable</h1><p className="subtitle" role="alert">The backend could not confirm your session. Your cookie and browser data have not been changed.</p><button type="button" onClick={()=>{setState('checking');void check(true)}}>Retry</button></section></main>
+ if(state==='checking')return <main className="auth-screen in"><section className="stack"><Mark size={56}/><h1>Sign in to dcc</h1><p className="subtitle" role="status">Checking your session…</p></section></main>
+ if(state==='unavailable')return <main className="auth-screen in"><section className="stack"><Mark size={56}/><h1>Connection unavailable</h1><p className="subtitle" role="alert">The backend could not confirm your session. Your cookie and browser data have not been changed.</p><button type="button" onClick={()=>{setState('checking');void check(true)}}>Retry</button></section></main>
  return <Login configured={configured} onSignedIn={signedIn} onUnavailable={()=>setState('unavailable')}/>
 }

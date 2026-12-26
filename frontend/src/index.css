@@ -93,3 +93,5 @@ input::placeholder,textarea::placeholder{color:var(--mu);opacity:1}
 @media(max-width:560px){.jira header{padding-right:48px}.settings-link{display:flex}.jira .jnotice{bottom:88px}.in .heading{flex-wrap:wrap}.switcher button{padding:0 5px}.panel>.stack{padding:16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 :root[data-reduced-motion=true] *{animation:none!important;transition:none!important}
+:root[data-mode=dark]{--violet:#B4A5F5;--blue:#89B4DD;--sage:#9BBBA5;}
+:root[data-mode=light]{--violet:#5F4B9E;--blue:#2A6296;--sage:#386849;}
