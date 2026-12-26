@@ -318,10 +318,15 @@ export function Tickets({ accounts }: { accounts: () => void }) {
   const panel = t && (
     <aside className="jpanel" aria-label="Selected ticket">
       <div className="between secondary">
-        {t.key} · {t.site}
+        <span>{t.key} · {t.site}</span>
         <a href={'https://' + t.site + '.atlassian.net/browse/' + t.key} target="_blank" rel="noreferrer">
           Open in Jira <Icon name="next" size={14} />
         </a>
+        {!wide && (
+          <button className="jclose" aria-label="Close ticket" onClick={() => open('')}>
+            <Icon name="x" size={22} />
+          </button>
+        )}
       </div>
       <h2>{t.title}</h2>
       <div>

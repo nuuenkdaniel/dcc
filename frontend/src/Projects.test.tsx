@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,cleanup,waitFor,within} from '@testing-library/react'
+import {act,render,screen,fireEvent,cleanup,waitFor,within} from '@testing-library/react'
 import {afterEach,expect,test,vi} from 'vitest'
 import {Projects} from './Projects'
 import {formatPlanningMinutes,formatProjectDate} from './projectFormatting'
@@ -196,4 +196,41 @@ test('Jira tickets and manual tasks share a project with distinct source tags',(
  expect(screen.getByText('Jira')).toBeTruthy()
  expect(screen.getByText('PEB-42').getAttribute('href')).toBe('/tickets?ticket=meet-pebble:PEB-42')
  expect(screen.queryByLabelText('Complete Imported ticket')).toBeNull()
+})
+
+test('attaching material keeps typing while the request runs',async()=>{
+ const planner={actions:[],projects:[],status:{},message:'',pending:0,disabled:false,syncing:false,save:vi.fn(),sync:vi.fn()} as unknown as Planner
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({name:'sample.txt',text:'hello'})))
+ render(<Projects planner={planner}/>)
+ fireEvent.click(screen.getByRole('button',{name:'New project'}))
+ fireEvent.change(screen.getByLabelText('Attach a brief or notes'),{target:{files:[{name:'sample.txt',size:1,arrayBuffer:async()=>new ArrayBuffer(1)}]}})
+ fireEvent.change(screen.getByLabelText('Title'),{target:{value:'Later title'}})
+ await screen.findByText(/sample.txt/)
+ expect(screen.getByLabelText('Title')).toHaveValue('Later title')
+})
+
+test('Jira project links stay in the app',()=>{
+ render(<Projects planner={archivePlanner({actions:[{id:'2',projectId:existingProject.id,source:'jira',jiraSite:'meet-pebble',jiraKey:'PEB-42',title:'Imported ticket',date:'',minutes:30,notes:'',completed:false,dismissed:false}]})}/>)
+ expect(fireEvent.click(screen.getByText('PEB-42'))).toBe(false)
+ expect(location.pathname).toBe('/tickets')
+})
+
+test('a file arriving after close cannot reopen or alter the next project',async()=>{
+ const planner={actions:[],projects:[],status:{},message:'',pending:0,disabled:false,syncing:false,save:vi.fn(),sync:vi.fn()} as unknown as Planner
+ let finish!:(response:Response)=>void
+ const fetch=vi.fn(()=>new Promise<Response>(resolve=>{finish=resolve}))
+ vi.stubGlobal('fetch',fetch)
+ vi.stubGlobal('confirm',()=>true)
+ render(<Projects planner={planner}/>)
+ const start=()=>fireEvent.click(screen.getByRole('button',{name:'New project'}))
+ start()
+ fireEvent.change(screen.getByLabelText('Attach a brief or notes'),{target:{files:[{name:'old.txt',size:1,arrayBuffer:async()=>new ArrayBuffer(1)}]}})
+ await waitFor(()=>expect(fetch).toHaveBeenCalled())
+ fireEvent.click(screen.getByRole('button',{name:'Close'}))
+ expect(screen.queryByLabelText('Title')).toBeNull()
+ start()
+ fireEvent.change(screen.getByLabelText('Title'),{target:{value:'New form'}})
+ await act(async()=>{finish(Response.json({name:'old.txt',text:'hello'}))})
+ expect(screen.queryByText('old.txt')).toBeNull()
+ expect(screen.getByLabelText('Title')).toHaveValue('New form')
 })

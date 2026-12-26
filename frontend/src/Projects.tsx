@@ -7,6 +7,11 @@ import './projects.css'
 import { useEffect, useRef, useState } from 'react'
 import type { Planner, Project, Action } from './usePlanner'
 import { protectedFetch } from './auth'
+function followTicket(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  go(event.currentTarget.pathname + event.currentTarget.search)
+}
 type Suggestion = { id: string; selected: boolean; title: string; date: string; minutes: number; notes: string }
 const emptyManual = (projectId: string): Action => ({
   id: crypto.randomUUID(),
@@ -201,14 +206,14 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
           <div className="row">
             <h3>Your tickets</h3>
             <span className="fill" />
-            <a href="/tickets">Open Tickets</a>
+            <a onClick={followTicket} href="/tickets">Open Tickets</a>
           </div>
           <div className="ticket-links">
           {actions.map((t) => (
             <a
               className="row ticket-link"
               key={t.id}
-              href={'/tickets?ticket=' + encodeURIComponent(t.jiraSite + ':' + t.jiraKey)}
+              onClick={followTicket} href={'/tickets?ticket=' + encodeURIComponent(t.jiraSite + ':' + t.jiraKey)}
             >
               <i aria-hidden className={'mark ' + (t.completed ? 'done' : /^(to do|backlog|selected|open|new)$/i.test(t.jiraStatus ?? '') ? 'new' : 'indeterminate')} />
               <span className={t.completed ? 'mu' : undefined}>{t.title}
@@ -260,7 +265,7 @@ function ProjectCard({ project, planner: p, onEdit }: { project: Project; planne
                 {list.map((t) =>
                   t.source === 'jira' ? (
                     <div className="row" key={t.id}>
-                      <span>Jira</span> <a href={'/tickets?ticket=' + t.jiraSite + ':' + t.jiraKey}>{t.jiraKey}</a>
+                      <span>Jira</span> <a onClick={followTicket} href={'/tickets?ticket=' + t.jiraSite + ':' + t.jiraKey}>{t.jiraKey}</a>
                       {t.title} {t.jiraStatus}
                     </div>
                   ) : (
@@ -447,7 +452,14 @@ function Progress({ project, actions, detail }: { project: Project; actions: Act
 }
 export function Projects({ planner: p }: { planner: Planner }) {
   const archivedProjects = p.projects.filter((project) => project.status === 'archived')
-  const [draft, setDraft] = useState<Project | null>(null)
+  const [draft, updateDraft] = useState<Project | null>(null)
+  const formVersion = useRef(0)
+  function setDraft(next: Project | null) {
+    formVersion.current++
+    setUploading(false)
+    setUploadError('')
+    updateDraft(next)
+  }
   const [baseVersion, setBaseVersion] = useState(0)
   const [uploading, setUploading] = useState(false),
     [uploadError, setUploadError] = useState('')
@@ -465,8 +477,9 @@ export function Projects({ planner: p }: { planner: Planner }) {
       status: 'active',
     })
   }
-  const field = (patch: Partial<Project>) => setDraft(draft ? { ...draft, ...patch } : null)
+  const field = (patch: Partial<Project>) => updateDraft(current => current && { ...current, ...patch })
   const upload = async (file: File) => {
+    const version = formVersion.current
     setUploading(true)
     setUploadError('')
     try {
@@ -480,11 +493,13 @@ export function Projects({ planner: p }: { planner: Planner }) {
       })
       if (!response.ok) throw Error('Could not read this file')
       const resource = (await response.json()) as { name: string; text: string }
-      field({ resources: [...(draft?.resources ?? []), resource] })
+      if (formVersion.current === version) {
+        updateDraft(current => current && { ...current, resources: [...(current.resources ?? []), resource] })
+      }
     } catch (error) {
-      setUploadError(error instanceof Error ? error.message : 'Could not read this file')
+      if (formVersion.current === version) setUploadError(error instanceof Error ? error.message : 'Could not read this file')
     } finally {
-      setUploading(false)
+      if (formVersion.current === version) setUploading(false)
     }
   }
   const id = useQuery('project')

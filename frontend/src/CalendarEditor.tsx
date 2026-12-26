@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Icon } from './TicketIcon'
 import { Panel, Toggle, More } from './Parts'
 import type { Change } from './calendarOutbox'
@@ -66,6 +66,19 @@ export function CalendarEditor({
   const school = calendars.find((c) => c.id === calendar)?.name.toLowerCase() === 'school'
   const day = start.slice(0, 10),
     last = end.slice(0, 10)
+  const lastValidStart = useRef(start)
+  function moveStart(next: string) {
+    S(next)
+    if (!Number.isFinite(Date.parse(next))) return
+    const previous = lastValidStart.current
+    lastValidStart.current = next
+    if (all && last) {
+      const days = (Date.parse(next.slice(0, 10)) - Date.parse(previous.slice(0, 10))) / 86400000
+      E(addDays(last, days) + end.slice(10))
+    } else if (Number.isFinite(Date.parse(end))) {
+      E(local(new Date(Date.parse(end) + Date.parse(next) - Date.parse(previous)).toISOString()))
+    }
+  }
   const close = () => {
     if (!dirty || confirm('Discard changes?')) onClose()
   }
@@ -123,8 +136,7 @@ export function CalendarEditor({
               required
               value={day}
               onChange={(e) => {
-                S(e.target.value + start.slice(10))
-                if (day === last) E(e.target.value + end.slice(10))
+                moveStart(e.target.value + start.slice(10))
               }}
             />
           </label>
@@ -136,7 +148,7 @@ export function CalendarEditor({
                   required
                   type="time"
                   value={start.slice(11)}
-                  onChange={(e) => S(day + 'T' + e.target.value)}
+                  onChange={(e) => moveStart(day + 'T' + e.target.value)}
                 />
               </label>
               <label className="fill">

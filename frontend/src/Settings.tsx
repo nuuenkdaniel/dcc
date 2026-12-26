@@ -8,11 +8,11 @@ import { protectedFetch } from './auth'
 import type { Snapshot } from './Schedule'
 import type { MailSnapshot } from './useMail'
 import { accountLabel } from './useMail'
-import type { Account } from './jira'
+import { ago, type Account } from './jira'
 import './settings.css'
 
 function elapsed(s?: string | null) {
-  return s ? Math.max(0, Math.floor((Date.now() - Date.parse(s)) / 60000)) + ' min ago' : ''
+  return s ? ago(s) : ''
 }
 export function Settings({ preferences: p, update, error }: ReturnType<typeof usePreferences>) {
   const [dialog, D] = useState(''),

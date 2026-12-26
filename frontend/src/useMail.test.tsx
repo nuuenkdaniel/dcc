@@ -1,6 +1,6 @@
 import {act,fireEvent,render,screen} from '@testing-library/react'
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
-import {useMail} from './useMail'
+import {mergePage,useMail} from './useMail'
 
 const mocks=vi.hoisted(()=>({protectedFetch:vi.fn(),pages:new Map<string,unknown>(),bodies:new Map<string,string>(),writes:0,failWrites:false,failBodyWrites:false,patches:[] as {id:string;override:boolean|null}[]}))
 vi.mock('./auth',()=>({protectedFetch:mocks.protectedFetch,AUTH_REQUIRED_EVENT:'dcc-auth-required'}))
@@ -116,4 +116,44 @@ it.each(['hidden','navigation','logout','unmount'] as const)('aborts and ignores
  if(action==='unmount')view.unmount()
  expect(signal?.aborted).toBe(true);resolveRequest(response(page([message('late')])));await settle();expect(mocks.writes).toBe(0)
  if(action!=='unmount')expect(screen.getByTestId('subjects')).not.toHaveTextContent('late')
+})
+
+it.each([false,true])('retains 120 loaded rows on refresh, filtered=%s',async search=>{
+ const rows=Array.from({length:120},(_,i)=>message('row-'+i,new Date(1700000000000-i*60000).toISOString()))
+ const fresh=[message('new'),...rows.slice(0,100).filter((_,i)=>i!==3)]
+ if(search)mocks.protectedFetch.mockResolvedValueOnce(response(page([])))
+ mocks.protectedFetch.mockResolvedValueOnce(response(page(rows.slice(0,100),'more',120)))
+   .mockResolvedValueOnce(response(page(rows.slice(100),null,120))).mockResolvedValueOnce(response(page(fresh,'more',120)))
+ render(<Probe/>);await settle()
+ if(search){fireEvent.click(screen.getByText('Search'));await settle()}
+ fireEvent.click(screen.getByText('More'));await settle()
+ window.dispatchEvent(new Event('online'));await settle()
+ const visible=screen.getByTestId('subjects').textContent!.split(',')
+ expect(visible).toHaveLength(120)
+ expect(visible[0]).toBe('Subject new')
+ expect(visible).not.toContain('Subject row-3')
+ expect(visible.at(-1)).toBe('Subject row-119')
+ expect(mocks.pages.get('account=all&q='+(search?'needle':'')+'&important=false')).toMatchObject({nextCursor:null})
+})
+
+it('keeps a cursor into a gap after over 100 arrivals, then replaces the entire list',()=>{
+ const row=(i:number)=>message(String(i),new Date(1700000000000+i*60000).toISOString())
+ const loaded=Array.from({length:120},(_,i)=>row(120-i))
+ const fresh=Array.from({length:100},(_,i)=>row(250-i))
+ const gap=mergePage(loaded,null,page(fresh,'fill',250))
+ expect(gap.messages).toHaveLength(220)
+ expect(gap.nextCursor).toBe('fill')
+ expect(mergePage(gap.messages,'fill',page([row(250)]))).toEqual({messages:[row(250)],nextCursor:null})
+})
+
+it('lets a later refresh show an importance change from a different client',async()=>{
+ const item=message('updated')
+ mocks.protectedFetch.mockResolvedValueOnce(response(page([item]))).mockResolvedValueOnce(response({saved:true}))
+  .mockResolvedValueOnce(response({...page([item]),messages:[{...item,override:true}]}))
+  .mockResolvedValueOnce(response({...page([item]),messages:[{...item,override:false}]}))
+ render(<Probe/>);await settle()
+ fireEvent.click(screen.getByText('Feedback'));await settle()
+ expect(screen.getByTestId('override')).toHaveTextContent('true')
+ window.dispatchEvent(new Event('online'));await settle()
+ expect(screen.getByTestId('override')).toHaveTextContent('false')
 })

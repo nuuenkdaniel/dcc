@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ago } from './jira'
 import { Header, Switcher, Panel, go, useQuery } from './Parts'
 import { Icon } from './TicketIcon'
 import { Mark } from './Mark'
@@ -36,10 +37,15 @@ function InboxContent({ mail }: { mail: MailState }) {
   )
   const cachedRows = mail.cachedOlderMessages.filter((m) => filter !== 'unread' || m.data.unread)
 
-  const more = mail.snapshot.messages.length < mail.total
-  const current = [...mail.snapshot.messages, ...mail.snapshot.briefing, ...cachedRows].find(
+  const more = !!mail.nextCursor || mail.snapshot.messages.length < mail.total
+  const found = [...mail.snapshot.messages, ...mail.snapshot.briefing, ...cachedRows].find(
     (m) => m.data.id === selected,
   )
+  const [pinned, pin] = useState<MailMessage>()
+  useEffect(() => {
+    if (found || pinned?.data.id !== selected) pin(found)
+  }, [found, pinned, selected])
+  const current = found ?? (pinned?.data.id === selected ? pinned : undefined)
   const unread = mail.snapshot.messages.filter((m) => m.data.unread).length
   const checks = mail.snapshot.accounts
     .flatMap((a) => (a.last_success ? [Date.parse(a.last_success)] : []))
@@ -49,7 +55,7 @@ function InboxContent({ mail }: { mail: MailState }) {
     (more ? '+' : '') +
     ' unread' +
     (checks.length
-      ? ' · checked ' + Math.max(0, Math.floor((Date.now() - Math.min(...checks)) / 60000)) + ' min ago'
+      ? ' · checked ' + ago(new Date(Math.min(...checks)).toISOString())
       : '')
   const open = (id: string) => go('/inbox?message=' + encodeURIComponent(id))
   const card = (m: MailMessage) => (
@@ -280,10 +286,14 @@ function Reader({ message: m, mail }: { message: MailMessage; mail: MailState })
 }
 function OnDemandBody({ mail, message }: { mail: MailState; message: MailState['snapshot']['messages'][number] }) {
   const [attempt, setAttempt] = useState(0),
-    body = message.data.body,
+    [loaded, setLoaded] = useState<string>(),
+    body = message.data.body ?? loaded,
     state = mail.bodyStates[message.data.id]
   useEffect(() => {
-    if (body === undefined) void mail.loadBody(message.data.id, attempt > 0).catch(() => {})
+    let active = true
+    if (body === undefined) void mail.loadBody(message.data.id, attempt > 0)
+      .then(text => { if (active) setLoaded(text) }).catch(() => {})
+    return () => { active = false }
   }, [attempt, body, mail.loadBody, message.data.id])
   if (body !== undefined)
     return <EmailBody id={message.data.id} body={body} hasHtml={message.data.hasHtml} privacyInDetails open />

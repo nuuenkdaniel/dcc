@@ -402,3 +402,25 @@ for (const name of ['Tickets','Settings','Focus']) {
     }
   })
 }
+
+for (const width of [320,390]) for (const theme of ['Tickets','LTickets']) {
+  test('ease ticket dialog '+theme+' '+width,async({page})=>{
+    await page.setViewportSize({width,height:844})
+    await setup(page,theme)
+    await show(page,theme)
+    const close=page.getByRole('button',{name:'Close ticket',exact:true})
+    await expect(close).toBeVisible({timeout:2500})
+    const box=(await close.boundingBox())!
+    expect(box.width).toBe(44)
+    expect(box.height).toBe(44)
+    expect(box.x+box.width).toBeLessThanOrEqual(width)
+    await page.evaluate(()=>document.fonts.ready)
+    if(process.env.EASE_OUT)await page.screenshot({path:process.env.EASE_OUT+'/Ticket'+(theme==='Tickets'?'':'Light')+(width===390?'':'-320')+'.png'})
+    await close.click()
+    await expect(page.getByRole('dialog',{name:'Ticket'})).toHaveCount(0)
+    const row=page.locator('.jtitle').filter({hasText:'ISS-214'})
+    await row.click()
+    await close.click()
+    await expect(row).toBeFocused()
+  })
+}

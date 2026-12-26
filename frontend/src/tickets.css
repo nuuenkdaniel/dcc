@@ -634,3 +634,17 @@
     width: 216.66px;
   }
 }
+
+.jira.jdialog .jpanel > .between > span {
+  overflow-wrap: anywhere;
+}
+.jira.jdialog .jpanel > .between > a {
+  margin-left: auto;
+  white-space: nowrap;
+  flex: none;
+}
+.jira.jdialog .jpanel > .between > .jclose {
+  margin-left: 4px;
+  flex: none;
+  height: 44px;
+}
