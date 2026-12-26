@@ -57,3 +57,8 @@ dist-ssr
 
 # Project-local Android toolchain, caches, keys and emulator data
 /.android-build/
+
+# Local Firebase Android configuration and server credentials
+/frontend-android/app/google-services.json
+**/*firebase-adminsdk*.json
+**/dcc-fcm*.json
