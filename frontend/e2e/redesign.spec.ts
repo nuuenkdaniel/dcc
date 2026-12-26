@@ -336,3 +336,21 @@ for (const width of [1440, 390]) {
     }
   })
 }
+
+test('ticket section headings use the approved desktop geometry', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1300 })
+  await setup(page, 'Tickets')
+  await show(page, 'Tickets')
+  await page.addStyleTag({content: '.dev-toolbar{display:none!important}.app-shell{--toolbar-offset:0px!important}'})
+  await page.evaluate(() => document.fonts.ready)
+  const headings = page.locator('.jgroup h2')
+  await expect(headings).toHaveText(['In progress', 'To do', 'Done'])
+  for (const [index, y] of [336.17, 658.17, 980.17].entries()) {
+    const heading = headings.nth(index)
+    await expect(heading).toHaveCSS('font-size', '20px')
+    const box = (await heading.boundingBox())!
+    expect.soft(Math.abs(box.x - 268.66)).toBeLessThan(0.5)
+    expect.soft(Math.abs(box.y - y)).toBeLessThan(0.5)
+    expect(box.height).toBe(28)
+  }
+})

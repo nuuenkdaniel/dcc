@@ -144,13 +144,16 @@
   padding: 1px 2px;
 }
 .jira .jgroup {
+  margin-top: 12px;
   min-height: 44px;
   margin-bottom: 4px;
   padding: 0 12px;
 }
-.jira .jgroup b {
+.jira .jgroup h2 {
+  margin: 0;
+  letter-spacing: normal;
+  font: 700 20px/28px Figtree;
   color: var(--jink);
-  font-size: 15px;
 }
 .jira .jgroup button {
   margin-left: auto;
@@ -623,4 +626,11 @@
 .jira .jnew,
 .jira .jtoken {
   font-synthesis: none;
+}
+
+/* The desktop Tickets frame includes a fractional sidebar edge. */
+@media (min-width: 1081px) {
+  .app-shell:has(.jlist) .side:not([data-slim='true']) {
+    width: 216.66px;
+  }
 }

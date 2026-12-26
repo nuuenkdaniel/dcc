@@ -137,7 +137,7 @@ object DccType {
     val sheet = title(24, 26.4f)
     val page = title(20, 28f)
     val timer = title(72, 72f, tabular = true)
-    val section = fig(17, 23.8f, 700)
+    val section = fig(22, 28f, 700)
     val row = fig(15, 21f, 600)
     val body = fig(15, 21f, 400)
     val detail = fig(13, 18.2f, 400)

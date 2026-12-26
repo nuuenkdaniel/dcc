@@ -127,8 +127,8 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
     val group=rows.ordered(k)
     if(group.isNotEmpty()){
      item(k){
-      Row(Modifier.padding(top=16.dp).heightIn(min=44.dp).fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
-       Text(title,Modifier.lineBox(DccType.section,17f),color=c.ink,style=DccType.section)
+      Row(Modifier.padding(top=28.dp).heightIn(min=44.dp).fillMaxWidth(),Arrangement.spacedBy(8.dp),Alignment.CenterVertically){
+       Text(title,Modifier.semantics{heading()}.lineBox(DccType.section,21f),color=c.ink,style=DccType.section)
        Text(group.size.toString(),color=c.mu,style=fig(15,numbers=true))
        if(k=="done"){
         Text("in the last 14 days",Modifier.weight(1f),c.mu,style=fig(13))
@@ -196,7 +196,7 @@ internal fun JSONObject.projectId()=str("site")+":"+optJSONObject("project")?.st
 internal data class Transition(val row:JSONObject,val move:JSONObject,val values:Map<String,String> = emptyMap()){
  val missing get()=move.rows("fields").firstOrNull{it.str("id") !in values}
 }
-@Composable internal fun TicketPage(state:WorkspaceState,model:WorkspaceModel?,projects:()->Unit,settings:()->Unit,initial:String,opened:()->Unit){
+@Composable internal fun TicketPage(state:WorkspaceState,model:WorkspaceModel?,projects:()->Unit,settings:()->Unit,initial:String,chooseStatus:Boolean=false,opened:()->Unit){
  val raw=state.snapshots["jira"]
  val prefs=LocalContext.current.getSharedPreferences("dcc-ticket-view",0)
  val data by produceState(JSONObject(),raw){value=withContext(Dispatchers.Default){runCatching{JSONObject(raw?:"{}")}.getOrDefault(JSONObject())}}
@@ -231,6 +231,12 @@ internal data class Transition(val row:JSONObject,val move:JSONObject,val values
   if(can(t))scope.launch{
    try{val result=details(t);if(sheet===t)sheet=result}
    catch(e:Exception){if(sheet===t){sheet=null;notice=TicketNotice("Couldn’t load choices.",failed=true)}}
+  }
+ }
+ LaunchedEffect(ticket,chooseStatus){
+  if(chooseStatus && ticket!=null && selected==initial){
+   opened()
+   if(online)options(ticket)
   }
  }
  fun move(change:Transition){

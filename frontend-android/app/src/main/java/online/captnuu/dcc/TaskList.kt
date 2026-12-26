@@ -171,13 +171,15 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
     }
 }
 
-@Composable internal fun CheckRow(task: DayTask, online:Boolean, toggle:(DayTask)->Unit, edit:(DayTask)->Unit,undo:Boolean=false,detail:String?=null,live:Boolean=true) {
+internal data class JiraBadge(val key:String,val date:String,val color:Color)
+
+@Composable internal fun CheckRow(task: DayTask, online:Boolean, toggle:(DayTask)->Unit, edit:(DayTask)->Unit,undo:Boolean=false,detail:String?=null,live:Boolean=true,badge:JiraBadge?=null) {
     val c = LocalDccColors.current
     val fill = animateFloatAsState(if(task.completed) 1f else 0f, Motion.move(Motion.Fast), label="Check")
     val ink by animateColorAsState(if(task.completed||task.saving)c.mu else c.ink, Motion.move(), label="Completed")
     Row(Modifier.fillMaxWidth().heightIn(min=if(task.group==null)48.dp else 45.dp),verticalAlignment=Alignment.CenterVertically) {
         Canvas(Modifier.size(24.dp).semantics {
-            contentDescription=(if(task.completed)"Reopen " else "Complete ")+task.title
+            contentDescription=badge?.let{"Change status of "+it.key} ?: ((if(task.completed)"Reopen " else "Complete ")+task.title)
             toggleableState=ToggleableState(task.completed)
         }.dccPress(CircleShape,online&&(!task.saving||undo),Role.Checkbox){toggle(task)}) {
             val r=size.width/2
@@ -194,7 +196,22 @@ internal fun fig(size: Int, weight: Int = 400, numbers: Boolean = false, line: F
         Spacer(Modifier.width(14.dp))
         if(detail!=null)Column(Modifier.weight(1f).heightIn(min=54.dp).dccPress(RoundedCornerShape(8.dp),live&&!task.saving){edit(task)},verticalArrangement=Arrangement.Center){
             Text(task.title,color=ink,style=fig(15),textDecoration=if(task.completed)TextDecoration.LineThrough else null)
-            Text(detail,style=fig(13),color=c.mu)
+            if(badge==null)Text(detail,style=fig(13),color=c.mu)
+            else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Box(Modifier.heightIn(min=18.dp).background(if(task.completed)c.sf2 else c.acs,RoundedCornerShape(6.dp))
+                    .padding(horizontal=6.dp),contentAlignment=Alignment.Center){
+                    Text("Jira",style=fig(12,600),color=if(task.completed)c.mu else c.ac)
+                }
+                Text(androidx.compose.ui.text.buildAnnotatedString {
+                    append(detail)
+                    if(badge.date.isNotBlank()){
+                        append(" · ")
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color=badge.color))
+                        append(badge.date)
+                        pop()
+                    }
+                },Modifier.weight(1f),style=fig(13,numbers=true),color=c.mu)
+            }
         }else Text(task.title,Modifier.weight(1f).dccPress(RoundedCornerShape(8.dp),live&&!task.saving){edit(task)}
             .padding(vertical=8.dp).lineBox(fig(15),15f),ink,style=fig(15),textDecoration=if(task.completed)TextDecoration.LineThrough else null)
         if(task.saving)Text("Saving…",Modifier.lineBox(fig(13),13f),c.mu,style=fig(13))

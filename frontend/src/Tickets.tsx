@@ -480,7 +480,7 @@ export function Tickets({ accounts }: { accounts: () => void }) {
                   !!rows.length && (
                     <section key={k}>
                       <div className="jgroup">
-                        <b>{label}</b>
+                        <h2>{label}</h2>
                         {rows.length}
                         {k === 'done' && (
                           <>

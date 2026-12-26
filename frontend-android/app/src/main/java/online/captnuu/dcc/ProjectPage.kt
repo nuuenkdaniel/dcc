@@ -43,10 +43,11 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
 @Composable fun ProjectPage(state:WorkspaceState,model:WorkspaceModel?,refresh:()->Unit,complete:(JSONObject,Boolean)->Unit,onSettings:()->Unit={}) {
  val prefs=LocalContext.current.getSharedPreferences("dcc-ticket-view",0)
  var tickets by rememberSaveable{mutableStateOf(prefs.getBoolean("tickets",false))}
+ var chooseStatus by rememberSaveable{mutableStateOf(false)}
  var initial by rememberSaveable{mutableStateOf("")}
  fun side(value:Boolean){tickets=value;prefs.edit().putBoolean("tickets",value).apply()}
  if(tickets){
-  TicketPage(state,model,{side(false)},onSettings,initial){initial=""}
+  TicketPage(state,model,{side(false)},onSettings,initial,chooseStatus){initial="";chooseStatus=false}
   return
  }
  val planner=remember(state.snapshots["planner"],state.pending){workspaceSnapshot(state,"planner")}
@@ -76,7 +77,7 @@ fun newProjectDraft()=JSONObject().put("id",UUID.randomUUID().toString()).put("t
  }
  entry(selected)?.let{e->
   EditorOverlay(false,false,{selected=null}){close->
-   ProjectDetail(e,planner,enabled,close,{edit(e)},{menu=selected},complete,feedback=message,openTicket={initial=it;side(true)})
+   ProjectDetail(e,planner,enabled,close,{edit(e)},{menu=selected},complete,feedback=message,jira=remember(state.snapshots["jira"]){workspaceSnapshot(state,"jira")},openTicket={id,status->initial=id;chooseStatus=status;side(true)})
   }
  }
  entry(menu)?.let{e->
@@ -228,7 +229,7 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
 }
 
 @Composable internal fun ProjectDetail(entry:JSONObject,planner:JSONObject,enabled:Boolean,close:()->Unit,edit:()->Unit,menu:()->Unit,
- complete:(JSONObject,Boolean)->Unit,today:LocalDate=LocalDate.now(),top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),feedback:String="",openTicket:((String)->Unit)?=null){
+ complete:(JSONObject,Boolean)->Unit,today:LocalDate=LocalDate.now(),top:Dp=WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),feedback:String="",jira:JSONObject=JSONObject(),openTicket:((String,Boolean)->Unit)?=null){
  val c=LocalDccColors.current
  val d=entry.getJSONObject("data")
  val tasks=remember(planner,d){projectTasks(planner,d)}
@@ -261,13 +262,16 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
    }
    ProjectProgress(area,tasks,true)
    if(tasks.isEmpty())Label("No tasks yet. Ask Hermes to add tasks to this project.")
+   val tickets=remember(jira){jira.rows("tickets").associateBy{it.ticketId}}
+   fun match(a:JSONObject)=tickets[a.str("jiraSite")+":"+a.str("jiraKey")]
    val groups=tasks.groupBy{when{
-    it.getJSONObject("data").optString("source")=="jira"->"Assigned to me"
     it.done()->"Done"
+    it.getJSONObject("data").optString("source")=="jira"->"Open"
     it.getJSONObject("data").dateOf("date")?.isBefore(today.plusDays((8-today.dayOfWeek.value).toLong()))==true->"This week"
     else->"Later"
    }}
-   listOf("Assigned to me","This week","Later","Done").forEach{group->groups[group]?.let{rows->
+   listOf("Open","This week","Later","Done").forEach{group->groups[group]?.let{items->
+    val rows=if(group=="Open")items.sortedBy{match(it.getJSONObject("data"))?.str("due")?.jDay()?:LocalDate.MAX} else items
     Column{
      Text(group,color=c.ink,style=fig(17,700))
      rows.forEach{task->
@@ -277,9 +281,17 @@ private fun String.cap()=replaceFirstChar{it.uppercase()}
         val uri=androidx.compose.ui.platform.LocalUriHandler.current
         val ticket=a.getString("jiraKey")
         val site=a.getString("jiraSite")
-        MotionTextButton(onClick={openTicket?.invoke("$site:$ticket")?:uri.openUri("https://$site.atlassian.net/browse/$ticket")}){
-         Text(listOf("Jira",ticket,a.optString("jiraStatus"),a.optString("title")).filter{it.isNotBlank()}.joinToString(" · "))
+        val saved=match(a)
+        fun route(status:Boolean){
+         if(openTicket!=null && saved!=null)openTicket("$site:$ticket",status)
+         else uri.openUri("https://$site.atlassian.net/browse/$ticket")
         }
+        val date=saved?.takeIf{if(task.done())it.group=="done" else it.group!="done" && it.str("due").jDay()!=null}
+        val label=date?.dueLabel(today).orEmpty()
+        val status=saved?.str("status").orEmpty().ifBlank{a.str("jiraStatus")}
+        CheckRow(DayTask(a.getString("id"),a.str("title"),task.done()),enabled,
+         {route(true)},{route(false)},detail=if(task.done() && label.isNotEmpty())ticket else listOf(ticket,status).filter{it.isNotBlank()}.joinToString(" · "),
+         badge=JiraBadge(ticket,label,date?.tone(c,today,c.mu)?:c.mu))
        }else{
         val origin=if(a.optString("source")=="manual-project"&&a.optString("origin")!="hermes")"Manual" else "Hermes"
         var notes by rememberSaveable{mutableStateOf(false)}
