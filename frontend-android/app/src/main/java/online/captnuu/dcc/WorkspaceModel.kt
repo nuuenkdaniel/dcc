@@ -458,14 +458,15 @@ class WorkspaceModel internal constructor(application:Application,private val de
         readGenerations[dataset]=(readGenerations[dataset]?:0L)+1
         cacheSnapshot(dataset,snapshot.toString())
     }
-    private fun cacheSnapshot(name:String,raw:String){
+    private fun cacheSnapshot(name:String,raw:String):Boolean{
         if(name=="task"){
             val old=mutable.value.snapshots[name]?.let{JSONObject(it).optLong("version")}?:-1
-            if(JSONObject(raw).optLong("version")<old)return
+            if(JSONObject(raw).optLong("version")<old)return false
         }
         val next=mutable.value.snapshots+(name to raw)
         mutable.value=mutable.value.copy(snapshots=next)
         runCatching{cache.write(JSONObject(next).toString())}
+        return true
     }
     // Older bridges have no display-sync protocol. Catch up only when Today
     // needs tasks, including a receipt that arrived while another tab was open.
@@ -512,7 +513,12 @@ class WorkspaceModel internal constructor(application:Application,private val de
         readGenerations[name]=generation
         val raw=request(path,ownerFence=fence)
         if(name=="task")parseManualTaskReadback(JSONObject(raw))
-        if(readGenerations[name]==generation&&(fence==null||hermes.isCurrent(fence)))cacheSnapshot(name,raw)
+        if(readGenerations[name]==generation&&(fence==null||hermes.isCurrent(fence)) && cacheSnapshot(name,raw)){
+            if(name in morningSources && dependencies.registerConnectivity){
+                getApplication<Application>().morningPrefs().edit()
+                    .putLong("refresh-$name",System.currentTimeMillis()).apply()
+            }
+        }
     }
     suspend fun mutate(path:String,body:JSONObject){
         submitWorkspaceWrite(path,body)

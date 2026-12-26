@@ -39,7 +39,7 @@ internal fun JSONObject.starred()=if(!isNull("override"))optBoolean("override") 
   val d=m.getJSONObject("data")
   (account=="all"||d.optString("account")==account)&&(d.optString("subject")+" "+d.optString("sender")).contains(search,true)&&(!important||m.starred())
  }
- val highlights=(mail.optJSONArray("briefing")?:mail.optJSONArray("messages")).objects().filter{it.starred()&&receivedEasternToday(it.getJSONObject("data").optString("receivedAt"),today)}
+ val highlights=mailHighlights(mail,today)
  fun read(id:String){reading=id;onMailModal(true)}
  fun close(){reading=null;onMailModal(false)}
  reading?.let{id->
