@@ -17,7 +17,7 @@ test('FCM workspace isolation, Jira baselines, retries, rotation and invalidatio
  const pool=new Pool({connectionString:url,options:'-c search_path='+schema})
  const app=Fastify()
  try{
-  await migrate(pool);await migratePlanner(pool);await migrateJira(pool);await migratePush(pool)
+  await migrate(pool);await migratePlanner(pool);await migrateJira(pool);await migrateJira(pool);await migratePush(pool)
   const origin='https://test.invalid'
   const auth={username:'demo',password:'test',origin,store:sessionStore(pool)}
   const owner=registerAuth(app,auth)

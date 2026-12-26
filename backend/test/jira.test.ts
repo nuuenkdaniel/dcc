@@ -4,7 +4,7 @@ import {readJira} from '../src/jira.js'
 
 const account={email:'test@example.org',token:'synthetic'}
 for(const [site,key] of [['workitsbu','KAN'],['meet-pebble','PEB'],['issretail','ISS']] as const){
- test(site+' limits Jira reads to assigned open tickets and consumes all pages',async()=>{
+ test(site+' limits Jira reads to assigned open and recently finished tickets and consumes all pages',async()=>{
   const project={id:'123',name:'Synthetic',key}
   let pages=0
   const result=await readJira(site,account,async(input,options)=>{
@@ -17,7 +17,7 @@ for(const [site,key] of [['workitsbu','KAN'],['meet-pebble','PEB'],['issretail',
    assert.equal(url.hostname,'api.atlassian.com')
    if(url.pathname.endsWith('/project/'+key))return Response.json(project)
    const jql=url.searchParams.get('jql')!
-   assert.match(jql,/assignee = currentUser\(\) AND statusCategory != Done/)
+   assert.match(jql,/assignee = currentUser\(\) AND \(statusCategory != Done OR statusCategoryChangedDate >= -14d\)/)
    assert.equal(jql.includes('project = '+key),site!=='issretail')
    assert.equal(url.searchParams.get('nextPageToken'),pages?'next':null)
    pages++
@@ -77,3 +77,20 @@ test('repeated sync preserves project names, categories and the last complete ti
   assert.equal(connections.get('issretail').tickets.length,1)
  }finally{await app.close()}
 })
+
+import {category,plain,connection} from '../src/jira-api.js'
+import {openIds} from '../src/jira.js'
+test('category keys control completion and open assignment alerts independently of names',()=>{
+ for(const value of ['done','indeterminate','new','unknown'])assert.equal(category({name:'Closed',statusCategory:{key:value}}),value==='unknown'?'new':value)
+ const project={id:'1',key:'KAN',name:'Test'}
+ assert.deepEqual(openIds(['done','indeterminate','new'].map((category,id)=>({category,id:String(id),project,key:'KAN-1',title:'Test'}))),['1','2'])
+})
+test('plain ADF preserves paragraphs, links, lists and mentions without HTML conversion',()=>{
+ assert.equal(plain({type:'doc',content:[{type:'paragraph',content:[{text:'<tag>',marks:[{type:'link',attrs:{href:'https://example.org'}}]}]},{type:'bulletList',content:[{type:'mention',attrs:{text:'@Pat'}}]}]}),'<tag> (https://example.org)\n• @Pat')
+})
+for(const [status,code] of [[400,'field'],[401,'token'],[403,'permission'],[404,'gone'],[429,'limited'],[503,'unavailable']] as const){
+ test('Jira response '+status+' maps to '+code,async()=>{
+  const api=await connection('issretail',account,async url=>String(url).includes('tenant_info')?Response.json({cloudId:'12345678-1234-1234-1234-123456789012'}):new Response('private',{status,headers:{'Retry-After':'70'}}))
+  await assert.rejects(api('myself'),{code,retry:status===429?70:0})
+ })
+}
